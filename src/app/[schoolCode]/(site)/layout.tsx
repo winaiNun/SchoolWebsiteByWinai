@@ -44,6 +44,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   const nav = [
     { href: `/${school.code}`, label: "หน้าแรก", icon: "home", on: true },
     { href: `/${school.code}/news`, label: "ข่าวสาร", icon: "news", on: modules.news },
+    { href: `/${school.code}/gallery`, label: "แกลเลอรี", icon: "gallery", on: modules.gallery },
     { href: `/${school.code}/about`, label: "เกี่ยวกับเรา", icon: "about", on: modules.about },
     { href: `/${school.code}/contact`, label: "ติดต่อ", icon: "phone", on: modules.contact },
   ]

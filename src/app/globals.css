@@ -137,3 +137,13 @@ body {
 @media (prefers-color-scheme: dark) {
   .rich-content.ProseMirror div[data-embed] { background: #172554; color: #bfdbfe; border-color: #1e40af; }
 }
+
+.rich-content.ProseMirror div[data-attachment] {
+  display: flex; align-items: center; gap: 0.5rem;
+  border: 1px solid #d4d4d8; border-left: 4px solid #2563eb; background: #fafafa;
+  border-radius: 0.5rem; padding: 0.75rem 1rem; font-size: 0.9rem; cursor: pointer;
+}
+.rich-content.ProseMirror div[data-attachment].ProseMirror-selectednode { outline: 3px solid #2563eb; }
+@media (prefers-color-scheme: dark) {
+  .rich-content.ProseMirror div[data-attachment] { background: #18181b; border-color: #3f3f46; border-left-color: #2563eb; }
+}

@@ -3,13 +3,14 @@ import type { DocNode } from "@/core/content/doc";
 import { safeColor, safeHref } from "@/core/content/doc";
 import { ZoomImage } from "@/components/lightbox";
 import { EmbedBlock } from "@/components/embed-block";
+import { AttachmentBlock } from "@/components/attachment-block";
 
 /**
  * Renders a sanitized document as React elements (never as raw HTML).
  * Unknown node types are skipped. Images open the surrounding LightboxGroup;
  * `imageOffset` is the gallery index of the first inline image (e.g. 1 when a cover comes first).
  */
-export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffset?: number }) {
+export function RichContent({ doc, imageOffset = 0, schoolCode }: { doc: DocNode; imageOffset?: number; schoolCode: string }) {
   let imageIndex = imageOffset;
 
   const inline = (nodes: DocNode[] = []) =>
@@ -116,6 +117,17 @@ export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffse
           </figure>
         );
       }
+      case "attachment":
+        return (
+          <AttachmentBlock
+            key={key}
+            schoolCode={schoolCode}
+            fileKey={String(n.attrs?.key ?? "")}
+            name={String(n.attrs?.name ?? "file")}
+            size={Number(n.attrs?.size ?? 0)}
+            ext={String(n.attrs?.ext ?? "")}
+          />
+        );
       case "embed":
         return <EmbedBlock key={key} url={String(n.attrs?.url ?? "")} caption={n.attrs?.caption ? String(n.attrs.caption) : null} />;
       default:

@@ -14,6 +14,8 @@ import { TEXT_COLORS, type Doc } from "@/core/content/doc";
 import { embedHint, parseEmbed } from "@/core/content/embeds";
 import { EmbedNode } from "@/components/editor/embed-node";
 import { useImageUpload } from "@/components/media/use-image-upload";
+import { AttachmentNode } from "@/components/editor/attachment-node";
+import { ACCEPT_FILES, MAX_FILE_BYTES } from "@/core/media/files";
 
 type DialogState =
   | { kind: "link"; href: string }
@@ -60,6 +62,7 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
       TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
       TableKit.configure({ table: { resizable: false } }),
       EmbedNode,
+      AttachmentNode,
       Placeholder.configure({ placeholder: "พิมพ์เนื้อหาข่าว… (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)" }),
     ],
     content: initial ?? "",
@@ -71,10 +74,44 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
     editorRef.current = editor;
   }, [editor]);
 
+  // Document attachments: upload, then insert a download block
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  async function attachFile(f: File) {
+    if (!editor) return;
+    setFileError(null);
+    if (f.size > MAX_FILE_BYTES) return setFileError("ไฟล์ใหญ่เกิน 20 MB");
+    setFileBusy(true);
+    const body = new FormData();
+    body.append("file", f);
+    const res = await fetch(uploadUrl.replace(/upload$/, "upload-file"), { method: "POST", body }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setFileBusy(false);
+    if (!res?.ok || !data.key) return setFileError(data.error ?? "แนบไฟล์ไม่สำเร็จ");
+    const chain = editor.chain().focus();
+    if (editor.state.selection instanceof NodeSelection) chain.setTextSelection(editor.state.selection.to);
+    chain.insertContent({ type: "attachment", attrs: { key: data.key, name: data.name, size: data.size, ext: data.ext } }).run();
+  }
+
   return (
     <div className="rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
       <input type="hidden" name={name} value={json} />
-      {editor && <Toolbar editor={editor} onPickImage={upload.pick} uploading={upload.busy} openDialog={setDialog} />}
+      {editor && (
+        <Toolbar editor={editor} onPickImage={upload.pick} uploading={upload.busy} onPickFile={() => fileInputRef.current?.click()} fileBusy={fileBusy} openDialog={setDialog} />
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={ACCEPT_FILES}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void attachFile(f);
+        }}
+      />
+      {fileError && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{fileError}</p>}
       {upload.error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{upload.error}</p>}
       {upload.notice && !upload.error && <p className="border-b border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200">✓ แทรกรูปแล้ว {upload.notice}</p>}
       {upload.ui}
@@ -94,7 +131,21 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
 // Toolbar
 // ---------------------------------------------------------------------------
 
-function Toolbar({ editor, onPickImage, uploading, openDialog }: { editor: Editor; onPickImage: () => void; uploading: boolean; openDialog: (d: DialogState) => void }) {
+function Toolbar({
+  editor,
+  onPickImage,
+  uploading,
+  onPickFile,
+  fileBusy,
+  openDialog,
+}: {
+  editor: Editor;
+  onPickImage: () => void;
+  uploading: boolean;
+  onPickFile: () => void;
+  fileBusy: boolean;
+  openDialog: (d: DialogState) => void;
+}) {
   // Re-render the toolbar when the selection's formatting changes
   const s = useEditorState({
     editor,
@@ -112,6 +163,7 @@ function Toolbar({ editor, onPickImage, uploading, openDialog }: { editor: Edito
       image: e.isActive("image"),
       table: e.isActive("table"),
       embed: e.isActive("embed"),
+      attachment: e.isActive("attachment"),
       alignCenter: e.isActive({ textAlign: "center" }),
       alignRight: e.isActive({ textAlign: "right" }),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
@@ -170,6 +222,9 @@ function Toolbar({ editor, onPickImage, uploading, openDialog }: { editor: Edito
         <Btn label="แทรกตาราง" active={s.table} onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
           <Svg d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14M15 5v14" />
         </Btn>
+        <Btn label={fileBusy ? "กำลังแนบไฟล์…" : "แนบไฟล์ (PDF, Word, Excel, PowerPoint)"} disabled={fileBusy} onClick={onPickFile}>
+          {fileBusy ? <span className="text-xs">…</span> : <Svg d="m21 12-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L16 8" />}
+        </Btn>
         <Btn label="ฝังจากลิงก์ (YouTube, Drive, Facebook, Maps)" onClick={() => openDialog({ kind: "embed" })}>
           <Svg d="M4 5h16v14H4zM10 9.5v5l4-2.5z" />
         </Btn>
@@ -201,6 +256,12 @@ function Toolbar({ editor, onPickImage, uploading, openDialog }: { editor: Edito
           <span className="mr-1 font-medium text-zinc-500">สื่อฝัง:</span>
           <Chip onClick={() => openDialog({ kind: "embedCaption", caption: (editor.getAttributes("embed").caption as string) ?? "" })}>คำบรรยาย</Chip>
           <Chip danger onClick={() => chain().deleteSelection().run()}>ลบสื่อ</Chip>
+        </div>
+      )}
+      {s.attachment && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">ไฟล์แนบ:</span>
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบไฟล์แนบ</Chip>
         </div>
       )}
       {s.image && (

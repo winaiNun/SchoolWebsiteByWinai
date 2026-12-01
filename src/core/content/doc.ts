@@ -1,4 +1,5 @@
 import { parseEmbed } from "./embeds";
+import { ATTACHMENT_KEY, cleanFileName, isFileExt } from "@/core/media/files";
 
 /**
  * Rich-content documents (Tiptap/ProseMirror JSON) — shared by editor, server and renderer.
@@ -18,7 +19,7 @@ export type DocNode = {
 
 export type Doc = DocNode & { type: "doc"; content: DocNode[] };
 
-const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed"]);
+const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed", "attachment"]);
 const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader"]);
 const INLINE = new Set(["text", "hardBreak"]);
 const MARKS = new Set(["bold", "italic", "underline", "strike", "link", "textStyle"]);
@@ -102,6 +103,13 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
     // alt = description for screen readers; title = visible caption under the image
     return { type: "image", attrs: { src, alt: str(n.attrs?.alt, 300) ?? "", title: str(n.attrs?.title, 300) || null } };
   }
+  if (n.type === "attachment") {
+    const key = n.attrs?.key;
+    const ext = n.attrs?.ext;
+    if (typeof key !== "string" || !ATTACHMENT_KEY.test(key) || !isFileExt(ext) || !key.endsWith(`.${ext}`)) return null;
+    const size = Number(n.attrs?.size);
+    return { type: "attachment", attrs: { key, ext, name: cleanFileName(String(n.attrs?.name ?? "file")), size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0 } };
+  }
   if (n.type === "embed") {
     // Only a link is stored; the iframe is rebuilt from an allowlist when rendering
     const e = parseEmbed(n.attrs?.url);
@@ -126,7 +134,7 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
   }
   // Lists must only hold list items; list items must hold blocks
   if (n.type === "bulletList" || n.type === "orderedList") out.content = children.filter((c) => c.type === "listItem");
-  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table" && c.type !== "embed");
+  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table" && c.type !== "embed" && c.type !== "attachment");
   else if (n.type === "table") out.content = children.filter((c) => c.type === "tableRow");
   else if (n.type === "tableRow") out.content = children.filter((c) => c.type === "tableCell" || c.type === "tableHeader");
   else if (n.type === "tableCell" || n.type === "tableHeader") {
@@ -204,14 +212,16 @@ export function docImages(doc: DocNode): { src: string; alt: string }[] {
 }
 
 export function isDocEmpty(doc: DocNode) {
-  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !(doc.content ?? []).some((n) => n.type === "embed");
+  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !(doc.content ?? []).some((n) => n.type === "embed" || n.type === "attachment");
 }
 
-/** Relative storage keys of inline images uploaded to this school (e.g. "posts/inline/x.webp"). */
+/** Storage keys this document owns: uploaded inline images and attached files. */
 export function inlineMediaKeys(doc: DocNode, schoolCode: string): string[] {
   const prefix = `/${schoolCode}/media/`;
-  return docImages(doc)
+  const images = docImages(doc)
     .map((i) => i.src)
     .filter((src) => src.startsWith(`${prefix}posts/inline/`))
     .map((src) => src.slice(prefix.length));
+  const files = (doc.content ?? []).filter((n) => n.type === "attachment" && typeof n.attrs?.key === "string").map((n) => String(n.attrs!.key));
+  return [...images, ...files];
 }

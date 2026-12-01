@@ -1,6 +1,7 @@
 /** Website modules a school can switch on/off. Missing rows mean "default". */
 export const MODULES = {
   news: { label: "ข่าวประชาสัมพันธ์", default: true },
+  gallery: { label: "แกลเลอรีภาพ / อัลบั้มกิจกรรม", default: true },
   about: { label: "เกี่ยวกับโรงเรียน", default: true },
   contact: { label: "ติดต่อเรา", default: true },
   pwa: { label: "ติดตั้งเป็นแอปบนมือถือ (PWA)", default: true },

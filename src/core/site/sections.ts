@@ -3,6 +3,7 @@ import type { ModuleKey } from "./modules";
 export const SECTIONS = {
   hero: { label: "แบนเนอร์ชื่อโรงเรียน", module: null },
   news: { label: "ข่าวล่าสุด", module: "news" },
+  gallery: { label: "อัลบั้มภาพล่าสุด", module: "gallery" },
   about: { label: "เกี่ยวกับโรงเรียน", module: "about" },
   contact: { label: "ติดต่อเรา", module: "contact" },
 } as const satisfies Record<string, { label: string; module: ModuleKey | null }>;
@@ -13,6 +14,7 @@ export type HomeSection = { type: SectionType; enabled: boolean };
 export const DEFAULT_SECTIONS: HomeSection[] = [
   { type: "hero", enabled: true },
   { type: "news", enabled: true },
+  { type: "gallery", enabled: true },
   { type: "about", enabled: true },
   { type: "contact", enabled: true },
 ];

@@ -7,6 +7,8 @@ import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { InfoRow, SectionHeading } from "@/components/section-heading";
 import { AppIcon } from "@/components/icons/registry";
+import { AlbumCard } from "@/components/album-card";
+import { getPublishedAlbums } from "@/core/gallery/public";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -35,6 +37,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
             return <Hero key={s.type} site={site} />;
           case "news":
             return <LatestNews key={s.type} site={site} />;
+          case "gallery":
+            return <LatestAlbums key={s.type} site={site} />;
           case "about":
             return <AboutPreview key={s.type} site={site} />;
           case "contact":
@@ -74,6 +78,26 @@ async function LatestNews({ site }: { site: Site }) {
           ))}
         </NewsGrid>
       )}
+    </section>
+  );
+}
+
+async function LatestAlbums({ site }: { site: Site }) {
+  const albums = await getPublishedAlbums(site.school.id, 4);
+  if (albums.length === 0) return null;
+  return (
+    <section>
+      <div className="mb-4 flex items-baseline justify-between">
+        <SectionHeading icon="gallery">อัลบั้มภาพกิจกรรม</SectionHeading>
+        <Link href={`/${site.school.code}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
+          ดูทั้งหมด <AppIcon name="next" className="h-4 w-4" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">
+        {albums.map((a) => (
+          <AlbumCard key={a.id} schoolCode={site.school.code} album={a} />
+        ))}
+      </div>
     </section>
   );
 }

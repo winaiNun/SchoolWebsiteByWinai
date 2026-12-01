@@ -35,6 +35,7 @@ model School {
   modules     SchoolModule[]
   settings    SchoolSettings?
   posts       Post[]
+  albums      Album[]
 
   @@map("schools")
 }
@@ -125,6 +126,58 @@ model Post {
 
   @@index([schoolId, status, publishedAt(sort: Desc)])
   @@map("posts")
+}
+
+enum AlbumStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Photo album. Photos are uploaded, or copied from a public Google Drive folder
+/// (source of truth stays in Drive; we keep resized copies). RLS-protected.
+model Album {
+  id            String      @id @default(uuid()) @db.Uuid
+  schoolId      String      @map("school_id") @db.Uuid
+  title         String
+  description   String?
+  eventDate     DateTime?   @map("event_date") @db.Date
+  status        AlbumStatus @default(DRAFT)
+  /// Key of the photo used as cover (falls back to the first photo)
+  coverKey      String?     @map("cover_key")
+  /// Google Drive folder id when photos come from Drive (PLAN §8.2 option A)
+  driveFolderId String?     @map("drive_folder_id")
+  driveSyncedAt DateTime?   @map("drive_synced_at")
+  createdById   String      @map("created_by_id")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  photos AlbumPhoto[]
+
+  @@index([schoolId, status, eventDate(sort: Desc)])
+  @@map("albums")
+}
+
+model AlbumPhoto {
+  id            String    @id @default(uuid()) @db.Uuid
+  albumId       String    @map("album_id") @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  /// Storage key of our resized copy (gallery preset)
+  key           String
+  width         Int
+  height        Int
+  caption       String?
+  sortOrder     Int       @default(0) @map("sort_order")
+  /// Set when copied from Drive, to sync changes/removals
+  driveFileId   String?   @map("drive_file_id")
+  driveModified DateTime? @map("drive_modified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([albumId, sortOrder])
+  @@index([schoolId])
+  @@map("album_photos")
 }
 
 /// One like per anonymous visitor (random id in an httpOnly cookie). RLS-protected.
