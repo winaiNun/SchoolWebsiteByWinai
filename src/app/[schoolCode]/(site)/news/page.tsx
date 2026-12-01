@@ -1,47 +1,65 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { compactCount, excerpt, getPublishedPosts, thaiDate } from "@/core/site/posts";
-import { NewsCover } from "@/components/news-cover";
+import { countPublishedPosts, getPublishedPosts, NEWS_PAGE_SIZE } from "@/core/site/posts";
+import { NewsCard, NewsGrid } from "@/components/news-card";
+import { Pagination } from "@/components/pagination";
 
 export const metadata: Metadata = { title: "ข่าวสาร" };
 
-export default function NewsPage({ params }: PageProps<"/[schoolCode]/news">) {
+const fmt = new Intl.NumberFormat("th-TH");
+
+export default function NewsPage(props: PageProps<"/[schoolCode]/news">) {
   return (
     <Suspense fallback={<p>กำลังโหลด…</p>}>
-      <NewsList params={params} />
+      <NewsArchive {...props} />
     </Suspense>
   );
 }
 
-async function NewsList({ params }: { params: PageProps<"/[schoolCode]/news">["params"] }) {
+async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/news">) {
   const { schoolCode } = await params;
+  const { page: pageParam } = await searchParams;
   const site = await getSite(schoolCode);
   if (!site || !site.modules.news) notFound();
-  const posts = await getPublishedPosts(site.school.id, 50);
+
+  const base = `/${schoolCode}/news`;
+  const hrefFor = (p: number) => (p === 1 ? base : `${base}?page=${p}`);
+
+  const total = await countPublishedPosts(site.school.id);
+  const totalPages = Math.max(1, Math.ceil(total / NEWS_PAGE_SIZE));
+  const requested = Number(typeof pageParam === "string" ? pageParam : 1);
+  if (!Number.isInteger(requested) || requested < 1) redirect(base);
+  if (requested > totalPages) redirect(hrefFor(totalPages));
+  const page = requested;
+
+  const posts = await getPublishedPosts(site.school.id, NEWS_PAGE_SIZE, (page - 1) * NEWS_PAGE_SIZE);
+  const from = (page - 1) * NEWS_PAGE_SIZE + 1;
+  const to = from + posts.length - 1;
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">ข่าวสาร</h1>
-      {posts.length === 0 && <p className="card p-4 opacity-70">ยังไม่มีข่าว</p>}
-      <ul className="flex flex-col gap-3">
-        {posts.map((p) => (
-          <li key={p.id}>
-            <Link href={`/${schoolCode}/news/${p.id}`} className="card flex flex-col overflow-hidden hover:opacity-90 sm:flex-row sm:gap-4">
-              <div className="w-full shrink-0 sm:w-56">
-                <NewsCover schoolCode={schoolCode} coverKey={p.coverKey} title={p.title} className="h-full" />
-              </div>
-              <div className="p-4">
-                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)} · ดู {compactCount(p.viewCount)} · ถูกใจ {compactCount(p.likeCount)}</p>
-                <h2 className="mt-1 font-semibold">{p.title}</h2>
-                <p className="mt-1 text-sm opacity-75">{excerpt(p.body)}</p>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+        <h1 className="text-2xl font-bold">ข่าวสาร</h1>
+        {total > 0 && (
+          <p className="text-sm opacity-60">
+            แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว
+          </p>
+        )}
+      </div>
+
+      {total === 0 ? (
+        <p className="card p-6 text-center opacity-70">ยังไม่มีข่าว</p>
+      ) : (
+        <NewsGrid>
+          {posts.map((p) => (
+            <NewsCard key={p.id} schoolCode={schoolCode} post={p} />
+          ))}
+        </NewsGrid>
+      )}
+
+      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
     </div>
   );
 }

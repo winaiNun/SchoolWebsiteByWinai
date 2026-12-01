@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
 import { SECTIONS } from "@/core/site/sections";
-import { compactCount, excerpt, getPublishedPosts, paragraphs, thaiDate } from "@/core/site/posts";
-import { NewsCover } from "@/components/news-cover";
+import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
+import { NewsCard, NewsGrid } from "@/components/news-card";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -66,18 +66,11 @@ async function LatestNews({ site }: { site: Site }) {
       {posts.length === 0 ? (
         <p className="card p-4 text-sm opacity-70">ยังไม่มีข่าว</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <NewsGrid>
           {posts.map((p) => (
-            <Link key={p.id} href={`/${site.school.code}/news/${p.id}`} className="card block overflow-hidden hover:opacity-90">
-              <NewsCover schoolCode={site.school.code} coverKey={p.coverKey} title={p.title} />
-              <div className="p-4">
-                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)} · ดู {compactCount(p.viewCount)} · ถูกใจ {compactCount(p.likeCount)}</p>
-                <h3 className="mt-1 font-semibold leading-snug">{p.title}</h3>
-                <p className="mt-1 text-sm opacity-75">{excerpt(p.body, 90)}</p>
-              </div>
-            </Link>
+            <NewsCard key={p.id} schoolCode={site.school.code} post={p} />
           ))}
-        </div>
+        </NewsGrid>
       )}
     </section>
   );

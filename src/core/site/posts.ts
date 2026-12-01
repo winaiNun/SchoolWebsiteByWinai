@@ -1,14 +1,24 @@
 import "server-only";
 import { tenantDb } from "@/core/tenant/db";
 
-export async function getPublishedPosts(schoolId: string, take: number) {
+const CARD_FIELDS = { id: true, title: true, body: true, coverKey: true, publishedAt: true, viewCount: true, likeCount: true } as const;
+
+export async function getPublishedPosts(schoolId: string, take: number, skip = 0) {
   return tenantDb(schoolId).post.findMany({
     where: { status: "PUBLISHED" },
-    orderBy: { publishedAt: "desc" },
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }], // stable order across pages
     take,
-    select: { id: true, title: true, body: true, coverKey: true, publishedAt: true, viewCount: true, likeCount: true },
+    skip,
+    select: CARD_FIELDS,
   });
 }
+
+export async function countPublishedPosts(schoolId: string) {
+  return tenantDb(schoolId).post.count({ where: { status: "PUBLISHED" } });
+}
+
+/** Default page size for news archives: 12 fits 1, 2 or 3 columns evenly. */
+export const NEWS_PAGE_SIZE = 12;
 
 export function excerpt(body: string, max = 140) {
   const flat = body.replace(/\s+/g, " ").trim();
