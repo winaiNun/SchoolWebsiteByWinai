@@ -23,3 +23,46 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans-thai), sans-serif;
 }
+
+/* ---- School site themes: --brand / --brand-fg are set per school on .site ---- */
+.site {
+  --radius: 0.5rem;
+  --surface: #ffffff;
+  --page: #ffffff;
+  background: var(--page);
+}
+.site.theme-classic {
+  --radius: 0.125rem;
+  --page: #f8fafc;
+}
+.site.theme-modern {
+  --radius: 0.75rem;
+  --page: #ffffff;
+}
+.site.theme-friendly {
+  --radius: 1.25rem;
+  --page: color-mix(in srgb, var(--brand) 7%, white);
+}
+@media (prefers-color-scheme: dark) {
+  .site {
+    --surface: #18181b;
+    --page: #0a0a0a;
+  }
+  .site.theme-friendly {
+    --page: color-mix(in srgb, var(--brand) 10%, #0a0a0a);
+  }
+}
+.site .card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+.site.theme-modern .card {
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.04);
+}
+.site .btn-brand {
+  background: var(--brand);
+  color: var(--brand-fg);
+  border-radius: var(--radius);
+}

@@ -1,0 +1,38 @@
+import "server-only";
+import { cache } from "react";
+import { tenantDb } from "@/core/tenant/db";
+import { getSchoolByCode } from "@/core/tenant/school";
+import { resolveModules } from "./modules";
+import { normalizeSections } from "./sections";
+import { isTheme, HEX_COLOR } from "./themes";
+
+/** Everything the public site and PWA need for one school, per request. */
+export const getSite = cache(async (code: string) => {
+  const school = await getSchoolByCode(code);
+  if (!school) return null;
+  const tdb = tenantDb(school.id);
+  const [settings, moduleRows] = await Promise.all([
+    tdb.schoolSettings.findUnique({ where: { schoolId: school.id } }),
+    tdb.schoolModule.findMany(),
+  ]);
+  return {
+    school,
+    settings: {
+      theme: settings && isTheme(settings.theme) ? settings.theme : ("classic" as const),
+      primaryColor: settings && HEX_COLOR.test(settings.primaryColor) ? settings.primaryColor : "#1d4ed8",
+      motto: settings?.motto ?? null,
+      about: settings?.about ?? null,
+      address: settings?.address ?? null,
+      phone: settings?.phone ?? null,
+      email: settings?.email ?? null,
+      facebookUrl: settings?.facebookUrl ?? null,
+      mapUrl: settings?.mapUrl ?? null,
+      logoKey: settings?.logoKey ?? null,
+      appShortName: settings?.appShortName ?? null,
+      homeSections: normalizeSections(settings?.homeSections),
+    },
+    modules: resolveModules(moduleRows),
+  };
+});
+
+export type Site = NonNullable<Awaited<ReturnType<typeof getSite>>>;

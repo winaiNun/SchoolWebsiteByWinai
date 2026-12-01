@@ -1,0 +1,118 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireSchoolMember } from "@/core/auth/session";
+import { tenantDb } from "@/core/tenant/db";
+import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
+
+export type PostFormState = { error?: string };
+
+const EDITOR_ROLES = ["SCHOOL_ADMIN", "TEACHER"] as const;
+
+/**
+ * Create or update a post. intent:
+ *  draft   -> DRAFT
+ *  submit  -> PENDING (teacher asks for approval)
+ *  publish -> PUBLISHED (school admin only)
+ */
+export async function savePost(_prev: PostFormState, form: FormData): Promise<PostFormState> {
+  const schoolCode = String(form.get("schoolCode"));
+  const { school, membership, session } = await requireSchoolMember(schoolCode, [...EDITOR_ROLES]);
+  const isAdmin = membership.role === "SCHOOL_ADMIN";
+  const tdb = tenantDb(school.id);
+
+  const postId = String(form.get("postId") ?? "") || null;
+  const intent = String(form.get("intent") ?? "draft");
+  const title = String(form.get("title") ?? "").trim();
+  const body = String(form.get("body") ?? "").trim();
+  const removeCover = form.get("removeCover") === "on";
+  const cover = form.get("cover");
+
+  if (!title) return { error: "กรุณาใส่หัวข้อข่าว" };
+  if (title.length > 200) return { error: "หัวข้อยาวเกิน 200 ตัวอักษร" };
+  if (!body) return { error: "กรุณาใส่เนื้อหาข่าว" };
+  if (intent === "publish" && !isAdmin) return { error: "เฉพาะแอดมินโรงเรียนที่เผยแพร่ได้" };
+
+  const existing = postId ? await tdb.post.findUnique({ where: { id: postId } }) : null;
+  if (postId && !existing) return { error: "ไม่พบข่าวนี้" };
+  if (existing && !isAdmin) {
+    if (existing.authorId !== session.user.id) return { error: "แก้ไขได้เฉพาะข่าวของตัวเอง" };
+    if (existing.status === "PUBLISHED") return { error: "ข่าวที่เผยแพร่แล้ว ให้แอดมินโรงเรียนเป็นผู้แก้ไข" };
+  }
+
+  let coverKey = existing?.coverKey ?? null;
+  const oldCover = coverKey;
+  try {
+    if (cover instanceof File && cover.size > 0) {
+      const img = await processImage(cover, { maxWidth: 1600 });
+      if (img) coverKey = `posts/${randomUUID()}.${img.ext}`;
+      if (img && coverKey) await putObject(schoolKeyPrefix(school.id) + coverKey, img.body, img.contentType);
+    } else if (removeCover) {
+      coverKey = null;
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+
+  const status = intent === "publish" ? "PUBLISHED" : intent === "submit" ? "PENDING" : "DRAFT";
+  const data = {
+    title,
+    body,
+    coverKey,
+    status,
+    reviewNote: status === "DRAFT" ? existing?.reviewNote ?? null : null,
+    publishedAt: status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : existing?.publishedAt ?? null,
+  } as const;
+
+  if (existing) {
+    await tdb.post.update({ where: { id: existing.id }, data });
+  } else {
+    await tdb.post.create({ data: { ...data, schoolId: school.id, authorId: session.user.id } });
+  }
+  if (oldCover && oldCover !== coverKey) await deleteObject(schoolKeyPrefix(school.id) + oldCover).catch(() => {});
+
+  revalidatePath(`/${schoolCode}`, "layout");
+  redirect(`/${schoolCode}/manage/news?saved=${status}`);
+}
+
+/** School admin approves (publishes) or rejects a pending post. */
+export async function reviewPost(_prev: PostFormState, form: FormData): Promise<PostFormState> {
+  const schoolCode = String(form.get("schoolCode"));
+  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  const tdb = tenantDb(school.id);
+  const postId = String(form.get("postId"));
+  const decision = String(form.get("decision"));
+  const note = String(form.get("note") ?? "").trim();
+
+  const post = await tdb.post.findUnique({ where: { id: postId } });
+  if (!post || post.status !== "PENDING") return { error: "ข่าวนี้ไม่ได้อยู่ในสถานะรออนุมัติ" };
+  if (decision === "reject" && !note) return { error: "กรุณาระบุเหตุผลที่ส่งกลับ เพื่อให้ผู้เขียนแก้ไขได้" };
+
+  await tdb.post.update({
+    where: { id: postId },
+    data:
+      decision === "approve"
+        ? { status: "PUBLISHED", publishedAt: post.publishedAt ?? new Date(), reviewNote: null }
+        : { status: "REJECTED", reviewNote: note },
+  });
+
+  revalidatePath(`/${schoolCode}`, "layout");
+  redirect(`/${schoolCode}/manage/news?saved=${decision === "approve" ? "PUBLISHED" : "REJECTED"}`);
+}
+
+export async function deletePost(form: FormData) {
+  const schoolCode = String(form.get("schoolCode"));
+  const { school, membership, session } = await requireSchoolMember(schoolCode, [...EDITOR_ROLES]);
+  const tdb = tenantDb(school.id);
+  const post = await tdb.post.findUnique({ where: { id: String(form.get("postId")) } });
+  if (!post) redirect(`/${schoolCode}/manage/news`);
+  const allowed = membership.role === "SCHOOL_ADMIN" || (post.authorId === session.user.id && post.status !== "PUBLISHED");
+  if (!allowed) redirect(`/${schoolCode}/manage/news?error=forbidden`);
+
+  await tdb.post.delete({ where: { id: post.id } });
+  if (post.coverKey) await deleteObject(schoolKeyPrefix(school.id) + post.coverKey).catch(() => {});
+  revalidatePath(`/${schoolCode}`, "layout");
+  redirect(`/${schoolCode}/manage/news?saved=deleted`);
+}

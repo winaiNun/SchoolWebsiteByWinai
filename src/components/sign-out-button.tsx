@@ -9,6 +9,8 @@ export function SignOutButton({ redirectTo }: { redirectTo: string }) {
     <button
       onClick={async () => {
         await authClient.signOut();
+        // Drop any cached school pages (PWA) after signing out
+        if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
         router.replace(redirectTo);
         router.refresh();
       }}

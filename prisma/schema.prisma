@@ -33,6 +33,8 @@ model School {
   memberships Membership[]
   domains     Domain[]
   modules     SchoolModule[]
+  settings    SchoolSettings?
+  posts       Post[]
 
   @@map("schools")
 }
@@ -61,6 +63,60 @@ model SchoolModule {
 
   @@id([schoolId, module])
   @@map("school_modules")
+}
+
+/// Website look & public info for one school (1:1). RLS-protected.
+model SchoolSettings {
+  schoolId     String   @id @map("school_id") @db.Uuid
+  /// classic | modern | friendly (src/core/site/themes.ts)
+  theme        String   @default("classic")
+  primaryColor String   @default("#1d4ed8") @map("primary_color") @db.VarChar(7)
+  motto        String?
+  about        String?
+  address      String?
+  phone        String?
+  email        String?
+  facebookUrl  String?  @map("facebook_url")
+  mapUrl       String?  @map("map_url")
+  /// Object-storage key of the logo (square PNG)
+  logoKey      String?  @map("logo_key")
+  /// PWA short name (<= 12 chars shows best on home screens)
+  appShortName String?  @map("app_short_name")
+  /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]
+  homeSections Json?    @map("home_sections")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("school_settings")
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+/// News posts: draft -> pending -> published (or rejected). RLS-protected.
+model Post {
+  id          String     @id @default(uuid()) @db.Uuid
+  schoolId    String     @map("school_id") @db.Uuid
+  authorId    String     @map("author_id")
+  title       String
+  body        String
+  coverKey    String?    @map("cover_key")
+  status      PostStatus @default(DRAFT)
+  reviewNote  String?    @map("review_note")
+  publishedAt DateTime?  @map("published_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@index([schoolId, status, publishedAt(sort: Desc)])
+  @@map("posts")
 }
 
 enum SchoolRole {
@@ -107,6 +163,7 @@ model User {
   sessions    Session[]
   accounts    Account[]
   memberships Membership[]
+  posts       Post[]
 
   @@map("users")
 }

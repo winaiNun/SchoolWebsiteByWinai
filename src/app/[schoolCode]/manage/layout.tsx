@@ -1,0 +1,59 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { requireSchoolMember } from "@/core/auth/session";
+import { getSite } from "@/core/site/data";
+import { SignOutButton } from "@/components/sign-out-button";
+import { ROLE_LABEL } from "@/core/auth/roles";
+
+export default function ManageLayout({ children, params }: LayoutProps<"/[schoolCode]/manage">) {
+  return (
+    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+      <ManageFrame params={params}>{children}</ManageFrame>
+    </Suspense>
+  );
+}
+
+async function ManageFrame({ children, params }: { children: React.ReactNode; params: LayoutProps<"/[schoolCode]/manage">["params"] }) {
+  const { schoolCode } = await params;
+  const { session, school, membership } = await requireSchoolMember(schoolCode);
+  const site = await getSite(schoolCode);
+  const isAdmin = membership.role === "SCHOOL_ADMIN";
+  const base = `/${school.code}/manage`;
+
+  const nav = [
+    { href: base, label: "ภาพรวม", on: true },
+    { href: `${base}/news`, label: "ข่าว", on: membership.role !== "STUDENT" && !!site?.modules.news },
+    { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", on: isAdmin },
+    { href: `${base}/modules`, label: "ระบบย่อย", on: isAdmin },
+    { href: `${base}/users`, label: "ผู้ใช้", on: isAdmin },
+  ].filter((n) => n.on);
+
+  return (
+    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
+      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm text-zinc-500">หลังบ้าน · {school.name}</p>
+            <p className="truncate font-semibold">
+              {session.user.name} <span className="font-normal text-zinc-500">({ROLE_LABEL[membership.role]})</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href={`/${school.code}`} className="text-sm text-blue-700 underline dark:text-blue-400">
+              ดูเว็บไซต์
+            </Link>
+            <SignOutButton redirectTo={`/${school.code}/login`} />
+          </div>
+        </div>
+        <nav className="mx-auto flex w-full max-w-5xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} className="shrink-0 rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+    </div>
+  );
+}
