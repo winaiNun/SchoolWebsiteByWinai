@@ -31,8 +31,12 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
-  const yearFrom = minYear ?? now.year - 10;
-  const yearTo = maxYear ?? now.year + 3;
+  // Wide default range: back-dated records from 2000 CE (พ.ศ. 2543), plans up to 10 years ahead.
+  // Matches what the server accepts; always includes an already-saved year.
+  const yearFrom = Math.min(minYear ?? 2000, init?.year ?? Infinity);
+  const yearTo = Math.max(maxYear ?? now.year + 10, init?.year ?? -Infinity);
+  const clampYear = (y: number) => Math.min(yearTo, Math.max(yearFrom, y));
+  const [yearText, setYearText] = useState(String(toBE(init?.year ?? now.year)));
 
   useEffect(() => {
     if (!open) return;
@@ -60,11 +64,24 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
     if (!withTime) setOpen(false);
   };
 
-  const shiftMonth = (d: number) =>
-    setView((v) => {
-      const m = v.month + d;
-      return { year: v.year + Math.floor(m / 12), month: ((m % 12) + 12) % 12 };
-    });
+  const goTo = (year: number, month: number) => {
+    const y = clampYear(year);
+    const m = y !== year ? (year < y ? 0 : 11) : month; // stop at the edges of the range
+    setView({ year: y, month: m });
+    setYearText(String(toBE(y)));
+  };
+  const shiftMonth = (d: number) => {
+    const m = view.month + d;
+    goTo(view.year + Math.floor(m / 12), ((m % 12) + 12) % 12);
+  };
+  const shiftYear = (d: number) => goTo(view.year + d, view.month);
+  /** Typed Buddhist-Era year -> view year (accepts 4-digit พ.ศ.; also tolerates ค.ศ.). */
+  const applyYearText = () => {
+    const n = Number(yearText.trim());
+    if (!Number.isInteger(n)) return setYearText(String(toBE(view.year)));
+    const ce = n > 2400 ? n - 543 : n;
+    goTo(ce, view.month);
+  };
 
   const label = sel ? formatThaiDate(parseBangkokLocal(valueOf(sel))!, { time: withTime }) : placeholder;
   const lead = firstWeekday(view.year, view.month);
@@ -72,6 +89,7 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
   const isToday = (d: number) => view.year === now.year && view.month === now.month && d === now.day;
   const isSel = (d: number) => sel && sel.year === view.year && sel.month === view.month && sel.day === d;
   const select = "rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+  const navBtn = "flex h-8 w-7 shrink-0 items-center justify-center rounded-md hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800";
 
   return (
     <div ref={rootRef} className="relative inline-block w-full max-w-xs">
@@ -89,21 +107,35 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
       </button>
 
       {open && (
-        <div id={panelId} role="dialog" aria-label="เลือกวันที่" className="absolute left-0 top-full z-30 mt-1 w-[19rem] rounded-xl border border-zinc-200 bg-white p-3 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+        <div id={panelId} role="dialog" aria-label="เลือกวันที่" className="absolute left-0 top-full z-30 mt-1 w-[20rem] max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
           <div className="mb-2 flex items-center gap-1">
-            <button type="button" onClick={() => shiftMonth(-1)} aria-label="เดือนก่อน" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800">‹</button>
-            <select aria-label="เดือน" value={view.month} onChange={(e) => setView((v) => ({ ...v, month: Number(e.target.value) }))} className={`${select} flex-1`}>
+            <button type="button" onClick={() => shiftYear(-1)} disabled={view.year <= yearFrom} aria-label="ปีก่อน" className={navBtn}>«</button>
+            <button type="button" onClick={() => shiftMonth(-1)} disabled={view.year <= yearFrom && view.month === 0} aria-label="เดือนก่อน" className={navBtn}>‹</button>
+            <select aria-label="เดือน" value={view.month} onChange={(e) => goTo(view.year, Number(e.target.value))} className={`${select} min-w-0 flex-1`}>
               {TH_MONTHS.map((m, i) => (
                 <option key={m} value={i}>{m}</option>
               ))}
             </select>
-            <select aria-label="ปี พ.ศ." value={view.year} onChange={(e) => setView((v) => ({ ...v, year: Number(e.target.value) }))} className={select}>
-              {Array.from({ length: yearTo - yearFrom + 1 }, (_, i) => yearFrom + i).map((y) => (
-                <option key={y} value={y}>{toBE(y)}</option>
-              ))}
-            </select>
-            <button type="button" onClick={() => shiftMonth(1)} aria-label="เดือนถัดไป" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800">›</button>
+            <input
+              aria-label="ปี พ.ศ."
+              inputMode="numeric"
+              value={yearText}
+              onChange={(e) => setYearText(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+              onBlur={applyYearText}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  applyYearText();
+                }
+                if (e.key === "ArrowUp") { e.preventDefault(); shiftYear(1); }
+                if (e.key === "ArrowDown") { e.preventDefault(); shiftYear(-1); }
+              }}
+              className={`${select} w-16 text-center tabular-nums`}
+            />
+            <button type="button" onClick={() => shiftMonth(1)} disabled={view.year >= yearTo && view.month === 11} aria-label="เดือนถัดไป" className={navBtn}>›</button>
+            <button type="button" onClick={() => shiftYear(1)} disabled={view.year >= yearTo} aria-label="ปีถัดไป" className={navBtn}>»</button>
           </div>
+          <p className="mb-1 text-center text-[11px] text-zinc-400">พิมพ์ปี พ.ศ. ได้ ({toBE(yearFrom)}–{toBE(yearTo)}) · « » เลื่อนทีละปี</p>
 
           <div className="grid grid-cols-7 text-center text-xs text-zinc-500">
             {TH_WEEKDAYS_SHORT.map((w, i) => (
@@ -145,7 +177,7 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
               type="button"
               onClick={() => {
                 const n = bangkokParts(new Date());
-                setView({ year: n.year, month: n.month });
+                goTo(n.year, n.month);
                 commit({ ...n, minute: withTime ? Math.floor(n.minute / 5) * 5 : 0, hour: withTime ? n.hour : 0 });
               }}
               className="rounded-md px-2 py-1 text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950"
