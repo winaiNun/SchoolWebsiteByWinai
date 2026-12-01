@@ -1,5 +1,7 @@
-// Finds inline news images that no post references (e.g. uploaded in the editor,
-// then the post was never saved) and deletes them.
+// Finds uploaded images that nothing references any more (uploaded in the editor or an
+// image field, then never saved) and deletes them.
+// Covered areas: news inline images and covers, school logos. A new module that stores
+// images must add its prefix to MANAGED_PREFIXES and its references to referencedKeys().
 //   npm run storage:cleanup            -> dry run, only lists what would be deleted
 //   npm run storage:cleanup -- --apply -> delete
 // Files younger than 24 hours are kept: someone may still be writing that post
@@ -10,6 +12,7 @@ import { Client } from "pg";
 import { createS3Client } from "../src/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
+const MANAGED_PREFIXES = ["posts/", "branding/", "logo-"];
 const ageArg = process.argv.find((a) => a.startsWith("--min-age-hours="));
 const MIN_AGE_MS = (ageArg ? Number(ageArg.split("=")[1]) : 24) * 60 * 60 * 1000;
 
@@ -25,23 +28,23 @@ async function main() {
   let removed = 0;
 
   for (const school of schools) {
-    const prefix = `schools/${school.id}/posts/inline/`;
+    const root = `schools/${school.id}/`;
     const keys: { Key: string; LastModified?: Date }[] = [];
-    let token: string | undefined;
-    do {
-      const page = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token }));
-      for (const o of page.Contents ?? []) if (o.Key) keys.push({ Key: o.Key, LastModified: o.LastModified });
-      token = page.IsTruncated ? page.NextContinuationToken : undefined;
-    } while (token);
+    for (const prefix of MANAGED_PREFIXES) {
+      let token: string | undefined;
+      do {
+        const page = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: root + prefix, ContinuationToken: token }));
+        for (const o of page.Contents ?? []) if (o.Key) keys.push({ Key: o.Key, LastModified: o.LastModified });
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (token);
+    }
     if (keys.length === 0) continue;
 
-    const { rows } = await pg.query<{ content: string }>("SELECT content::text AS content FROM posts WHERE school_id = $1 AND content IS NOT NULL", [school.id]);
-    const allContent = rows.map((r) => r.content).join("\n");
-
+    const { exact, contentText } = await referencedKeys(pg, school.id);
     const orphans = keys.filter((k) => {
-      const rel = k.Key.slice(`schools/${school.id}/`.length);
+      const rel = k.Key.slice(root.length);
       const oldEnough = !k.LastModified || Date.now() - k.LastModified.getTime() > MIN_AGE_MS;
-      return oldEnough && !allContent.includes(rel);
+      return oldEnough && !exact.has(rel) && !contentText.includes(rel);
     });
     if (orphans.length === 0) continue;
 
@@ -58,6 +61,20 @@ async function main() {
 
   await pg.end();
   console.log(APPLY ? `deleted ${removed} file(s)` : `found ${found} unused file(s) — run with --apply to delete`);
+}
+
+/** Every storage key a school still uses. */
+async function referencedKeys(pg: Client, schoolId: string) {
+  const posts = await pg.query<{ cover_key: string | null; content: string | null }>(
+    "SELECT cover_key, content::text AS content FROM posts WHERE school_id = $1",
+    [schoolId],
+  );
+  const settings = await pg.query<{ logo_key: string | null }>("SELECT logo_key FROM school_settings WHERE school_id = $1", [schoolId]);
+  const exact = new Set<string>();
+  for (const r of posts.rows) if (r.cover_key) exact.add(r.cover_key);
+  for (const r of settings.rows) if (r.logo_key) exact.add(r.logo_key);
+  const contentText = posts.rows.map((r) => r.content ?? "").join("\n");
+  return { exact, contentText };
 }
 
 main();

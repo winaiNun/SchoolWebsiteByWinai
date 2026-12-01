@@ -1,11 +1,10 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
-import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { docToText, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import type { Prisma } from "@/generated/prisma/client";
@@ -36,8 +35,7 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     return { error: e instanceof SyntaxError ? "รูปแบบเนื้อหาไม่ถูกต้อง" : (e as Error).message };
   }
   const body = docToText(doc);
-  const removeCover = form.get("removeCover") === "on";
-  const cover = form.get("cover");
+  const coverKeyInput = String(form.get("coverKey") ?? "").trim();
 
   if (!title) return { error: "กรุณาใส่หัวข้อข่าว" };
   if (title.length > 200) return { error: "หัวข้อยาวเกิน 200 ตัวอักษร" };
@@ -51,19 +49,14 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     if (existing.status === "PUBLISHED") return { error: "ข่าวที่เผยแพร่แล้ว ให้แอดมินโรงเรียนเป็นผู้แก้ไข" };
   }
 
-  let coverKey = existing?.coverKey ?? null;
-  const oldCover = coverKey;
-  try {
-    if (cover instanceof File && cover.size > 0) {
-      const img = await processImage(cover, { maxWidth: 1600 });
-      if (img) coverKey = `posts/${randomUUID()}.${img.ext}`;
-      if (img && coverKey) await putObject(schoolKeyPrefix(school.id) + coverKey, img.body, img.contentType);
-    } else if (removeCover) {
-      coverKey = null;
-    }
-  } catch (e) {
-    return { error: (e as Error).message };
+  const oldCover = existing?.coverKey ?? null;
+  let coverKey: string | null = coverKeyInput || null;
+  if (coverKey && coverKey !== oldCover) {
+    // A new cover must come from this school's upload pipeline
+    if (!MEDIA_KEY.test(coverKey) || !coverKey.startsWith("posts/covers/")) return { error: "รูปหน้าปกไม่ถูกต้อง" };
+    if (!(await objectExists(schoolKeyPrefix(school.id) + coverKey))) return { error: "ไม่พบไฟล์รูปหน้าปก กรุณาอัปโหลดใหม่" };
   }
+  if (coverKey === "") coverKey = null;
 
   const status = intent === "publish" ? "PUBLISHED" : intent === "submit" ? "PENDING" : "DRAFT";
   const data = {

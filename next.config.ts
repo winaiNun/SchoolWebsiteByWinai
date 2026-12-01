@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    // Image uploads (8 MB max, see src/core/storage) + multipart overhead
-    serverActions: { bodySizeLimit: "9mb" },
+    // Images upload via /[schoolCode]/manage/upload; actions only carry text/JSON (news content ≤ 300 KB)
+    serverActions: { bodySizeLimit: "2mb" },
   },
   async headers() {
     return [

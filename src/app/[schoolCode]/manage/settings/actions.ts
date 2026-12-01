@@ -6,7 +6,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
 import { normalizeSections } from "@/core/site/sections";
-import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 
 export type SettingsState = { ok?: string; error?: string };
 
@@ -42,20 +42,11 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   }
 
   const current = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id } });
-  let logoKey = current?.logoKey ?? null;
-  const logo = form.get("logo");
-  try {
-    if (logo instanceof File && logo.size > 0) {
-      const img = await processImage(logo, { maxWidth: 512, square: true });
-      if (img) {
-        logoKey = `logo-${Date.now()}.png`; // new key per upload: media is cached as immutable
-        await putObject(schoolKeyPrefix(school.id) + logoKey, img.body, img.contentType);
-      }
-    } else if (form.get("removeLogo") === "on") {
-      logoKey = null;
-    }
-  } catch (e) {
-    return { error: (e as Error).message };
+  const logoKey = String(form.get("logoKey") ?? "").trim() || null;
+  if (logoKey && logoKey !== current?.logoKey) {
+    // A new logo must come from this school's upload pipeline (preset "logo")
+    if (!MEDIA_KEY.test(logoKey) || !logoKey.startsWith("branding/")) return { error: "โลโก้ไม่ถูกต้อง" };
+    if (!(await objectExists(schoolKeyPrefix(school.id) + logoKey))) return { error: "ไม่พบไฟล์โลโก้ กรุณาอัปโหลดใหม่" };
   }
 
   const data = {

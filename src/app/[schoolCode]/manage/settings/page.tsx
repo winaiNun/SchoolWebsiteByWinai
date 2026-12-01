@@ -23,7 +23,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   return (
     <div className="max-w-3xl">
       <h1 className="mb-4 text-xl font-bold">ตั้งค่าเว็บไซต์</h1>
-      <SettingsForm schoolCode={schoolCode} values={{ ...rest, logoUrl: logoKey ? mediaUrl(schoolCode, logoKey) : null }} />
+      <SettingsForm schoolCode={schoolCode} values={{ ...rest, logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null }} />
     </div>
   );
 }

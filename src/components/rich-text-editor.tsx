@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -12,6 +13,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { TEXT_COLORS, type Doc } from "@/core/content/doc";
 import { embedHint, parseEmbed } from "@/core/content/embeds";
 import { EmbedNode } from "@/components/editor/embed-node";
+import { useImageUpload } from "@/components/media/use-image-upload";
 
 type DialogState =
   | { kind: "link"; href: string }
@@ -27,9 +29,21 @@ type DialogState =
  */
 export function RichTextEditor({ name, initial, uploadUrl }: { name: string; initial: Doc | null; uploadUrl: string }) {
   const [json, setJson] = useState(() => JSON.stringify(initial ?? { type: "doc", content: [] }));
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const editorRef = useRef<Editor | null>(null);
+  // Shared pipeline: pick -> crop -> upload (HEIC/GIF/large photos handled server-side)
+  const upload = useImageUpload({
+    uploadUrl,
+    preset: "content",
+    onUploaded: (img) => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      const chain = ed.chain().focus();
+      // If an image/embed is selected, insert after it instead of replacing it
+      if (ed.state.selection instanceof NodeSelection) chain.setTextSelection(ed.state.selection.to);
+      chain.setImage({ src: img.url, alt: "" }).run();
+    },
+  });
 
   const editor = useEditor({
     immediatelyRender: false, // avoid SSR hydration mismatch in Next.js
@@ -53,27 +67,17 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
     onUpdate: ({ editor }) => setJson(JSON.stringify(editor.getJSON())),
   });
 
-  async function uploadImage(file: File) {
-    if (!editor) return;
-    setError(null);
-    setUploading(true);
-    const body = new FormData();
-    body.append("file", file);
-    const res = await fetch(uploadUrl, { method: "POST", body }).catch(() => null);
-    const data = res ? await res.json().catch(() => ({})) : {};
-    setUploading(false);
-    if (!res?.ok || !data.url) {
-      setError(data.error ?? "อัปโหลดรูปไม่สำเร็จ");
-      return;
-    }
-    editor.chain().focus().setImage({ src: data.url, alt: "" }).run();
-  }
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   return (
     <div className="rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
       <input type="hidden" name={name} value={json} />
-      {editor && <Toolbar editor={editor} onUpload={uploadImage} uploading={uploading} openDialog={setDialog} />}
-      {error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {editor && <Toolbar editor={editor} onPickImage={upload.pick} uploading={upload.busy} openDialog={setDialog} />}
+      {upload.error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{upload.error}</p>}
+      {upload.notice && !upload.error && <p className="border-b border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200">✓ แทรกรูปแล้ว {upload.notice}</p>}
+      {upload.ui}
       <EditorContent editor={editor} />
       {/* Portal: the dialog has its own <form>, which must not sit inside the news form */}
       {editor &&
@@ -90,8 +94,7 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
 // Toolbar
 // ---------------------------------------------------------------------------
 
-function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; onUpload: (f: File) => void; uploading: boolean; openDialog: (d: DialogState) => void }) {
-  const fileRef = useRef<HTMLInputElement>(null);
+function Toolbar({ editor, onPickImage, uploading, openDialog }: { editor: Editor; onPickImage: () => void; uploading: boolean; openDialog: (d: DialogState) => void }) {
   // Re-render the toolbar when the selection's formatting changes
   const s = useEditorState({
     editor,
@@ -158,7 +161,7 @@ function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; 
         <Btn label="ลิงก์" active={s.link} onClick={() => openDialog({ kind: "link", href: (editor.getAttributes("link").href as string) ?? "" })}>
           <Svg d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
         </Btn>
-        <Btn label={uploading ? "กำลังอัปโหลด…" : "อัปโหลดรูป"} disabled={uploading} onClick={() => fileRef.current?.click()}>
+        <Btn label={uploading ? "กำลังอัปโหลด…" : "อัปโหลดรูป"} disabled={uploading} onClick={onPickImage}>
           {uploading ? <span className="text-xs">…</span> : <Svg d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" />}
         </Btn>
         <Btn label="รูปจากลิงก์" onClick={() => openDialog({ kind: "imageUrl" })}>
@@ -170,17 +173,6 @@ function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; 
         <Btn label="ฝังจากลิงก์ (YouTube, Drive, Facebook, Maps)" onClick={() => openDialog({ kind: "embed" })}>
           <Svg d="M4 5h16v14H4zM10 9.5v5l4-2.5z" />
         </Btn>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onUpload(f);
-            e.target.value = "";
-          }}
-        />
         <span className="ml-auto flex">
           <Btn label="เลิกทำ" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
             <Svg d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />

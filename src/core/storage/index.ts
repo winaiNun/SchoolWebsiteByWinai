@@ -1,14 +1,11 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import sharp from "sharp";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "@/lib/s3";
 
 // Phase 2: platform S3 bucket only. Phase 3 turns this into the multi-provider
 // Storage Adapter (local / R2 / school R2 / Google Drive) — see docs/PLAN.md §8.
 const s3 = createS3Client();
 const Bucket = process.env.S3_BUCKET!;
-
-export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 export function schoolKeyPrefix(schoolId: string) {
   return `schools/${schoolId}/`;
@@ -28,18 +25,14 @@ export async function deleteObject(key: string) {
   await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
 }
 
-/** Validates and re-encodes an uploaded image. Returns null if not an image. */
-export async function processImage(file: File, opts: { maxWidth: number; square?: boolean }) {
-  if (file.size === 0) return null;
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("ไฟล์ใหญ่เกิน 8 MB");
-  const input = Buffer.from(await file.arrayBuffer());
+export async function objectExists(key: string) {
   try {
-    let img = sharp(input).rotate();
-    img = opts.square
-      ? img.resize(opts.maxWidth, opts.maxWidth, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png()
-      : img.resize({ width: opts.maxWidth, withoutEnlargement: true }).webp({ quality: 82 });
-    return { body: await img.toBuffer(), contentType: opts.square ? "image/png" : "image/webp", ext: opts.square ? "png" : "webp" };
+    await s3.send(new HeadObjectCommand({ Bucket, Key: key }));
+    return true;
   } catch {
-    throw new Error("ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ");
+    return false;
   }
 }
+
+/** Relative media key produced by the upload pipeline (no path tricks). */
+export const MEDIA_KEY = /^[a-z]+\/(?:[a-z]+\/)?[0-9a-f-]{36}\.(?:webp|png)$/;

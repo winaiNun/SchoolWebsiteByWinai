@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { savePost, type PostFormState } from "./actions";
 import { RichTextEditor } from "@/components/rich-text-editor";
+import { ImageField } from "@/components/media/image-field";
 import type { Doc } from "@/core/content/doc";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -10,7 +11,7 @@ const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-
 type Props = {
   schoolCode: string;
   isAdmin: boolean;
-  post?: { id: string; title: string; content: Doc; coverUrl: string | null; status: string };
+  post?: { id: string; title: string; content: Doc; cover: { key: string; url: string } | null; status: string };
 };
 
 export function PostForm({ schoolCode, isAdmin, post }: Props) {
@@ -31,19 +32,14 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
         <RichTextEditor name="content" initial={post?.content ?? null} uploadUrl={`/${schoolCode}/manage/upload`} />
       </div>
 
-      <div className="flex flex-col gap-2 text-sm">
-        <span>รูปหน้าปก (ไม่บังคับ, ไม่เกิน 8 MB)</span>
-        {post?.coverUrl && (
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- preview of our own media */}
-            <img src={post.coverUrl} alt="" className="h-20 w-32 rounded object-cover" />
-            <label className="flex items-center gap-1">
-              <input type="checkbox" name="removeCover" /> ลบรูปนี้
-            </label>
-          </div>
-        )}
-        <input type="file" name="cover" accept="image/jpeg,image/png,image/webp" className="text-sm" />
-      </div>
+      <ImageField
+        name="coverKey"
+        label="รูปหน้าปก (ไม่บังคับ)"
+        hint="ครอบเป็น 16:9 ให้ · รองรับ JPG, PNG, WebP, HEIC จาก iPhone, GIF เคลื่อนไหว (ไม่เกิน 20 MB)"
+        uploadUrl={`/${schoolCode}/manage/upload`}
+        preset="cover"
+        initial={post?.cover ?? null}
+      />
 
       {state.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
 

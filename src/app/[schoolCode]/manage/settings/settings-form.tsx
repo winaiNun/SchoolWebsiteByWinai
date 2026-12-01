@@ -5,6 +5,7 @@ import { saveSettings, type SettingsState } from "./actions";
 import { THEMES, type ThemeKey } from "@/core/site/themes";
 import { SECTIONS, type HomeSection } from "@/core/site/sections";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
+import { ImageField } from "@/components/media/image-field";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
@@ -21,7 +22,7 @@ type Values = {
   mapUrl: string | null;
   appShortName: string | null;
   homeSections: HomeSection[];
-  logoUrl: string | null;
+  logo: { key: string; url: string } | null;
 };
 
 export function SettingsForm({ schoolCode, values }: { schoolCode: string; values: Values }) {
@@ -71,19 +72,15 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           <input type="color" name="primaryColor" value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 cursor-pointer rounded border border-zinc-300" />
           <code className="text-xs">{color}</code>
         </label>
-        <div className="flex flex-col gap-2 text-sm">
-          <span>โลโก้ (สี่เหลี่ยมจัตุรัส PNG/JPG ใช้เป็นไอคอนแอปด้วย)</span>
-          {values.logoUrl && (
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- our own media */}
-              <img src={values.logoUrl} alt="" className="h-16 w-16 rounded border object-contain" />
-              <label className="flex items-center gap-1">
-                <input type="checkbox" name="removeLogo" /> ลบโลโก้
-              </label>
-            </div>
-          )}
-          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" />
-        </div>
+        <ImageField
+          name="logoKey"
+          label="โลโก้ (ใช้เป็นไอคอนแอปบนมือถือด้วย)"
+          hint="ครอบเป็นสี่เหลี่ยมจัตุรัส · พื้นโปร่งใสของ PNG ยังคงอยู่"
+          uploadUrl={`/${schoolCode}/manage/upload`}
+          preset="logo"
+          initial={values.logo}
+          previewClassName="h-24 w-24 object-contain"
+        />
         <Text name="motto" label="คำขวัญ / ปรัชญา" value={values.motto} />
       </Section>
 

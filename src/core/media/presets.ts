@@ -1,0 +1,44 @@
+/**
+ * Image presets shared by the upload endpoint, the pipeline and the picker UI.
+ * Any module (news, gallery, staff, ITA, …) picks a preset instead of re-inventing sizes.
+ * Client-safe: no server imports.
+ */
+export const IMAGE_PRESETS = {
+  /** Images inside rich content */
+  content: { label: "รูปในเนื้อหา", maxSide: 1600, prefix: "posts/inline/", aspects: ["original", "16/9", "4/3", "1/1", "3/4"] },
+  /** News cover / card image */
+  cover: { label: "รูปหน้าปก", maxSide: 1600, prefix: "posts/covers/", aspects: ["16/9"] },
+  /** Photo galleries (larger, for full-screen viewing) */
+  gallery: { label: "แกลเลอรี", maxSide: 2048, prefix: "gallery/", aspects: ["original", "4/3", "1/1"] },
+  /** School logo: square PNG (transparency kept), also used for app icons */
+  logo: { label: "โลโก้", maxSide: 512, prefix: "branding/", aspects: ["1/1"], square: true, png: true },
+  /** Staff / profile photos */
+  avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
+} as const;
+
+export type ImagePreset = keyof typeof IMAGE_PRESETS;
+export type AspectKey = (typeof IMAGE_PRESETS)[ImagePreset]["aspects"][number];
+
+export const ASPECT_LABEL: Record<string, string> = {
+  original: "ต้นฉบับ",
+  "16/9": "16:9 แนวนอน",
+  "4/3": "4:3",
+  "1/1": "1:1 จัตุรัส",
+  "3/4": "3:4 แนวตั้ง",
+};
+
+export function aspectValue(a: string): number | null {
+  if (a === "original") return null;
+  const [w, h] = a.split("/").map(Number);
+  return w && h ? w / h : null;
+}
+
+export function isPreset(v: string): v is ImagePreset {
+  return v in IMAGE_PRESETS;
+}
+
+/** Crop rectangle as fractions (0–1) of the EXIF-rotated image — independent of resolution. */
+export type CropFractions = { x: number; y: number; w: number; h: number };
+
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+export const ACCEPT_IMAGES = "image/*,.heic,.heif,.avif";
