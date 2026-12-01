@@ -1,3 +1,5 @@
+import { parseEmbed } from "./embeds";
+
 /**
  * Rich-content documents (Tiptap/ProseMirror JSON) — shared by editor, server and renderer.
  *
@@ -16,7 +18,7 @@ export type DocNode = {
 
 export type Doc = DocNode & { type: "doc"; content: DocNode[] };
 
-const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table"]);
+const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed"]);
 const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader"]);
 const INLINE = new Set(["text", "hardBreak"]);
 const MARKS = new Set(["bold", "italic", "underline", "strike", "link", "textStyle"]);
@@ -100,6 +102,11 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
     // alt = description for screen readers; title = visible caption under the image
     return { type: "image", attrs: { src, alt: str(n.attrs?.alt, 300) ?? "", title: str(n.attrs?.title, 300) || null } };
   }
+  if (n.type === "embed") {
+    // Only a link is stored; the iframe is rebuilt from an allowlist when rendering
+    const e = parseEmbed(n.attrs?.url);
+    return e ? { type: "embed", attrs: { url: e.url, caption: str(n.attrs?.caption, 300) || null } } : null;
+  }
   if (!BLOCKS.has(n.type) && !TABLE_PARTS.has(n.type)) return null;
 
   const children = (Array.isArray(n.content) ? n.content : [])
@@ -119,7 +126,7 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
   }
   // Lists must only hold list items; list items must hold blocks
   if (n.type === "bulletList" || n.type === "orderedList") out.content = children.filter((c) => c.type === "listItem");
-  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table");
+  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table" && c.type !== "embed");
   else if (n.type === "table") out.content = children.filter((c) => c.type === "tableRow");
   else if (n.type === "tableRow") out.content = children.filter((c) => c.type === "tableCell" || c.type === "tableHeader");
   else if (n.type === "tableCell" || n.type === "tableHeader") {
@@ -197,7 +204,7 @@ export function docImages(doc: DocNode): { src: string; alt: string }[] {
 }
 
 export function isDocEmpty(doc: DocNode) {
-  return docToText(doc).trim() === "" && docImages(doc).length === 0;
+  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !(doc.content ?? []).some((n) => n.type === "embed");
 }
 
 /** Relative storage keys of inline images uploaded to this school (e.g. "posts/inline/x.webp"). */

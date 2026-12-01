@@ -124,3 +124,16 @@ body {
 .rich-content th > p,
 .rich-content td > p { margin: 0; }
 .rich-content.ProseMirror .selectedCell { background: rgb(37 99 235 / 0.15); }
+.rich-content figure.embed { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+.rich-content figure.embed figcaption a { color: var(--brand, #1d4ed8); }
+/* Editor placeholder card for embeds (the real iframe only renders on the site) */
+.rich-content.ProseMirror div[data-embed] {
+  display: flex; align-items: center; gap: 0.75rem;
+  border: 1px dashed #93c5fd; background: #eff6ff; color: #1e3a8a;
+  border-radius: 0.5rem; padding: 0.875rem 1rem; font-size: 0.9rem; cursor: pointer;
+}
+.rich-content.ProseMirror div[data-embed]::before { content: "▶"; font-size: 1.1rem; }
+.rich-content.ProseMirror div[data-embed].ProseMirror-selectednode { outline: 3px solid #2563eb; }
+@media (prefers-color-scheme: dark) {
+  .rich-content.ProseMirror div[data-embed] { background: #172554; color: #bfdbfe; border-color: #1e40af; }
+}

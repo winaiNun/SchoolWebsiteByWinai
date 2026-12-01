@@ -10,11 +10,15 @@ import { TextStyle, Color } from "@tiptap/extension-text-style";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { TEXT_COLORS, type Doc } from "@/core/content/doc";
+import { embedHint, parseEmbed } from "@/core/content/embeds";
+import { EmbedNode } from "@/components/editor/embed-node";
 
 type DialogState =
   | { kind: "link"; href: string }
   | { kind: "imageUrl" }
   | { kind: "caption"; title: string; alt: string }
+  | { kind: "embed" }
+  | { kind: "embedCaption"; caption: string }
   | null;
 
 /**
@@ -41,6 +45,7 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
       Color,
       TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
       TableKit.configure({ table: { resizable: false } }),
+      EmbedNode,
       Placeholder.configure({ placeholder: "พิมพ์เนื้อหาข่าว… (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)" }),
     ],
     content: initial ?? "",
@@ -71,7 +76,12 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
       {error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <EditorContent editor={editor} />
       {/* Portal: the dialog has its own <form>, which must not sit inside the news form */}
-      {editor && typeof document !== "undefined" && createPortal(<EditorDialog editor={editor} state={dialog} onClose={() => setDialog(null)} />, document.body)}
+      {editor &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <EditorDialog editor={editor} state={dialog} onClose={() => setDialog(null)} embedCheckUrl={uploadUrl.replace(/upload$/, "embed-check")} />,
+          document.body,
+        )}
     </div>
   );
 }
@@ -98,6 +108,7 @@ function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; 
       link: e.isActive("link"),
       image: e.isActive("image"),
       table: e.isActive("table"),
+      embed: e.isActive("embed"),
       alignCenter: e.isActive({ textAlign: "center" }),
       alignRight: e.isActive({ textAlign: "right" }),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
@@ -156,6 +167,9 @@ function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; 
         <Btn label="แทรกตาราง" active={s.table} onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
           <Svg d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14M15 5v14" />
         </Btn>
+        <Btn label="ฝังจากลิงก์ (YouTube, Drive, Facebook, Maps)" onClick={() => openDialog({ kind: "embed" })}>
+          <Svg d="M4 5h16v14H4zM10 9.5v5l4-2.5z" />
+        </Btn>
         <input
           ref={fileRef}
           type="file"
@@ -188,6 +202,13 @@ function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; 
           <Chip onClick={() => chain().toggleHeaderRow().run()}>สลับแถวหัวตาราง</Chip>
           <Chip onClick={() => chain().mergeOrSplit().run()}>รวม/แยกช่อง</Chip>
           <Chip danger onClick={() => chain().deleteTable().run()}>ลบตาราง</Chip>
+        </div>
+      )}
+      {s.embed && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">สื่อฝัง:</span>
+          <Chip onClick={() => openDialog({ kind: "embedCaption", caption: (editor.getAttributes("embed").caption as string) ?? "" })}>คำบรรยาย</Chip>
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบสื่อ</Chip>
         </div>
       )}
       {s.image && (
@@ -263,9 +284,12 @@ function ColorPicker({ editor, current }: { editor: Editor; current: string | nu
 // Dialogs (replace window.prompt)
 // ---------------------------------------------------------------------------
 
-function EditorDialog({ editor, state, onClose }: { editor: Editor; state: DialogState; onClose: () => void }) {
+function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Editor; state: DialogState; onClose: () => void; embedCheckUrl: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [embedInput, setEmbedInput] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [driveWarned, setDriveWarned] = useState<string | null>(null);
 
   useEffect(() => {
     const d = ref.current;
@@ -276,10 +300,12 @@ function EditorDialog({ editor, state, onClose }: { editor: Editor; state: Dialo
 
   const done = () => {
     setError(null);
+    setEmbedInput("");
+    setDriveWarned(null);
     onClose();
   };
 
-  function submit(form: FormData) {
+  async function submit(form: FormData) {
     const chain = editor.chain().focus();
     if (state?.kind === "link") {
       const href = String(form.get("href") ?? "").trim();
@@ -302,6 +328,29 @@ function EditorDialog({ editor, state, onClose }: { editor: Editor; state: Dialo
       if (!/^https:\/\/\S+$/i.test(src)) return setError("ลิงก์รูปต้องขึ้นต้นด้วย https://");
       const title = String(form.get("title") ?? "").trim();
       chain.setImage({ src, alt: title, title: title || undefined }).run();
+      return done();
+    }
+    if (state?.kind === "embed") {
+      const e = parseEmbed(embedInput);
+      if (!e) return setError(embedHint(embedInput));
+      // Drive/Docs files must be shared "anyone with the link" or visitors see a sign-in page
+      if (e.driveId && driveWarned !== e.driveId) {
+        setChecking(true);
+        const res = await fetch(`${embedCheckUrl}?id=${encodeURIComponent(e.driveId)}`).catch(() => null);
+        const data = res?.ok ? ((await res.json()) as { public: boolean | null }) : { public: null };
+        setChecking(false);
+        if (data.public === false) {
+          setDriveWarned(e.driveId);
+          return setError("ไฟล์นี้ยังไม่ได้แชร์เป็นสาธารณะ ผู้เข้าชมจะเปิดไม่ได้ — ใน Drive ตั้งค่าแชร์เป็น \"ทุกคนที่มีลิงก์\" แล้วกดบันทึกอีกครั้ง (หรือกดบันทึกเพื่อแทรกต่อ)");
+        }
+      }
+      const caption = String(form.get("caption") ?? "").trim();
+      editor.chain().focus().insertContent({ type: "embed", attrs: { url: e.url, caption: caption || null } }).run();
+      return done();
+    }
+    if (state?.kind === "embedCaption") {
+      const caption = String(form.get("caption") ?? "").trim();
+      editor.chain().focus().updateAttributes("embed", { caption: caption || null }).run();
       return done();
     }
     if (state?.kind === "caption") {
@@ -333,7 +382,7 @@ function EditorDialog({ editor, state, onClose }: { editor: Editor; state: Dialo
           className="flex flex-col gap-3 p-5"
         >
           <h2 className="text-lg font-semibold">
-            {state.kind === "link" ? "ใส่ลิงก์" : state.kind === "imageUrl" ? "แทรกรูปจากลิงก์" : "คำบรรยายรูป"}
+            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedCaption: "คำบรรยายสื่อฝัง" }[state.kind]}
           </h2>
 
           {state.kind === "link" && (
@@ -379,12 +428,47 @@ function EditorDialog({ editor, state, onClose }: { editor: Editor; state: Dialo
             </>
           )}
 
+          {state.kind === "embed" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                วางลิงก์ หรือโค้ดฝัง (iframe)
+                <textarea
+                  name="embed"
+                  autoFocus
+                  rows={3}
+                  value={embedInput}
+                  onChange={(e) => {
+                    setEmbedInput(e.target.value);
+                    setError(null);
+                  }}
+                  className={`${field} font-mono text-sm`}
+                  placeholder="https://www.youtube.com/watch?v=… หรือ https://drive.google.com/file/d/…"
+                />
+              </label>
+              <EmbedDetect input={embedInput} />
+              <label className="flex flex-col gap-1 text-sm">
+                คำบรรยาย (ไม่บังคับ)
+                <input name="caption" className={field} />
+              </label>
+              <p className="text-xs text-zinc-500">รองรับ YouTube · ไฟล์ PDF/รูปจาก Google Drive · Google Docs/Sheets/Slides/Forms · โพสต์/วิดีโอ Facebook · Google Maps</p>
+            </>
+          )}
+
+          {state.kind === "embedCaption" && (
+            <label className="flex flex-col gap-1 text-sm">
+              คำบรรยายใต้สื่อ
+              <input name="caption" autoFocus defaultValue={state.caption} className={field} />
+            </label>
+          )}
+
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="mt-1 flex justify-end gap-2">
             <button type="button" onClick={() => ref.current?.close()} className="rounded-md px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
               ยกเลิก
             </button>
-            <button className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">บันทึก</button>
+            <button disabled={checking} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+              {checking ? "กำลังตรวจสอบ…" : state?.kind === "embed" ? "แทรก" : "บันทึก"}
+            </button>
           </div>
         </form>
       )}
@@ -437,5 +521,16 @@ function Svg({ d }: { d: string }) {
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
+  );
+}
+
+/** Live feedback while pasting: which provider was recognised. */
+function EmbedDetect({ input }: { input: string }) {
+  if (!input.trim()) return null;
+  const e = parseEmbed(input);
+  return e ? (
+    <p className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">✓ พบ: {e.label}</p>
+  ) : (
+    <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{embedHint(input)}</p>
   );
 }

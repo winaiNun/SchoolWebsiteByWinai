@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { DocNode } from "@/core/content/doc";
 import { safeColor, safeHref } from "@/core/content/doc";
 import { ZoomImage } from "@/components/lightbox";
+import { EmbedBlock } from "@/components/embed-block";
 
 /**
  * Renders a sanitized document as React elements (never as raw HTML).
@@ -115,6 +116,8 @@ export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffse
           </figure>
         );
       }
+      case "embed":
+        return <EmbedBlock key={key} url={String(n.attrs?.url ?? "")} caption={n.attrs?.caption ? String(n.attrs.caption) : null} />;
       default:
         return null;
     }
