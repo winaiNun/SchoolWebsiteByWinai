@@ -1,0 +1,294 @@
+# แผนพัฒนาแพลตฟอร์มเว็บไซต์และระบบบริหารโรงเรียน (Multi-tenant)
+
+> สถานะ: **ร่าง v0.2** · ปรับปรุงล่าสุด 1 ธ.ค. 2569 · ผู้พัฒนา: 1 คน
+> เอกสารนี้แก้ไขต่อเนื่องผ่านการคุยกับ Claude — ประวัติการเปลี่ยนแปลงดูได้จาก `git log docs/PLAN.md`
+
+---
+
+## 1. ภาพรวม
+
+แพลตฟอร์มกลางที่ให้บริการเว็บไซต์ (และในอนาคตระบบบริหาร) แก่โรงเรียน **หลายร้อยโรง** บนระบบเดียว
+
+- แยกโรงเรียนด้วย **รหัสโรงเรียนใน URL**: `platform.com/{schoolCode}`
+- แต่ละโรงเรียนมี **แอดมินโรงเรียน** เลือกธีม จัดหน้าแบบลากวาง และเปิด/ปิดระบบย่อยได้เอง
+- มี **แอดมินใหญ่ (เจ้าของแพลตฟอร์ม)** จัดการโรงเรียน แพ็กเกจ การชำระเงิน โดเมน ที่เก็บไฟล์ และการสำรองข้อมูล
+- เจ้าของแพลตฟอร์มติดต่อและเก็บเงินโรงเรียนเอง (ไม่มี payment gateway) แต่บันทึก/ควบคุมผ่านหน้าแอดมินใหญ่
+
+## 2. เทคโนโลยี (ล็อกเวอร์ชัน ไม่ใช้ `^`)
+
+| ส่วน | เลือกใช้ | หมายเหตุ |
+|---|---|---|
+| Framework | **Next.js 16.4.x** + **TypeScript** | App Router, build แบบ `standalone` |
+| UI | React 19 (ตาม Next 16), Tailwind CSS | |
+| ORM | **Prisma 7.10.1** | ⚠️ `npm i prisma` ปัจจุบันได้ 8.0.0-rc — ต้องระบุ `prisma@7.10.1 @prisma/client@7.10.1` |
+| Database | **PostgreSQL 18** | ฐานเดียว แยกด้วย `school_id` + Row Level Security |
+| Auth | Auth.js หรือ Better Auth (เลือกตอนเริ่มสร้าง) | session ผูกกับโรงเรียน |
+| Page builder | **Puck** (`@puckeditor/core`, MIT) | ตรวจเวอร์ชันตอนเริ่มระยะที่ใช้ |
+| ไฟล์/รูป | Storage Adapter: local / S3 (R2, MinIO) / Google Drive | ดูข้อ 8 |
+| Reverse proxy | **Caddy** | HTTPS อัตโนมัติ + redirect โดเมนโรงเรียน |
+| Package manager | pnpm | |
+| Version control | Git + GitHub (private) | |
+
+ทุกเวอร์ชันตรวจจาก npm เมื่อ 1 ธ.ค. 2569 — ตรวจซ้ำก่อนเริ่มสร้างจริง
+
+## 3. สถาปัตยกรรม
+
+**Modular Monolith** — แอปเดียว ฐานข้อมูลเดียว deploy ที่เดียว แต่แยกโค้ดเป็นโมดูล เหมาะกับผู้พัฒนาคนเดียว
+
+```mermaid
+flowchart LR
+  V[ผู้เยี่ยมชม] -->|platform.com/1033530001| C
+  D[www.school.ac.th] -->|301 redirect| C
+  U[แอดมินโรงเรียน / ครู / นักเรียน] --> C
+  SA[แอดมินใหญ่] -->|platform.com/admin| C
+  C[Caddy<br/>HTTPS] --> APP
+  subgraph APP[Next.js 16 แอปเดียว]
+    MW[Middleware<br/>ระบุโรงเรียนจาก URL] --> M1[website]
+    MW --> M2[registry ทะเบียน/ปพ.]
+    MW --> M3[งาน 4 ฝ่าย]
+    MW --> M4[platform-admin]
+  end
+  APP -->|Prisma + RLS| PG[(PostgreSQL 18)]
+  APP --> ST{Storage Adapter}
+  ST --> L[VPS local]
+  ST --> R2[Cloudflare R2<br/>ของแพลตฟอร์ม/ของโรงเรียน]
+  ST --> GD[Google Drive<br/>ของโรงเรียน]
+  BK[backup container<br/>rclone] -->|เข้ารหัส| GDR[Google Drive<br/>ของเจ้าของแพลตฟอร์ม]
+  PG --> BK
+```
+
+### โครงสร้างโค้ด (ร่าง)
+
+```
+src/
+  app/
+    (platform)/admin/...        # แอดมินใหญ่
+    [schoolCode]/...            # เว็บสาธารณะของโรงเรียน
+    [schoolCode]/login
+    [schoolCode]/manage/...     # หลังบ้านโรงเรียน
+  modules/
+    website/  registry/  academic/  budget/  personnel/  general/
+  core/
+    tenant/   auth/   storage/   db/   audit/
+```
+
+## 4. Multi-tenancy
+
+- **ฐานข้อมูลเดียว ทุกตารางข้อมูลโรงเรียนมี `school_id`**
+- ป้องกัน 2 ชั้น:
+  1. **Prisma Client Extension** เติม `schoolId` ให้ทุก query อัตโนมัติ
+  2. **PostgreSQL Row Level Security** — ตั้งค่า `app.school_id` ต่อ transaction เป็นด่านสุดท้าย
+- **Routing**: middleware อ่าน `{schoolCode}` จาก path → หา `school` → ตรวจสถานะ (active / grace / suspended)
+- **โดเมนของโรงเรียน**: ตาราง `domains` → Caddy/แอป redirect 301 ไป `platform.com/{schoolCode}` (อนาคตเปลี่ยนเป็น proxy ได้โดยไม่รื้อระบบ)
+
+## 5. ผู้ใช้และสิทธิ์
+
+| บทบาท | ขอบเขต | ล็อกอินที่ |
+|---|---|---|
+| แอดมินใหญ่ | ทั้งแพลตฟอร์ม | `/admin` |
+| แอดมินโรงเรียน | โรงเรียนตัวเอง: ธีม หน้าเว็บ เปิด/ปิดโมดูล ผู้ใช้ นำเข้า DMC | `/{schoolCode}/login` |
+| หัวหน้าฝ่าย (อนาคต) | โมดูลของฝ่ายตน | `/{schoolCode}/login` |
+| ครู | ข่าว เอกสาร ตามโมดูลที่เปิด | `/{schoolCode}/login` |
+| นักเรียน | ข้อมูลตัวเอง ผลการเรียน | `/{schoolCode}/login` |
+| ผู้ปกครอง (อนาคต) | ข้อมูลบุตร | — |
+
+- **ไม่ต้องเลือกโรงเรียนตอนล็อกอิน** — โรงเรียนมาจาก URL ผู้ใช้กรอกแค่ **เลขประจำตัว + รหัสผ่าน**
+- Unique: `(school_id, username)` — เลขซ้ำข้ามโรงเรียนได้
+- ตาราง `memberships` ผูก user ↔ school ↔ role; ทุก request ตรวจว่า schoolCode ใน URL ตรงกับ membership
+- แอดมินใหญ่ "สวมสิทธิ์" เข้าโรงเรียนเพื่อช่วยเหลือได้ (บันทึก audit log)
+
+## 6. โมดูล
+
+| โมดูล | ระยะ | รายละเอียด |
+|---|---|---|
+| website | 1 | หน้าแรก ข่าว (draft → pending → published) เกี่ยวกับ บุคลากร ติดต่อ |
+| ita | 2 | หัวข้อ O1–O45 แยกปีงบประมาณ แนบไฟล์/ลิงก์ |
+| documents / gallery / calendar | 2 | คลังเอกสาร อัลบั้มรูป ปฏิทิน |
+| page-builder | 3 | Puck ลากวางบล็อก |
+| core-school-data | 4 | ปีการศึกษา ภาคเรียน ชั้น/ห้อง นักเรียน บุคลากร รายวิชา |
+| dmc-import + student users | 4 | นำเข้า Excel จาก DMC สร้างบัญชีนักเรียน |
+| registry (ทะเบียน/ปพ.) | 5 | ปพ.1 ใบรับรอง PDF, audit log, เข้ารหัสเลขบัตร |
+| งาน 4 ฝ่าย | 6+ | วิชาการ งบประมาณ บุคคล บริหารทั่วไป ทีละฝ่าย |
+
+ทุกโมดูลเปิด/ปิดรายโรงเรียนผ่าน `school_modules` และถูกจำกัดด้วยแพ็กเกจ
+
+## 7. ธีมและหน้าเว็บแบบลากวาง
+
+- **ธีม** (3–5 แบบ) = สี ฟอนต์ มุมโค้ง header/footer — แอดมินโรงเรียนปรับสีและโลโก้ได้
+- **บล็อก** = React component ที่เปลี่ยนหน้าตาตามธีม: แบนเนอร์/สไลด์ ข่าวล่าสุด ประกาศด่วน ทำเนียบผู้บริหาร ลิงก์ ITA แกลเลอรี ปฏิทิน ข้อความ/รูป ปุ่ม แผนที่ YouTube Facebook Page คอลัมน์ 2–3 ช่อง
+- บล็อกของโมดูลที่ปิดอยู่จะไม่แสดงในตัวเลือก
+- เก็บเป็น JSON ใน `pages.content` แยก **draft / published** + ประวัติย้อนกลับ
+- โรงเรียนใหม่ได้ **หน้าแรกจากแม่แบบ** ใช้ได้ทันที
+- MVP: ธีม + แม่แบบ + เปิด/ปิด/เรียงลำดับส่วน → ระยะ 3: Puck เต็มรูปแบบ (บล็อกชุดเดียวกัน)
+
+## 8. ที่เก็บไฟล์ (Storage Adapter)
+
+| โหมด | ใช้เมื่อ | นับโควตา |
+|---|---|---|
+| `platform-local` | ช่วงแรก / ไฟล์น้อย (VPS 100 GB) | ✓ |
+| `platform-r2` | ค่าเริ่มต้นที่แนะนำเมื่อโตขึ้น | ✓ |
+| `school-r2` | โรงเรียนต้องการความเร็ว สมัคร Cloudflare เอง ใส่คีย์ของโรงเรียน | ✗ |
+| `gdrive` | รูป/แกลเลอรีจากไดรฟ์ของโรงเรียน (อ่านอย่างเดียว เก็บแค่ fileId) | ✗ |
+| YouTube | วิดีโอทั้งหมด (เก็บแค่ลิงก์) | ✗ |
+
+- ตาราง `school_storage` (โหมด + credentials **เข้ารหัส AES-GCM**) และปุ่ม "ทดสอบการเชื่อมต่อ" ในแอดมินใหญ่
+- ตาราง `media` บันทึก `provider` + `key/fileId` ต่อไฟล์ → ใช้ปนกันได้และย้ายภายหลังได้
+- ย่อรูปตอนอัปโหลดเป็น WebP ≤ 1600px
+- **Google Drive — ข้อควรระวัง**
+  - ตรวจสถานะสาธารณะด้วย Drive API `files.get` + API key
+  - URL ธัมเนลไม่ใช่ API ทางการ อาจเปลี่ยน → **cache ธัมเนลขนาดเล็กไว้ที่แพลตฟอร์ม**
+  - อาจติดลิมิตเมื่อคนดูพร้อมกันมาก
+  - ไฟล์หายถ้าบัญชีเจ้าของถูกลบ → แนะนำบัญชีกลางของโรงเรียน
+  - เตือน PDPA เมื่อผูกโฟลเดอร์สาธารณะ
+
+## 9. แอดมินใหญ่: การเงินและการให้บริการ
+
+- **แพ็กเกจ**: ชื่อ ราคา/ปี โมดูลที่รวม โควตาพื้นที่
+- **สัญญา**: โรงเรียน × แพ็กเกจ × วันเริ่ม/หมดอายุ × สถานะ
+- **การชำระเงิน**: บันทึกเอง (วันที่ ยอด วิธี แนบสลิป) ออกใบเสร็จ PDF
+- **แดชบอร์ด**: ใกล้หมดอายุ 30 วัน ค้างชำระ รายได้รายเดือน พื้นที่ที่ใช้ต่อโรงเรียน สถานะ backup
+- **หมดอายุ**: grace 15 วัน → หลังบ้านอ่านอย่างเดียว; **เว็บสาธารณะยังเปิด** (ไม่ให้ข้อมูล ITA หาย)
+- จัดการโดเมน ที่เก็บไฟล์ และสวมสิทธิ์ช่วยเหลือ
+
+## 10. นำเข้าข้อมูลนักเรียนจาก DMC
+
+1. แอดมินโรงเรียนอัปโหลด Excel ที่ export จาก DMC
+2. จับคู่คอลัมน์อัตโนมัติ (แก้ได้)
+3. **Preview**: ใหม่ / อัปเดต / มีปัญหา
+4. Upsert ด้วยเลขบัตรประชาชน — นำเข้าซ้ำทุกภาคเรียนได้
+5. สร้างบัญชีนักเรียน + รหัสผ่านเริ่มต้น พิมพ์ใบแจ้งรายห้อง
+
+> ต้องการ: **ไฟล์ตัวอย่าง DMC (ข้อมูลปลอม)** วางที่ `data/samples/`
+
+## 11. ER (ตารางหลัก)
+
+```mermaid
+erDiagram
+  schools ||--o{ domains : has
+  schools ||--|| school_settings : has
+  schools ||--o{ school_modules : enables
+  schools ||--|| school_storage : uses
+  schools ||--o{ subscriptions : has
+  subscriptions }o--|| plans : of
+  subscriptions ||--o{ payments : paid_by
+  users ||--o{ memberships : has
+  schools ||--o{ memberships : has
+  schools ||--o{ pages : has
+  schools ||--o{ posts : has
+  schools ||--o{ media : has
+  schools ||--o{ documents : has
+  users ||--o{ posts : writes
+  schools ||--o{ audit_logs : has
+
+  schools {
+    uuid id PK
+    string code UK
+    string name
+    string status
+  }
+  domains {
+    uuid id PK
+    uuid school_id FK
+    string host UK
+  }
+  memberships {
+    uuid user_id FK
+    uuid school_id FK
+    string role
+    string username
+  }
+  pages {
+    uuid id PK
+    uuid school_id FK
+    json draft
+    json published
+  }
+  posts {
+    uuid id PK
+    uuid school_id FK
+    string status
+    timestamp published_at
+  }
+  media {
+    uuid id PK
+    uuid school_id FK
+    string provider
+    string key
+    int bytes
+  }
+  subscriptions {
+    uuid id PK
+    uuid school_id FK
+    uuid plan_id FK
+    date starts
+    date ends
+  }
+```
+
+ตารางข้อมูลโรงเรียน (ระยะ 4+): `academic_years`, `terms`, `classrooms`, `students`, `staff`, `subjects`, `enrollments`, `grades`
+
+## 12. Docker และเซิร์ฟเวอร์
+
+**ช่วงพัฒนา (Windows)** — Next.js รันบนเครื่อง (`pnpm dev`), บริการอื่นใน Docker:
+
+- `postgres:18` · `minio` · `mailpit` · `pgadmin` (ไม่บังคับ)
+
+**Production (VPS)** — `docker-compose.prod.yml`:
+
+- `app` (Next.js standalone) · `postgres` · `caddy` · `backup` (rclone)
+
+**VPS**: ยังไม่ได้เลือกผู้ให้บริการ — มีพื้นที่ 100 GB; ขอขั้นต่ำ **4 vCPU / 8 GB RAM / SSD-NVMe / มี snapshot**
+100 GB พอสำหรับระบบ + ฐานข้อมูล แต่ **ไม่พอสำหรับไฟล์ของหลายร้อยโรงเรียน** → ใช้ R2/Drive เมื่อโตขึ้น
+
+## 13. สำรองข้อมูล
+
+- `backup` container + **rclone → Google Drive ของเจ้าของแพลตฟอร์ม** (OAuth ของบัญชีส่วนตัว — Service Account ใช้ไม่ได้กับ My Drive)
+- **เข้ารหัสก่อนส่ง** (`rclone crypt` หรือ `age`) — เก็บกุญแจถอดรหัสใน password manager แยกอีกที่
+- ทุกคืน: `pg_dump` + ไฟล์โหมด local (incremental); R2 sync รายเดือน
+- Retention: รายวัน 14 · รายสัปดาห์ 8 · รายเดือน 12
+- พื้นที่ Drive ฟรี 15 GB อาจไม่พอ → Google One เมื่อโตขึ้น
+- **ทดสอบกู้คืนเดือนละครั้ง**; หน้าแอดมินใหญ่แสดงสถานะ + แจ้งเตือนเมื่อล้มเหลว
+
+## 14. ความปลอดภัยและ PDPA
+
+- RLS + Prisma extension กันข้อมูลข้ามโรงเรียน
+- เข้ารหัสข้อมูลอ่อนไหว (เลขบัตรประชาชน, credentials ที่เก็บไฟล์)
+- Audit log: การแก้ข้อมูลนักเรียน/เกรด, การสวมสิทธิ์ของแอดมินใหญ่
+- 2FA สำหรับแอดมินใหญ่และแอดมินโรงเรียน
+- ห้าม commit secrets และข้อมูลนักเรียนจริง (ดู `.gitignore`)
+- นโยบายความเป็นส่วนตัว / คุกกี้ ต่อโรงเรียน
+
+## 15. ลำดับการพัฒนา
+
+```mermaid
+flowchart TD
+  P0[0. ตั้งโปรเจกต์<br/>Next 16 + Prisma 7 + Docker] --> P1
+  P1[1. แกน multi-tenant<br/>routing, auth, RLS, แอดมินใหญ่เพิ่มโรงเรียน] --> P2
+  P2[2. เว็บโรงเรียน MVP<br/>ธีม แม่แบบ ข่าว เกี่ยวกับ ติดต่อ เปิด/ปิดโมดูล] --> P3
+  P3[3. ITA เอกสาร แกลเลอรี<br/>Storage adapter 3 โหมด] --> P4
+  P4[4. การเงินแอดมินใหญ่ + โดเมน + backup<br/>→ เปิดให้บริการจริง] --> P5
+  P5[5. Page builder Puck] --> P6
+  P6[6. ข้อมูลกลาง + DMC import + user นักเรียน] --> P7
+  P7[7. ทะเบียน / ปพ.] --> P8[8. งาน 4 ฝ่าย ทีละฝ่าย]
+```
+
+## 16. คำถามที่ยังเปิดอยู่
+
+- [ ] ผู้ให้บริการ VPS และสเปก
+- [ ] ชื่อโดเมนของแพลตฟอร์ม
+- [ ] Auth.js หรือ Better Auth
+- [ ] ไฟล์ตัวอย่าง DMC (ข้อมูลปลอม)
+- [ ] ราคาและรายละเอียดแพ็กเกจ
+- [ ] เกณฑ์ ITA ปีปัจจุบัน (จำนวนหัวข้อ O)
+- [ ] เริ่มด้วย `platform-local` หรือ `platform-r2`
+
+## 17. บันทึกการตัดสินใจ
+
+| วันที่ | การตัดสินใจ |
+|---|---|
+| 1 ธ.ค. 2569 | v0.1 (Word) เว็บโรงเรียนเดียว — **ยกเลิก**, เก็บไว้ที่ `docs/archive/` |
+| 1 ธ.ค. 2569 | เปลี่ยนเป็นแพลตฟอร์ม multi-tenant หลายร้อยโรงเรียน, แยกด้วยรหัสโรงเรียนใน URL, โดเมนใช้ redirect |
+| 1 ธ.ค. 2569 | Next.js 16.4 + TS + Prisma 7.10.1 + PostgreSQL 18, Modular Monolith, ผู้พัฒนาคนเดียว |
+| 1 ธ.ค. 2569 | เก็บเงินเอง มีหน้าการเงินในแอดมินใหญ่; นำเข้านักเรียนจาก DMC; นักเรียนล็อกอินด้วยเลขประจำตัว |
+| 1 ธ.ค. 2569 | ธีม + ลากวาง (Puck) แบบบล็อก; Storage 3 โหมด + YouTube; backup เข้ารหัสไป Google Drive ของเจ้าของ |
+| 1 ธ.ค. 2569 | ใช้ Git + GitHub private; แผนเป็น Markdown แทน Word |
