@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { excerpt, getPublishedPosts, thaiDate } from "@/core/site/posts";
+import { compactCount, excerpt, getPublishedPosts, thaiDate } from "@/core/site/posts";
 import { NewsCover } from "@/components/news-cover";
 
 export const metadata: Metadata = { title: "ข่าวสาร" };
@@ -29,12 +29,12 @@ async function NewsList({ params }: { params: PageProps<"/[schoolCode]/news">["p
       <ul className="flex flex-col gap-3">
         {posts.map((p) => (
           <li key={p.id}>
-            <Link href={`/${schoolCode}/news/${p.id}`} className="card flex gap-4 overflow-hidden hover:opacity-90">
-              <div className="hidden w-56 shrink-0 sm:block">
+            <Link href={`/${schoolCode}/news/${p.id}`} className="card flex flex-col overflow-hidden hover:opacity-90 sm:flex-row sm:gap-4">
+              <div className="w-full shrink-0 sm:w-56">
                 <NewsCover schoolCode={schoolCode} coverKey={p.coverKey} title={p.title} className="h-full" />
               </div>
               <div className="p-4">
-                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)}</p>
+                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)} · ดู {compactCount(p.viewCount)} · ถูกใจ {compactCount(p.likeCount)}</p>
                 <h2 className="mt-1 font-semibold">{p.title}</h2>
                 <p className="mt-1 text-sm opacity-75">{excerpt(p.body)}</p>
               </div>

@@ -5,6 +5,7 @@ import { getSchoolByCode } from "@/core/tenant/school";
 import { resolveModules } from "./modules";
 import { normalizeSections } from "./sections";
 import { isTheme, HEX_COLOR } from "./themes";
+import { DEFAULT_FONT, isFont } from "./fonts-meta";
 
 /** Everything the public site and PWA need for one school, per request. */
 export const getSite = cache(async (code: string) => {
@@ -19,6 +20,7 @@ export const getSite = cache(async (code: string) => {
     school,
     settings: {
       theme: settings && isTheme(settings.theme) ? settings.theme : ("classic" as const),
+      font: settings && isFont(settings.font) ? settings.font : DEFAULT_FONT,
       primaryColor: settings && HEX_COLOR.test(settings.primaryColor) ? settings.primaryColor : "#1d4ed8",
       motto: settings?.motto ?? null,
       about: settings?.about ?? null,

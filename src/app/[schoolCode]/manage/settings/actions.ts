@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
+import { isFont } from "@/core/site/fonts-meta";
 import { normalizeSections } from "@/core/site/sections";
 import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
 
@@ -23,7 +24,9 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
 
   const theme = String(form.get("theme") ?? "classic");
   const primaryColor = String(form.get("primaryColor") ?? "");
+  const font = String(form.get("font") ?? "sarabun");
   if (!isTheme(theme)) return { error: "ธีมไม่ถูกต้อง" };
+  if (!isFont(font)) return { error: "ฟอนต์ไม่ถูกต้อง" };
   if (!HEX_COLOR.test(primaryColor)) return { error: "สีไม่ถูกต้อง" };
 
   const facebookRaw = text(form, "facebookUrl");
@@ -57,6 +60,7 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
 
   const data = {
     theme,
+    font,
     primaryColor,
     motto: text(form, "motto", 200),
     about: text(form, "about", 20000),

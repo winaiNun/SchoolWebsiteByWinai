@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
 import { SECTIONS } from "@/core/site/sections";
-import { excerpt, getPublishedPosts, paragraphs, thaiDate } from "@/core/site/posts";
+import { compactCount, excerpt, getPublishedPosts, paragraphs, thaiDate } from "@/core/site/posts";
 import { NewsCover } from "@/components/news-cover";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
@@ -71,7 +71,7 @@ async function LatestNews({ site }: { site: Site }) {
             <Link key={p.id} href={`/${site.school.code}/news/${p.id}`} className="card block overflow-hidden hover:opacity-90">
               <NewsCover schoolCode={site.school.code} coverKey={p.coverKey} title={p.title} />
               <div className="p-4">
-                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)}</p>
+                <p className="text-xs opacity-60">{thaiDate(p.publishedAt)} · ดู {compactCount(p.viewCount)} · ถูกใจ {compactCount(p.likeCount)}</p>
                 <h3 className="mt-1 font-semibold leading-snug">{p.title}</h3>
                 <p className="mt-1 text-sm opacity-75">{excerpt(p.body, 90)}</p>
               </div>

@@ -8,7 +8,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans-thai);
+  --font-sans: var(--font-sarabun);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,8 +21,15 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans-thai), sans-serif;
+  font-family: var(--font-sarabun), sans-serif;
 }
+
+/* ---- School site fonts (src/core/site/fonts-meta.ts) ---- */
+.site.font-sarabun { font-family: var(--font-sarabun), sans-serif; }
+.site.font-prompt { font-family: var(--font-prompt), sans-serif; }
+.site.font-kanit { font-family: var(--font-kanit), sans-serif; }
+.site.font-noto { font-family: var(--font-noto), sans-serif; }
+.site.font-plex { font-family: var(--font-plex), sans-serif; }
 
 /* ---- School site themes: --brand / --brand-fg are set per school on .site ---- */
 .site {

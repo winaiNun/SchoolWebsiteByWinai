@@ -4,11 +4,13 @@ import { useActionState, useState } from "react";
 import { saveSettings, type SettingsState } from "./actions";
 import { THEMES, type ThemeKey } from "@/core/site/themes";
 import { SECTIONS, type HomeSection } from "@/core/site/sections";
+import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
 type Values = {
   theme: ThemeKey;
+  font: FontKey;
   primaryColor: string;
   motto: string | null;
   about: string | null;
@@ -49,6 +51,20 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
               </span>
             </label>
           ))}
+        </div>
+        <div className="flex flex-col gap-2 text-sm">
+          <span>ฟอนต์ของเว็บไซต์</span>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(Object.keys(FONTS) as FontKey[]).map((k) => (
+              <label key={k} className="flex cursor-pointer gap-2 rounded-lg border border-zinc-200 p-3 has-[:checked]:border-blue-600 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 dark:border-zinc-700">
+                <input type="radio" name="font" value={k} defaultChecked={values.font === k} className="mt-1" />
+                <span style={{ fontFamily: `var(--font-${k}), sans-serif` }}>
+                  <span className="block text-lg font-semibold">โรงเรียนของเรา 2569</span>
+                  <span className="block text-xs text-zinc-500">{FONTS[k].label} · {FONTS[k].description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
         <label className="flex items-center gap-3 text-sm">
           สีประจำโรงเรียน

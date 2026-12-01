@@ -6,6 +6,7 @@ import { getSite, type Site } from "@/core/site/data";
 import { contrastText, initialOf } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
 import { PwaSupport } from "@/components/pwa-support";
+import { SiteNav, type NavItem } from "@/components/site-nav";
 
 type Params = LayoutProps<"/[schoolCode]">["params"];
 
@@ -39,42 +40,36 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   const brandFg = contrastText(settings.primaryColor);
 
   const nav = [
-    { href: `/${school.code}`, label: "หน้าแรก", on: true },
-    { href: `/${school.code}/news`, label: "ข่าวสาร", on: modules.news },
-    { href: `/${school.code}/about`, label: "เกี่ยวกับเรา", on: modules.about },
-    { href: `/${school.code}/contact`, label: "ติดต่อ", on: modules.contact },
-  ].filter((n) => n.on);
+    { href: `/${school.code}`, label: "หน้าแรก", icon: "home", on: true },
+    { href: `/${school.code}/news`, label: "ข่าวสาร", icon: "news", on: modules.news },
+    { href: `/${school.code}/about`, label: "เกี่ยวกับเรา", icon: "about", on: modules.about },
+    { href: `/${school.code}/contact`, label: "ติดต่อ", icon: "contact", on: modules.contact },
+  ]
+    .filter((n) => n.on)
+    .map(({ href, label, icon }) => ({ href, label, icon }) as NavItem);
 
   return (
     <div
-      className={`site theme-${settings.theme} flex flex-1 flex-col`}
+      className={`site theme-${settings.theme} font-${settings.font} flex flex-1 flex-col`}
       style={{ "--brand": settings.primaryColor, "--brand-fg": brandFg } as React.CSSProperties}
     >
       {/* React hoists this into <head>; a DB-driven generateViewport would block streaming */}
       <meta name="theme-color" content={settings.primaryColor} />
       <header
-        className={
+        className={`sticky top-0 z-40 ${
           settings.theme === "classic"
-            ? "bg-[var(--brand)] text-[var(--brand-fg)]"
-            : "border-b-4 border-[var(--brand)] bg-[var(--surface)]"
-        }
+            ? "bg-[var(--brand)] text-[var(--brand-fg)] shadow-md"
+            : "border-b-4 border-[var(--brand)] bg-[var(--surface)]/95 backdrop-blur"
+        }`}
       >
-        <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-2.5">
           <Logo site={site} />
-          <div className="min-w-0">
-            <Link href={`/${school.code}`} className="block truncate text-lg font-bold leading-tight sm:text-xl">
-              {school.name}
-            </Link>
-            {settings.motto && <p className="truncate text-sm opacity-80">{settings.motto}</p>}
-          </div>
+          <Link href={`/${school.code}`} className="min-w-0 flex-1">
+            <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
+            {settings.motto && <span className="block truncate text-xs opacity-80 sm:text-sm">{settings.motto}</span>}
+          </Link>
+          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} theme={settings.theme} />
         </div>
-        <nav className="mx-auto flex w-full max-w-5xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="shrink-0 rounded px-3 py-1.5 hover:bg-black/10 dark:hover:bg-white/10">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
       </header>
 
       {school.status === "SUSPENDED" ? (

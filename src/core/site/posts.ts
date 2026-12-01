@@ -6,7 +6,7 @@ export async function getPublishedPosts(schoolId: string, take: number) {
     where: { status: "PUBLISHED" },
     orderBy: { publishedAt: "desc" },
     take,
-    select: { id: true, title: true, body: true, coverKey: true, publishedAt: true },
+    select: { id: true, title: true, body: true, coverKey: true, publishedAt: true, viewCount: true, likeCount: true },
   });
 }
 
@@ -22,3 +22,6 @@ export const thaiDate = (d: Date | null) => (d ? dateFmt.format(d) : "");
 export function paragraphs(body: string) {
   return body.split(/\n{2,}|\r\n\r\n/).map((p) => p.trim()).filter(Boolean);
 }
+
+const countFmt = new Intl.NumberFormat("th-TH", { notation: "compact" });
+export const compactCount = (n: number) => countFmt.format(n);
