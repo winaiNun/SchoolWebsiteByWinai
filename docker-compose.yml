@@ -1,0 +1,45 @@
+# Development services. Next.js itself runs on the host: `npm run dev`
+# Start:  docker compose up -d     Stop: docker compose down
+name: school-platform
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-school}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-school_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-school_platform}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432" # 5432 is used by a local PostgreSQL on this machine
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage for dev (MinIO no longer publishes images).
+  # Production uses Cloudflare R2 through the same S3 API.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
+    ports:
+      - "8333:8333" # S3 API
+    volumes:
+      - s3data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # web UI
+    profiles: ["mail"]
+
+volumes:
+  pgdata:
+  s3data:

@@ -1,6 +1,6 @@
 # แผนพัฒนาแพลตฟอร์มเว็บไซต์และระบบบริหารโรงเรียน (Multi-tenant)
 
-> สถานะ: **ร่าง v0.2** · ปรับปรุงล่าสุด 1 ธ.ค. 2569 · ผู้พัฒนา: 1 คน
+> สถานะ: **v0.3 — ระยะ 0 เสร็จ** · ปรับปรุงล่าสุด 1 ธ.ค. 2569 · ผู้พัฒนา: 1 คน
 > เอกสารนี้แก้ไขต่อเนื่องผ่านการคุยกับ Claude — ประวัติการเปลี่ยนแปลงดูได้จาก `git log docs/PLAN.md`
 
 ---
@@ -24,9 +24,9 @@
 | Database | **PostgreSQL 18** | ฐานเดียว แยกด้วย `school_id` + Row Level Security |
 | Auth | Auth.js หรือ Better Auth (เลือกตอนเริ่มสร้าง) | session ผูกกับโรงเรียน |
 | Page builder | **Puck** (`@puckeditor/core`, MIT) | ตรวจเวอร์ชันตอนเริ่มระยะที่ใช้ |
-| ไฟล์/รูป | Storage Adapter: local / S3 (R2, MinIO) / Google Drive | ดูข้อ 8 |
+| ไฟล์/รูป | Storage Adapter: local / S3 (R2, SeaweedFS ตอนพัฒนา) / Google Drive | ดูข้อ 8 |
 | Reverse proxy | **Caddy** | HTTPS อัตโนมัติ + redirect โดเมนโรงเรียน |
-| Package manager | pnpm | |
+| Package manager | npm | pnpm ไม่ได้ติดตั้งในเครื่อง ใช้ npm ไปก่อน |
 | Version control | Git + GitHub (private) | |
 
 ทุกเวอร์ชันตรวจจาก npm เมื่อ 1 ธ.ค. 2569 — ตรวจซ้ำก่อนเริ่มสร้างจริง
@@ -229,9 +229,10 @@ erDiagram
 
 ## 12. Docker และเซิร์ฟเวอร์
 
-**ช่วงพัฒนา (Windows)** — Next.js รันบนเครื่อง (`pnpm dev`), บริการอื่นใน Docker:
+**ช่วงพัฒนา (Windows)** — Next.js รันบนเครื่อง (`npm run dev`), บริการอื่นใน Docker:
 
-- `postgres:18` · `minio` · `mailpit` · `pgadmin` (ไม่บังคับ)
+- `postgres:18-alpine` (พอร์ต **5433** — 5432 มี PostgreSQL ในเครื่องใช้อยู่) · `seaweedfs` S3 (พอร์ต 8333) · `mailpit` (profile `mail`)
+- MinIO เลิกแจก Docker image แล้ว จึงใช้ SeaweedFS แทนตอนพัฒนา
 
 **Production (VPS)** — `docker-compose.prod.yml`:
 
@@ -262,7 +263,7 @@ erDiagram
 
 ```mermaid
 flowchart TD
-  P0[0. ตั้งโปรเจกต์<br/>Next 16 + Prisma 7 + Docker] --> P1
+  P0[0. ตั้งโปรเจกต์ ✅<br/>Next 16 + Prisma 7 + Docker] --> P1
   P1[1. แกน multi-tenant<br/>routing, auth, RLS, แอดมินใหญ่เพิ่มโรงเรียน] --> P2
   P2[2. เว็บโรงเรียน MVP<br/>ธีม แม่แบบ ข่าว เกี่ยวกับ ติดต่อ เปิด/ปิดโมดูล] --> P3
   P3[3. ITA เอกสาร แกลเลอรี<br/>Storage adapter 3 โหมด] --> P4
@@ -292,3 +293,4 @@ flowchart TD
 | 1 ธ.ค. 2569 | เก็บเงินเอง มีหน้าการเงินในแอดมินใหญ่; นำเข้านักเรียนจาก DMC; นักเรียนล็อกอินด้วยเลขประจำตัว |
 | 1 ธ.ค. 2569 | ธีม + ลากวาง (Puck) แบบบล็อก; Storage 3 โหมด + YouTube; backup เข้ารหัสไป Google Drive ของเจ้าของ |
 | 1 ธ.ค. 2569 | ใช้ Git + GitHub private; แผนเป็น Markdown แทน Word |
+| 1 ธ.ค. 2569 | ระยะ 0 เสร็จ: Next 16.4.6 + Prisma 7.10.1 (adapter-pg) + Postgres 18 + SeaweedFS; ใช้ npm; `/api/health` ผ่าน |

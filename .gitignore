@@ -43,3 +43,4 @@ Thumbs.db
 
 # --- Office temp files ---
 ~$*
+src/generated/

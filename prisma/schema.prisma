@@ -1,0 +1,29 @@
+// Phase 0: minimal schema to prove the toolchain.
+// Tenant core (domains, users, memberships, modules) comes in phase 1 — see docs/PLAN.md §4, §11.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SchoolStatus {
+  ACTIVE
+  GRACE
+  SUSPENDED
+}
+
+model School {
+  id        String       @id @default(uuid()) @db.Uuid
+  /// 10-digit Ministry school code, used in URLs: /{code}
+  code      String       @unique @db.VarChar(10)
+  name      String
+  status    SchoolStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  @@map("schools")
+}
