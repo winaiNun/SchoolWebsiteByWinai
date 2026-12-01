@@ -7,6 +7,8 @@ import { contrastText, initialOf } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
 import { PwaSupport } from "@/components/pwa-support";
 import { SiteNav, type NavItem } from "@/components/site-nav";
+import { devQuickLoginEnabled } from "@/core/auth/dev";
+import { AppIcon } from "@/components/icons/registry";
 
 type Params = LayoutProps<"/[schoolCode]">["params"];
 
@@ -43,7 +45,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
     { href: `/${school.code}`, label: "หน้าแรก", icon: "home", on: true },
     { href: `/${school.code}/news`, label: "ข่าวสาร", icon: "news", on: modules.news },
     { href: `/${school.code}/about`, label: "เกี่ยวกับเรา", icon: "about", on: modules.about },
-    { href: `/${school.code}/contact`, label: "ติดต่อ", icon: "contact", on: modules.contact },
+    { href: `/${school.code}/contact`, label: "ติดต่อ", icon: "phone", on: modules.contact },
   ]
     .filter((n) => n.on)
     .map(({ href, label, icon }) => ({ href, label, icon }) as NavItem);
@@ -95,6 +97,15 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
           </div>
         </div>
       </footer>
+      {devQuickLoginEnabled() && (
+        // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
+        <Link
+          href={`/${school.code}/manage`}
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-full bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-amber-600"
+        >
+          <AppIcon name="settings" className="h-4 w-4" /> ทดสอบ: เข้าหลังบ้าน
+        </Link>
+      )}
     </div>
   );
 }

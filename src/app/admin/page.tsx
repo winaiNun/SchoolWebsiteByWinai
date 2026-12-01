@@ -29,7 +29,10 @@ async function AdminContent() {
           <p className="text-sm text-zinc-500">แอดมินใหญ่</p>
           <h1 className="text-xl font-bold">{session.user.name}</h1>
         </div>
-        <SignOutButton redirectTo="/admin/login" />
+        <div className="flex items-center gap-3">
+          <Link href="/admin/icons" className="text-sm text-blue-700 underline dark:text-blue-400">คลังไอคอน</Link>
+          <SignOutButton redirectTo="/admin/login" />
+        </div>
       </header>
 
       <section className="mt-6 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">

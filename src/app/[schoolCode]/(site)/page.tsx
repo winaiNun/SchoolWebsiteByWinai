@@ -5,6 +5,8 @@ import { getSite, type Site } from "@/core/site/data";
 import { SECTIONS } from "@/core/site/sections";
 import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
+import { InfoRow, SectionHeading } from "@/components/section-heading";
+import { AppIcon } from "@/components/icons/registry";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -58,9 +60,9 @@ async function LatestNews({ site }: { site: Site }) {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-xl font-bold">ข่าวล่าสุด</h2>
-        <Link href={`/${site.school.code}/news`} className="text-sm underline">
-          ดูทั้งหมด
+        <SectionHeading icon="news">ข่าวล่าสุด</SectionHeading>
+        <Link href={`/${site.school.code}/news`} className="inline-flex items-center gap-1 text-sm underline">
+          ดูทั้งหมด <AppIcon name="next" className="h-4 w-4" />
         </Link>
       </div>
       {posts.length === 0 ? (
@@ -81,7 +83,7 @@ function AboutPreview({ site }: { site: Site }) {
   const first = paragraphs(site.settings.about)[0];
   return (
     <section className="card p-5">
-      <h2 className="text-xl font-bold">เกี่ยวกับโรงเรียน</h2>
+      <SectionHeading icon="school">เกี่ยวกับโรงเรียน</SectionHeading>
       <p className="mt-2 opacity-80">{excerpt(first ?? "", 280)}</p>
       <Link href={`/${site.school.code}/about`} className="mt-3 inline-block text-sm underline">
         อ่านต่อ
@@ -95,12 +97,12 @@ function ContactPreview({ site }: { site: Site }) {
   if (!address && !phone && !email) return null;
   return (
     <section className="card p-5">
-      <h2 className="text-xl font-bold">ติดต่อเรา</h2>
-      <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-[6rem_1fr]">
-        {address && (<><dt className="opacity-60">ที่อยู่</dt><dd>{address}</dd></>)}
-        {phone && (<><dt className="opacity-60">โทรศัพท์</dt><dd><a href={`tel:${phone}`} className="underline">{phone}</a></dd></>)}
-        {email && (<><dt className="opacity-60">อีเมล</dt><dd><a href={`mailto:${email}`} className="underline">{email}</a></dd></>)}
-      </dl>
+      <SectionHeading icon="phone">ติดต่อเรา</SectionHeading>
+      <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-3">
+        {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
+        {phone && <InfoRow icon="phone" label="โทรศัพท์"><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
+        {email && <InfoRow icon="mail" label="อีเมล"><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
+      </div>
     </section>
   );
 }

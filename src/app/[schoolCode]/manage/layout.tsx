@@ -4,6 +4,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ROLE_LABEL } from "@/core/auth/roles";
+import { AppIcon, type IconName } from "@/components/icons/registry";
 
 export default function ManageLayout({ children, params }: LayoutProps<"/[schoolCode]/manage">) {
   return (
@@ -21,12 +22,12 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const base = `/${school.code}/manage`;
 
   const nav = [
-    { href: base, label: "ภาพรวม", on: true },
-    { href: `${base}/news`, label: "ข่าว", on: membership.role !== "STUDENT" && !!site?.modules.news },
-    { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", on: isAdmin },
-    { href: `${base}/modules`, label: "ระบบย่อย", on: isAdmin },
-    { href: `${base}/users`, label: "ผู้ใช้", on: isAdmin },
-  ].filter((n) => n.on);
+    { href: base, label: "ภาพรวม", icon: "dashboard", on: true },
+    { href: `${base}/news`, label: "ข่าว", icon: "news", on: membership.role !== "STUDENT" && !!site?.modules.news },
+    { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", on: isAdmin },
+    { href: `${base}/modules`, label: "ระบบย่อย", icon: "modules", on: isAdmin },
+    { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", on: isAdmin },
+  ].filter((n) => n.on) as { href: string; label: string; icon: IconName }[];
 
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
@@ -47,7 +48,8 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
         </div>
         <nav className="mx-auto flex w-full max-w-5xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="shrink-0 rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            <Link key={n.href} href={n.href} className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              <AppIcon name={n.icon} className="h-4 w-4 opacity-70" />
               {n.label}
             </Link>
           ))}

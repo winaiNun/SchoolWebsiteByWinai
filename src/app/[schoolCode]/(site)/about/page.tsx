@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
 import { paragraphs } from "@/core/site/posts";
+import { SectionHeading } from "@/components/section-heading";
 
 export const metadata: Metadata = { title: "เกี่ยวกับเรา" };
 
@@ -21,7 +22,7 @@ async function About({ params }: { params: PageProps<"/[schoolCode]/about">["par
 
   return (
     <article className="mx-auto max-w-3xl">
-      <h1 className="mb-4 text-2xl font-bold">เกี่ยวกับ{site.school.name}</h1>
+      <SectionHeading as="h1" icon="school" className="mb-4">เกี่ยวกับ{site.school.name}</SectionHeading>
       {site.settings.about ? (
         <div className="flex flex-col gap-4 leading-relaxed">
           {paragraphs(site.settings.about).map((p, i) => (

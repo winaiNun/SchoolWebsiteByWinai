@@ -5,6 +5,7 @@ import { getSite } from "@/core/site/data";
 import { countPublishedPosts, getPublishedPosts, NEWS_PAGE_SIZE } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { Pagination } from "@/components/pagination";
+import { SectionHeading } from "@/components/section-heading";
 
 export const metadata: Metadata = { title: "ข่าวสาร" };
 
@@ -41,7 +42,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-2xl font-bold">ข่าวสาร</h1>
+        <SectionHeading as="h1" icon="news">ข่าวสาร</SectionHeading>
         {total > 0 && (
           <p className="text-sm opacity-60">
             แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว

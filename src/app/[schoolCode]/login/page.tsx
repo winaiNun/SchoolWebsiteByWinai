@@ -1,34 +1,107 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getSchoolByCode } from "@/core/tenant/school";
+import type { Metadata } from "next";
+import { getSite } from "@/core/site/data";
+import { contrastText, initialOf } from "@/core/site/themes";
+import { mediaUrl } from "@/core/site/urls";
+import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { LoginForm } from "@/components/login-form";
+import { DevQuickLogin } from "@/components/dev-quick-login";
+import { AppIcon } from "@/components/icons/registry";
+
+export const metadata: Metadata = { title: "เข้าสู่ระบบ" };
 
 export default function SchoolLoginPage(props: PageProps<"/[schoolCode]/login">) {
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <Suspense fallback={<p>กำลังโหลด…</p>}>
-        <SchoolLogin {...props} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<main className="flex-1" />}>
+      <SchoolLogin {...props} />
+    </Suspense>
   );
 }
 
 async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/login">) {
   const { schoolCode } = await params;
   const { error } = await searchParams;
-  const school = await getSchoolByCode(schoolCode);
-  if (!school) notFound();
+  const site = await getSite(schoolCode);
+  if (!site) notFound();
+  const { school, settings } = site;
+  const brand = settings.primaryColor;
+  const home = `/${school.code}`;
 
   return (
-    <div className="w-full max-w-sm rounded-xl border border-zinc-200 p-6 shadow-sm dark:border-zinc-800">
-      <p className="text-sm text-zinc-500">เข้าสู่ระบบ</p>
-      <h1 className="mb-4 text-xl font-bold">{school.name}</h1>
-      {error === "wrong-school" && (
-        <p className="mb-3 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-          บัญชีที่เข้าสู่ระบบอยู่ไม่ได้เป็นสมาชิกของโรงเรียนนี้ กรุณาเข้าสู่ระบบด้วยบัญชีของโรงเรียนนี้
-        </p>
-      )}
-      <LoginForm mode="school" schoolCode={school.code} redirectTo={`/${school.code}/manage`} />
-    </div>
+    <main
+      className={`site font-${settings.font} grid min-h-dvh flex-1 bg-zinc-50 lg:grid-cols-[1.05fr_1fr] dark:bg-zinc-950`}
+      style={{ "--brand": brand, "--brand-fg": contrastText(brand) } as React.CSSProperties}
+    >
+      {/* Brand panel (top banner on phones, left half on desktop) */}
+      <section className="relative overflow-hidden bg-[var(--brand)] px-6 py-8 text-[var(--brand-fg)] lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-black/10" />
+        <Link href={home} className="relative inline-flex w-fit items-center gap-1.5 self-start rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium backdrop-blur hover:bg-white/25">
+          <AppIcon name="back" className="h-4 w-4" /> กลับหน้าหลัก
+        </Link>
+        <div className="relative mt-6 flex items-center gap-4 lg:mt-0 lg:flex-col lg:items-start lg:gap-6">
+          {settings.logoKey ? (
+            // eslint-disable-next-line @next/next/no-img-element -- our own resized logo
+            <img src={mediaUrl(school.code, settings.logoKey)} alt="" className="h-16 w-16 rounded-2xl bg-white/90 object-contain p-1.5 shadow-lg lg:h-24 lg:w-24" />
+          ) : (
+            <span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--brand-fg)] text-3xl font-bold text-[var(--brand)] shadow-lg lg:h-24 lg:w-24 lg:text-5xl">
+              {initialOf(school.name)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="text-sm opacity-80">ระบบสารสนเทศโรงเรียน</p>
+            <h1 className="text-2xl font-bold leading-tight lg:text-4xl">{school.name}</h1>
+            {settings.motto && <p className="mt-2 hidden text-base opacity-90 lg:block">“{settings.motto}”</p>}
+          </div>
+        </div>
+        <ul className="relative mt-10 hidden gap-3 text-sm opacity-90 lg:grid">
+          <li className="flex items-center gap-2"><AppIcon name="news" className="h-4 w-4" /> เขียนและเผยแพร่ข่าวประชาสัมพันธ์</li>
+          <li className="flex items-center gap-2"><AppIcon name="settings" className="h-4 w-4" /> จัดการหน้าเว็บไซต์ของโรงเรียน</li>
+          <li className="flex items-center gap-2"><AppIcon name="transparency" className="h-4 w-4" /> ข้อมูลปลอดภัย แยกเฉพาะโรงเรียน</li>
+        </ul>
+      </section>
+
+      {/* Form */}
+      <section className="flex items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-sm">
+          <div className="mb-6">
+            <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand)]">
+              <AppIcon name="lock" className="h-6 w-6" />
+            </span>
+            <h2 className="text-2xl font-bold">เข้าสู่ระบบ</h2>
+            <p className="mt-1 text-sm text-zinc-500">สำหรับครู บุคลากร และนักเรียนของ{school.name}</p>
+          </div>
+
+          {error === "wrong-school" && (
+            <p className="mb-4 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              <AppIcon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+              บัญชีที่เข้าสู่ระบบอยู่ไม่ได้เป็นสมาชิกของโรงเรียนนี้ กรุณาเข้าสู่ระบบด้วยบัญชีของโรงเรียนนี้
+            </p>
+          )}
+
+          <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <LoginForm mode="school" schoolCode={school.code} redirectTo={`${home}/manage`} />
+          </div>
+
+          {devQuickLoginEnabled() && (
+            <div className="mt-4">
+              <DevQuickLogin
+                buttons={[
+                  { label: "แอดมินโรงเรียน", target: { kind: "school", schoolCode: school.code, user: "admin" }, redirectTo: `${home}/manage` },
+                  { label: "ครู (teacher1)", target: { kind: "school", schoolCode: school.code, user: "teacher1" }, redirectTo: `${home}/manage` },
+                ]}
+              />
+            </div>
+          )}
+
+          <p className="mt-6 text-center text-xs text-zinc-500">ลืมรหัสผ่าน? ติดต่อแอดมินของโรงเรียน</p>
+          <Link href={home} className="mt-2 flex items-center justify-center gap-1.5 text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400">
+            <AppIcon name="home" className="h-4 w-4" /> ไปที่เว็บไซต์โรงเรียน
+          </Link>
+        </div>
+      </section>
+    </main>
   );
 }
