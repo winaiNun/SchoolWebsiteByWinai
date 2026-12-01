@@ -12,15 +12,25 @@ Next.js 16.4 · React 19 · TypeScript · Tailwind CSS 4 · Prisma 7.10.1 (`@pri
 
 ```powershell
 npm install
-copy .env.example .env      # แล้วใส่ APP_ENCRYPTION_KEY (คำสั่งสร้างอยู่ใน .env.example)
+copy .env.example .env      # แล้วใส่ APP_ENCRYPTION_KEY, BETTER_AUTH_SECRET, SEED_*_PASSWORD (คำสั่งสร้างอยู่ใน .env.example)
 npm run db:up               # เปิด PostgreSQL (พอร์ต 5433) + SeaweedFS (พอร์ต 8333)
 npm run db:migrate          # สร้างตาราง
-npm run db:seed             # โรงเรียนทดสอบ 1000000001
+npm run db:seed             # โรงเรียนทดสอบ 1000000001 + แอดมินใหญ่ + แอดมินโรงเรียน (ค่าจาก SEED_* ใน .env)
 npm run storage:init        # สร้าง bucket
 npm run dev                 # http://localhost:3000
 ```
 
 ตรวจสถานะ: http://localhost:3000/api/health ต้องได้ `"status":"ok"`
+
+## หน้าที่ใช้ทดสอบ
+
+| URL | ใคร | ล็อกอินด้วย |
+|---|---|---|
+| `/admin` | แอดมินใหญ่ | `SEED_SUPERADMIN_EMAIL` / `SEED_SUPERADMIN_PASSWORD` |
+| `/1000000001` | หน้าเว็บโรงเรียน (สาธารณะ) | – |
+| `/1000000001/login` → `/manage` | แอดมินโรงเรียน | ชื่อผู้ใช้ `admin` / `SEED_SCHOOL_ADMIN_PASSWORD` |
+
+ชื่อผู้ใช้ในโรงเรียนเก็บจริงเป็น `{รหัสโรงเรียน}_{ชื่อผู้ใช้}` หน้าล็อกอินเติมรหัสโรงเรียนจาก URL ให้ ผู้ใช้จึงพิมพ์แค่ชื่อผู้ใช้
 
 ## คำสั่งที่ใช้บ่อย
 
@@ -30,6 +40,7 @@ npm run dev                 # http://localhost:3000
 | `npm run db:up` / `db:down` | เปิด/ปิด container |
 | `npm run db:migrate` | สร้าง migration จาก `prisma/schema.prisma` |
 | `npm run db:studio` | ดูข้อมูลในฐานข้อมูลผ่านเบราว์เซอร์ |
+| `npm run db:rls-check` | ทดสอบว่า RLS กันข้อมูลข้ามโรงเรียนได้ |
 | `npm run typecheck` / `lint` / `build` | ตรวจโค้ดและ build |
 | `docker compose --profile mail up -d` | เปิด Mailpit (http://localhost:8025) |
 
@@ -49,6 +60,8 @@ docs/                     แผนและเอกสาร
 
 ## ข้อควรระวัง
 
+- แอปต่อฐานข้อมูลด้วย `app_user` (โดน RLS) ส่วน migrate/seed ใช้ `MIGRATE_DATABASE_URL` (เจ้าของตาราง) — ถ้าลบ volume ของ postgres ต้องรัน migrate, seed และ `storage:init` ใหม่
+- หลังแก้ `schema.prisma` + `db:generate` ให้รีสตาร์ท `npm run dev` (Prisma client เก่าค้างอยู่ในหน่วยความจำ)
 - ห้าม commit `.env` และข้อมูลนักเรียนจริง (ดู `.gitignore`)
 - ล็อกเวอร์ชันแพ็กเกจหลักไว้แบบตายตัว `npm i prisma` ตอนนี้จะได้ 8.0 RC ต้องระบุ `@7.10.1`
 - Next.js 16 เปิด `cacheComponents` ไว้ ก่อนเขียนโค้ดส่วนดึงข้อมูลให้อ่าน `node_modules/next/dist/docs/`

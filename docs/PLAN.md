@@ -1,6 +1,6 @@
 # แผนพัฒนาแพลตฟอร์มเว็บไซต์และระบบบริหารโรงเรียน (Multi-tenant)
 
-> สถานะ: **v0.3 — ระยะ 0 เสร็จ** · ปรับปรุงล่าสุด 1 ธ.ค. 2569 · ผู้พัฒนา: 1 คน
+> สถานะ: **v0.4 — ระยะ 1 เสร็จ** · ปรับปรุงล่าสุด 1 ธ.ค. 2569 · ผู้พัฒนา: 1 คน
 > เอกสารนี้แก้ไขต่อเนื่องผ่านการคุยกับ Claude — ประวัติการเปลี่ยนแปลงดูได้จาก `git log docs/PLAN.md`
 
 ---
@@ -22,7 +22,7 @@
 | UI | React 19 (ตาม Next 16), Tailwind CSS | |
 | ORM | **Prisma 7.10.1** | ⚠️ `npm i prisma` ปัจจุบันได้ 8.0.0-rc — ต้องระบุ `prisma@7.10.1 @prisma/client@7.10.1` |
 | Database | **PostgreSQL 18** | ฐานเดียว แยกด้วย `school_id` + Row Level Security |
-| Auth | Auth.js หรือ Better Auth (เลือกตอนเริ่มสร้าง) | session ผูกกับโรงเรียน |
+| Auth | **Better Auth 1.7.29** (+ username plugin) | ปิด sign-up สาธารณะ; สร้างบัญชีผ่านแอดมินเท่านั้น |
 | Page builder | **Puck** (`@puckeditor/core`, MIT) | ตรวจเวอร์ชันตอนเริ่มระยะที่ใช้ |
 | ไฟล์/รูป | Storage Adapter: local / S3 (R2, SeaweedFS ตอนพัฒนา) / Google Drive | ดูข้อ 8 |
 | Reverse proxy | **Caddy** | HTTPS อัตโนมัติ + redirect โดเมนโรงเรียน |
@@ -80,6 +80,13 @@ src/
   2. **PostgreSQL Row Level Security** — ตั้งค่า `app.school_id` ต่อ transaction เป็นด่านสุดท้าย
 - **Routing**: middleware อ่าน `{schoolCode}` จาก path → หา `school` → ตรวจสถานะ (active / grace / suspended)
 - **โดเมนของโรงเรียน**: ตาราง `domains` → Caddy/แอป redirect 301 ไป `platform.com/{schoolCode}` (อนาคตเปลี่ยนเป็น proxy ได้โดยไม่รื้อระบบ)
+
+### สิ่งที่ทำแล้วในระยะ 1
+
+- ฐานข้อมูลมี 2 role: `school` (เจ้าของตาราง ใช้ migrate/seed) และ `app_user` (แอปใช้ ไม่ใช่ superuser จึงโดน RLS) — สร้างโดย `docker/postgres/init/01-app-role.sh`
+- RLS + `FORCE` บน `memberships`, `domains`, `school_modules`; ถ้าไม่ตั้ง context จะ **ไม่เห็นข้อมูลเลย** (fail closed) — ตรวจด้วย `npm run db:rls-check`
+- `tenantDb(schoolId)` / `platformDb()` ใน `src/core/tenant/db.ts`
+- ยังไม่ทำ: Prisma extension เติม `schoolId` อัตโนมัติตอน create (ตอนนี้ RLS `WITH CHECK` กันไว้แทน)
 
 ## 5. ผู้ใช้และสิทธิ์
 
@@ -264,7 +271,7 @@ erDiagram
 ```mermaid
 flowchart TD
   P0[0. ตั้งโปรเจกต์ ✅<br/>Next 16 + Prisma 7 + Docker] --> P1
-  P1[1. แกน multi-tenant<br/>routing, auth, RLS, แอดมินใหญ่เพิ่มโรงเรียน] --> P2
+  P1[1. แกน multi-tenant ✅<br/>routing, auth, RLS, แอดมินใหญ่เพิ่มโรงเรียน] --> P2
   P2[2. เว็บโรงเรียน MVP<br/>ธีม แม่แบบ ข่าว เกี่ยวกับ ติดต่อ เปิด/ปิดโมดูล] --> P3
   P3[3. ITA เอกสาร แกลเลอรี<br/>Storage adapter 3 โหมด] --> P4
   P4[4. การเงินแอดมินใหญ่ + โดเมน + backup<br/>→ เปิดให้บริการจริง] --> P5
@@ -277,7 +284,6 @@ flowchart TD
 
 - [ ] ผู้ให้บริการ VPS และสเปก
 - [ ] ชื่อโดเมนของแพลตฟอร์ม
-- [ ] Auth.js หรือ Better Auth
 - [ ] ไฟล์ตัวอย่าง DMC (ข้อมูลปลอม)
 - [ ] ราคาและรายละเอียดแพ็กเกจ
 - [ ] เกณฑ์ ITA ปีปัจจุบัน (จำนวนหัวข้อ O)
@@ -293,4 +299,5 @@ flowchart TD
 | 1 ธ.ค. 2569 | เก็บเงินเอง มีหน้าการเงินในแอดมินใหญ่; นำเข้านักเรียนจาก DMC; นักเรียนล็อกอินด้วยเลขประจำตัว |
 | 1 ธ.ค. 2569 | ธีม + ลากวาง (Puck) แบบบล็อก; Storage 3 โหมด + YouTube; backup เข้ารหัสไป Google Drive ของเจ้าของ |
 | 1 ธ.ค. 2569 | ใช้ Git + GitHub private; แผนเป็น Markdown แทน Word |
+| 1 ธ.ค. 2569 | ระยะ 1 เสร็จ: Better Auth 1.7.29, username = `{รหัสโรงเรียน}_{ชื่อผู้ใช้}`, แอดมินใหญ่ล็อกอินด้วยอีเมล, RLS ผ่าน role `app_user` |
 | 1 ธ.ค. 2569 | ระยะ 0 เสร็จ: Next 16.4.6 + Prisma 7.10.1 (adapter-pg) + Postgres 18 + SeaweedFS; ใช้ npm; `/api/health` ผ่าน |

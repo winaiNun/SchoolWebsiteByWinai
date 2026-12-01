@@ -1,5 +1,6 @@
-// Phase 0: minimal schema to prove the toolchain.
-// Tenant core (domains, users, memberships, modules) comes in phase 1 — see docs/PLAN.md §4, §11.
+// See docs/PLAN.md §4 (multi-tenancy), §5 (roles), §11 (ER).
+// Tables with school_id are protected by PostgreSQL Row Level Security
+// (see migrations *_rls). Query them through tenantDb()/platformDb() in src/core/tenant/db.ts.
 
 generator client {
   provider = "prisma-client"
@@ -9,6 +10,10 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// Tenants
+// ---------------------------------------------------------------------------
 
 enum SchoolStatus {
   ACTIVE
@@ -25,5 +30,132 @@ model School {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
+  memberships Membership[]
+  domains     Domain[]
+  modules     SchoolModule[]
+
   @@map("schools")
+}
+
+/// Custom domains that redirect to /{code}. RLS-protected.
+model Domain {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  host      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("domains")
+}
+
+/// Which modules a school has switched on. RLS-protected.
+model SchoolModule {
+  schoolId  String   @map("school_id") @db.Uuid
+  module    String
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@id([schoolId, module])
+  @@map("school_modules")
+}
+
+enum SchoolRole {
+  SCHOOL_ADMIN
+  TEACHER
+  STUDENT
+}
+
+/// User <-> school <-> role. RLS-protected.
+model Membership {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id")
+  schoolId  String     @map("school_id") @db.Uuid
+  role      SchoolRole
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, schoolId])
+  @@index([schoolId])
+  @@map("memberships")
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth core tables (+ username plugin). Field names must match Better Auth.
+// School users have username "{schoolCode}_{localId}" so the same local ID
+// can exist in many schools; the login page adds the prefix from the URL.
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id
+  name            String
+  email           String    @unique
+  emailVerified   Boolean   @default(false) @map("email_verified")
+  image           String?
+  username        String?   @unique
+  displayUsername String?   @map("display_username")
+  /// "superadmin" for platform owners, null for everyone else
+  platformRole    String?   @map("platform_role")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  sessions    Session[]
+  accounts    Account[]
+  memberships Membership[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("verifications")
 }

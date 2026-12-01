@@ -10,10 +10,12 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-school}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-school_dev_pw}
       POSTGRES_DB: ${POSTGRES_DB:-school_platform}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_dev_pw}
     ports:
       - "${POSTGRES_PORT:-5433}:5432" # 5432 is used by a local PostgreSQL on this machine
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
