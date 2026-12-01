@@ -17,13 +17,17 @@
     "storage:init": "tsx scripts/storage-init.ts",
     "postinstall": "prisma generate",
     "db:rls-check": "tsx scripts/rls-check.ts",
-    "db:seed:news": "tsx scripts/seed-demo-news.ts"
+    "db:seed:news": "tsx scripts/seed-demo-news.ts",
+    "storage:cleanup": "tsx scripts/storage-cleanup.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1182.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tiptap/extension-image": "3.33.1",
+    "@tiptap/extension-table": "3.33.1",
+    "@tiptap/extension-text-align": "3.33.1",
+    "@tiptap/extension-text-style": "3.33.1",
     "@tiptap/extensions": "3.33.1",
     "@tiptap/pm": "3.33.1",
     "@tiptap/react": "3.33.1",

@@ -46,6 +46,7 @@ PWA: แต่ละโรงเรียนมี `/{code}/manifest.webmanifest
 | `npm run db:migrate` | สร้าง migration จาก `prisma/schema.prisma` |
 | `npm run db:studio` | ดูข้อมูลในฐานข้อมูลผ่านเบราว์เซอร์ |
 | `npm run db:rls-check` | ทดสอบว่า RLS กันข้อมูลข้ามโรงเรียนได้ |
+| `npm run storage:cleanup` | หารูปในเนื้อหาข่าวที่ไม่มีข่าวไหนใช้ (dry run) — เพิ่ม `-- --apply` เพื่อลบ |
 | `npm run db:seed:news` | ข่าวตัวอย่าง 8 ข่าวพร้อมรูปปกกราฟิก ให้โรงเรียนทดสอบ 1000000001 (รันซ้ำได้) |
 | `npm run typecheck` / `lint` / `build` | ตรวจโค้ดและ build |
 | `docker compose --profile mail up -d` | เปิด Mailpit (http://localhost:8025) |

@@ -16,9 +16,36 @@ export type DocNode = {
 
 export type Doc = DocNode & { type: "doc"; content: DocNode[] };
 
-const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image"]);
+const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table"]);
+const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader"]);
 const INLINE = new Set(["text", "hardBreak"]);
-const MARKS = new Set(["bold", "italic", "underline", "strike", "link"]);
+const MARKS = new Set(["bold", "italic", "underline", "strike", "link", "textStyle"]);
+
+/** Text colours offered in the editor; anything else is dropped (keeps text readable in every theme). */
+export const TEXT_COLORS = [
+  { name: "แดง", value: "#dc2626" },
+  { name: "ส้ม", value: "#ea580c" },
+  { name: "เหลืองทอง", value: "#ca8a04" },
+  { name: "เขียว", value: "#16a34a" },
+  { name: "ฟ้า", value: "#0284c7" },
+  { name: "น้ำเงิน", value: "#1d4ed8" },
+  { name: "ม่วง", value: "#7c3aed" },
+  { name: "ชมพู", value: "#db2777" },
+  { name: "เทา", value: "#6b7280" },
+] as const;
+const COLOR_VALUES = new Set<string>(TEXT_COLORS.map((c) => c.value));
+
+export const TEXT_ALIGNS = ["left", "center", "right"] as const;
+export type TextAlign = (typeof TEXT_ALIGNS)[number];
+
+export function safeColor(v: unknown): string | null {
+  return typeof v === "string" && COLOR_VALUES.has(v.toLowerCase()) ? v.toLowerCase() : null;
+}
+
+function cellSpan(v: unknown) {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 1;
+}
 
 export const MAX_DOC_CHARS = 300_000;
 const MAX_DEPTH = 12;
@@ -52,9 +79,15 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
     const marks = (Array.isArray(n.marks) ? n.marks : [])
       .filter((m) => m && MARKS.has(m.type))
       .map((m) => {
-        if (m.type !== "link") return { type: m.type };
-        const href = safeHref(m.attrs?.href);
-        return href ? { type: "link", attrs: { href } } : null;
+        if (m.type === "link") {
+          const href = safeHref(m.attrs?.href);
+          return href ? { type: "link", attrs: { href } } : null;
+        }
+        if (m.type === "textStyle") {
+          const color = safeColor(m.attrs?.color);
+          return color ? { type: "textStyle", attrs: { color } } : null;
+        }
+        return { type: m.type };
       })
       .filter((m): m is NonNullable<typeof m> => m !== null);
     return { type: "text", text: n.text.slice(0, 20_000), ...(marks.length ? { marks } : {}) };
@@ -64,9 +97,10 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
   if (n.type === "image") {
     const src = safeImageSrc(n.attrs?.src, schoolCode);
     if (!src) return null;
-    return { type: "image", attrs: { src, alt: str(n.attrs?.alt, 300) ?? "", title: str(n.attrs?.title, 300) ?? null } };
+    // alt = description for screen readers; title = visible caption under the image
+    return { type: "image", attrs: { src, alt: str(n.attrs?.alt, 300) ?? "", title: str(n.attrs?.title, 300) || null } };
   }
-  if (!BLOCKS.has(n.type)) return null;
+  if (!BLOCKS.has(n.type) && !TABLE_PARTS.has(n.type)) return null;
 
   const children = (Array.isArray(n.content) ? n.content : [])
     .map((c) => cleanNode(c, schoolCode, depth + 1))
@@ -74,14 +108,26 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
 
   const out: DocNode = { type: n.type };
   if (n.type === "heading") out.attrs = { level: n.attrs?.level === 3 ? 3 : 2 };
+  if (n.type === "paragraph" || n.type === "heading") {
+    const align = n.attrs?.textAlign;
+    if (align === "center" || align === "right") out.attrs = { ...out.attrs, textAlign: align };
+  }
+  if (n.type === "tableCell" || n.type === "tableHeader") out.attrs = { colspan: cellSpan(n.attrs?.colspan), rowspan: cellSpan(n.attrs?.rowspan) };
   if (n.type === "orderedList") {
     const start = Number(n.attrs?.start);
     out.attrs = { start: Number.isInteger(start) && start > 0 && start < 10_000 ? start : 1 };
   }
   // Lists must only hold list items; list items must hold blocks
   if (n.type === "bulletList" || n.type === "orderedList") out.content = children.filter((c) => c.type === "listItem");
-  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type));
-  else out.content = children.filter((c) => INLINE.has(c.type));
+  else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table");
+  else if (n.type === "table") out.content = children.filter((c) => c.type === "tableRow");
+  else if (n.type === "tableRow") out.content = children.filter((c) => c.type === "tableCell" || c.type === "tableHeader");
+  else if (n.type === "tableCell" || n.type === "tableHeader") {
+    // Cells hold simple blocks only (no nested tables); never leave a cell empty
+    out.content = children.filter((c) => c.type === "paragraph" || c.type === "bulletList" || c.type === "orderedList");
+    if (out.content.length === 0) out.content = [{ type: "paragraph", content: [] }];
+  } else out.content = children.filter((c) => INLINE.has(c.type));
+  if ((n.type === "table" || n.type === "tableRow") && out.content.length === 0) return null;
   return out;
 }
 
@@ -107,7 +153,10 @@ export function docToText(doc: DocNode): string {
   };
   const blocks = (n: DocNode) => {
     for (const c of n.content ?? []) {
-      if (c.type === "bulletList" || c.type === "orderedList" || c.type === "blockquote") blocks(c);
+      if (c.type === "table") {
+        const rows = (c.content ?? []).map((r) => (r.content ?? []).map((cell) => walk(cell).trim()).join(" | "));
+        if (rows.some((r) => r.replace(/[|\s]/g, ""))) parts.push(rows.join("\n"));
+      } else if (c.type === "bulletList" || c.type === "orderedList" || c.type === "blockquote") blocks(c);
       else if (c.type === "listItem") blocks(c);
       else {
         const t = walk(c).trim();
@@ -140,7 +189,7 @@ export function textToDoc(body: string): Doc {
 export function docImages(doc: DocNode): { src: string; alt: string }[] {
   const out: { src: string; alt: string }[] = [];
   const walk = (n: DocNode) => {
-    if (n.type === "image" && typeof n.attrs?.src === "string") out.push({ src: n.attrs.src, alt: String(n.attrs.alt ?? "") });
+    if (n.type === "image" && typeof n.attrs?.src === "string") out.push({ src: n.attrs.src, alt: String(n.attrs.title || n.attrs.alt || "") });
     n.content?.forEach(walk);
   };
   walk(doc);
@@ -149,4 +198,13 @@ export function docImages(doc: DocNode): { src: string; alt: string }[] {
 
 export function isDocEmpty(doc: DocNode) {
   return docToText(doc).trim() === "" && docImages(doc).length === 0;
+}
+
+/** Relative storage keys of inline images uploaded to this school (e.g. "posts/inline/x.webp"). */
+export function inlineMediaKeys(doc: DocNode, schoolCode: string): string[] {
+  const prefix = `/${schoolCode}/media/`;
+  return docImages(doc)
+    .map((i) => i.src)
+    .filter((src) => src.startsWith(`${prefix}posts/inline/`))
+    .map((src) => src.slice(prefix.length));
 }

@@ -107,3 +107,20 @@ body {
   pointer-events: none;
   color: #a1a1aa;
 }
+
+/* Tables (site + editor) */
+.rich-content .table-wrap,
+.rich-content .tableWrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.rich-content table { width: 100%; border-collapse: collapse; font-size: 0.95rem; min-width: 28rem; }
+.rich-content th,
+.rich-content td {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  text-align: left;
+}
+.rich-content th { background: color-mix(in srgb, var(--brand, #1d4ed8) 12%, transparent); font-weight: 700; }
+.rich-content tr:nth-child(even) td { background: color-mix(in srgb, currentColor 3%, transparent); }
+.rich-content th > p,
+.rich-content td > p { margin: 0; }
+.rich-content.ProseMirror .selectedCell { background: rgb(37 99 235 / 0.15); }

@@ -1,11 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle, Color } from "@tiptap/extension-text-style";
+import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
-import type { Doc } from "@/core/content/doc";
+import { TEXT_COLORS, type Doc } from "@/core/content/doc";
+
+type DialogState =
+  | { kind: "link"; href: string }
+  | { kind: "imageUrl" }
+  | { kind: "caption"; title: string; alt: string }
+  | null;
 
 /**
  * Rich-text editor (Tiptap, MIT packages only). Writes the document JSON into a hidden
@@ -15,6 +25,7 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
   const [json, setJson] = useState(() => JSON.stringify(initial ?? { type: "doc", content: [] }));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
 
   const editor = useEditor({
     immediatelyRender: false, // avoid SSR hydration mismatch in Next.js
@@ -26,7 +37,11 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
         link: { openOnClick: false, autolink: true, defaultProtocol: "https", HTMLAttributes: { rel: "noopener noreferrer nofollow" } },
       }),
       Image.configure({ inline: false }),
-      Placeholder.configure({ placeholder: "พิมพ์เนื้อหาข่าว… (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบหรือแทรกรูป)" }),
+      TextStyle,
+      Color,
+      TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
+      TableKit.configure({ table: { resizable: false } }),
+      Placeholder.configure({ placeholder: "พิมพ์เนื้อหาข่าว… (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)" }),
     ],
     content: initial ?? "",
     editorProps: { attributes: { class: "rich-content min-h-72 px-4 py-3 focus:outline-none", "aria-label": "เนื้อหาข่าว" } },
@@ -50,16 +65,22 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
   }
 
   return (
-    <div className="overflow-hidden rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+    <div className="rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
       <input type="hidden" name={name} value={json} />
-      {editor && <Toolbar editor={editor} onUpload={uploadImage} uploading={uploading} onError={setError} />}
+      {editor && <Toolbar editor={editor} onUpload={uploadImage} uploading={uploading} openDialog={setDialog} />}
       {error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <EditorContent editor={editor} />
+      {/* Portal: the dialog has its own <form>, which must not sit inside the news form */}
+      {editor && typeof document !== "undefined" && createPortal(<EditorDialog editor={editor} state={dialog} onClose={() => setDialog(null)} />, document.body)}
     </div>
   );
 }
 
-function Toolbar({ editor, onUpload, uploading, onError }: { editor: Editor; onUpload: (f: File) => void; uploading: boolean; onError: (e: string | null) => void }) {
+// ---------------------------------------------------------------------------
+// Toolbar
+// ---------------------------------------------------------------------------
+
+function Toolbar({ editor, onUpload, uploading, openDialog }: { editor: Editor; onUpload: (f: File) => void; uploading: boolean; openDialog: (d: DialogState) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   // Re-render the toolbar when the selection's formatting changes
   const s = useEditorState({
@@ -75,94 +96,305 @@ function Toolbar({ editor, onUpload, uploading, onError }: { editor: Editor; onU
       ordered: e.isActive("orderedList"),
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
+      image: e.isActive("image"),
+      table: e.isActive("table"),
+      alignCenter: e.isActive({ textAlign: "center" }),
+      alignRight: e.isActive({ textAlign: "right" }),
+      color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
   });
 
   const chain = () => editor.chain().focus();
-
-  function setLink() {
-    const prev = (editor.getAttributes("link").href as string | undefined) ?? "";
-    const url = window.prompt("ใส่ลิงก์ (เว้นว่างเพื่อลบลิงก์)", prev || "https://");
-    if (url === null) return;
-    if (url.trim() === "" || url.trim() === "https://") {
-      chain().extendMarkRange("link").unsetLink().run();
-      return;
-    }
-    if (!/^(https?:\/\/|mailto:|tel:|\/)/i.test(url.trim())) {
-      onError("ลิงก์ต้องขึ้นต้นด้วย https://, mailto: หรือ tel:");
-      return;
-    }
-    onError(null);
-    chain().extendMarkRange("link").setLink({ href: url.trim() }).run();
-  }
-
-  function imageFromUrl() {
-    const url = window.prompt("วางลิงก์รูปภาพ (ต้องขึ้นต้นด้วย https://)");
-    if (!url) return;
-    if (!/^https:\/\/\S+$/i.test(url.trim())) {
-      onError("ลิงก์รูปต้องขึ้นต้นด้วย https://");
-      return;
-    }
-    onError(null);
-    chain().setImage({ src: url.trim() }).run();
-  }
+  const alignLeft = !s.alignCenter && !s.alignRight;
 
   return (
-    <div role="toolbar" aria-label="จัดรูปแบบ" className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-zinc-200 bg-zinc-50 p-1.5 dark:border-zinc-700 dark:bg-zinc-800">
-      <Btn label="หัวข้อใหญ่" active={s.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H2</Btn>
-      <Btn label="หัวข้อย่อย" active={s.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>H3</Btn>
-      <Sep />
-      <Btn label="ตัวหนา" active={s.bold} onClick={() => chain().toggleBold().run()}><b>B</b></Btn>
-      <Btn label="ตัวเอียง" active={s.italic} onClick={() => chain().toggleItalic().run()}><i>I</i></Btn>
-      <Btn label="ขีดเส้นใต้" active={s.underline} onClick={() => chain().toggleUnderline().run()}><u>U</u></Btn>
-      <Btn label="ขีดฆ่า" active={s.strike} onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
-      <Sep />
-      <Btn label="รายการจุด" active={s.bullet} onClick={() => chain().toggleBulletList().run()}>
-        <Svg d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
-      </Btn>
-      <Btn label="รายการตัวเลข" active={s.ordered} onClick={() => chain().toggleOrderedList().run()}>
-        <Svg d="M10 6h10M10 12h10M10 18h10M4 5h1v4M4 9h2M4 15.5a1 1 0 0 1 2 0c0 1-2 1.5-2 2.5h2" />
-      </Btn>
-      <Btn label="ข้อความอ้างอิง" active={s.quote} onClick={() => chain().toggleBlockquote().run()}>
-        <Svg d="M7 7h4v4H8a3 3 0 0 0 3 3M14 7h4v4h-3a3 3 0 0 0 3 3" />
-      </Btn>
-      <Btn label="เส้นคั่น" onClick={() => chain().setHorizontalRule().run()}>
-        <Svg d="M4 12h16" />
-      </Btn>
-      <Sep />
-      <Btn label="ลิงก์" active={s.link} onClick={setLink}>
-        <Svg d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-      </Btn>
-      <Btn label={uploading ? "กำลังอัปโหลด…" : "อัปโหลดรูป"} disabled={uploading} onClick={() => fileRef.current?.click()}>
-        {uploading ? <span className="text-xs">…</span> : <Svg d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" />}
-      </Btn>
-      <Btn label="รูปจากลิงก์" onClick={imageFromUrl}>
-        <Svg d="M4 5h16v14H4zM8 15l3-3 2 2M10 9h.01M14 15h6M17 12v6" />
-      </Btn>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onUpload(f);
-          e.target.value = "";
-        }}
-      />
-      <span className="ml-auto flex">
-        <Btn label="เลิกทำ" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
-          <Svg d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    <div role="toolbar" aria-label="จัดรูปแบบ" className="sticky top-0 z-10 rounded-t-md border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800">
+      <div className="flex flex-wrap items-center gap-0.5 p-1.5">
+        <Btn label="หัวข้อใหญ่" active={s.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H2</Btn>
+        <Btn label="หัวข้อย่อย" active={s.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>H3</Btn>
+        <Sep />
+        <Btn label="ตัวหนา" active={s.bold} onClick={() => chain().toggleBold().run()}><b>B</b></Btn>
+        <Btn label="ตัวเอียง" active={s.italic} onClick={() => chain().toggleItalic().run()}><i>I</i></Btn>
+        <Btn label="ขีดเส้นใต้" active={s.underline} onClick={() => chain().toggleUnderline().run()}><u>U</u></Btn>
+        <Btn label="ขีดฆ่า" active={s.strike} onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
+        <ColorPicker editor={editor} current={s.color} />
+        <Sep />
+        <Btn label="ชิดซ้าย" active={alignLeft} onClick={() => chain().setTextAlign("left").run()}>
+          <Svg d="M4 6h16M4 10h10M4 14h16M4 18h10" />
         </Btn>
-        <Btn label="ทำซ้ำ" disabled={!s.canRedo} onClick={() => chain().redo().run()}>
-          <Svg d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+        <Btn label="จัดกึ่งกลาง" active={s.alignCenter} onClick={() => chain().setTextAlign("center").run()}>
+          <Svg d="M4 6h16M7 10h10M4 14h16M7 18h10" />
         </Btn>
-      </span>
+        <Btn label="ชิดขวา" active={s.alignRight} onClick={() => chain().setTextAlign("right").run()}>
+          <Svg d="M4 6h16M10 10h10M4 14h16M10 18h10" />
+        </Btn>
+        <Sep />
+        <Btn label="รายการจุด" active={s.bullet} onClick={() => chain().toggleBulletList().run()}>
+          <Svg d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+        </Btn>
+        <Btn label="รายการตัวเลข" active={s.ordered} onClick={() => chain().toggleOrderedList().run()}>
+          <Svg d="M10 6h10M10 12h10M10 18h10M4 5h1v4M4 9h2M4 15.5a1 1 0 0 1 2 0c0 1-2 1.5-2 2.5h2" />
+        </Btn>
+        <Btn label="ข้อความอ้างอิง" active={s.quote} onClick={() => chain().toggleBlockquote().run()}>
+          <Svg d="M7 7h4v4H8a3 3 0 0 0 3 3M14 7h4v4h-3a3 3 0 0 0 3 3" />
+        </Btn>
+        <Btn label="เส้นคั่น" onClick={() => chain().setHorizontalRule().run()}>
+          <Svg d="M4 12h16" />
+        </Btn>
+        <Sep />
+        <Btn label="ลิงก์" active={s.link} onClick={() => openDialog({ kind: "link", href: (editor.getAttributes("link").href as string) ?? "" })}>
+          <Svg d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </Btn>
+        <Btn label={uploading ? "กำลังอัปโหลด…" : "อัปโหลดรูป"} disabled={uploading} onClick={() => fileRef.current?.click()}>
+          {uploading ? <span className="text-xs">…</span> : <Svg d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" />}
+        </Btn>
+        <Btn label="รูปจากลิงก์" onClick={() => openDialog({ kind: "imageUrl" })}>
+          <Svg d="M4 5h16v14H4zM8 15l3-3 2 2M10 9h.01M14 15h6M17 12v6" />
+        </Btn>
+        <Btn label="แทรกตาราง" active={s.table} onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
+          <Svg d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14M15 5v14" />
+        </Btn>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onUpload(f);
+            e.target.value = "";
+          }}
+        />
+        <span className="ml-auto flex">
+          <Btn label="เลิกทำ" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
+            <Svg d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+          </Btn>
+          <Btn label="ทำซ้ำ" disabled={!s.canRedo} onClick={() => chain().redo().run()}>
+            <Svg d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+          </Btn>
+        </span>
+      </div>
+
+      {/* Context rows: only while the cursor is in a table / on an image */}
+      {s.table && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">ตาราง:</span>
+          <Chip onClick={() => chain().addRowAfter().run()}>+ แถว</Chip>
+          <Chip onClick={() => chain().addColumnAfter().run()}>+ คอลัมน์</Chip>
+          <Chip onClick={() => chain().deleteRow().run()}>ลบแถว</Chip>
+          <Chip onClick={() => chain().deleteColumn().run()}>ลบคอลัมน์</Chip>
+          <Chip onClick={() => chain().toggleHeaderRow().run()}>สลับแถวหัวตาราง</Chip>
+          <Chip onClick={() => chain().mergeOrSplit().run()}>รวม/แยกช่อง</Chip>
+          <Chip danger onClick={() => chain().deleteTable().run()}>ลบตาราง</Chip>
+        </div>
+      )}
+      {s.image && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">รูปภาพ:</span>
+          <Chip
+            onClick={() => {
+              const a = editor.getAttributes("image");
+              openDialog({ kind: "caption", title: (a.title as string) ?? "", alt: (a.alt as string) ?? "" });
+            }}
+          >
+            คำบรรยายรูป
+          </Chip>
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบรูป</Chip>
+        </div>
+      )}
     </div>
   );
 }
+
+function ColorPicker({ editor, current }: { editor: Editor; current: string | null }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const pick = (value: string | null) => {
+    const c = editor.chain().focus();
+    (value ? c.setColor(value) : c.unsetColor()).run();
+    setOpen(false);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <Btn label="สีตัวอักษร" active={open} onClick={() => setOpen((v) => !v)}>
+        <span className="flex flex-col items-center leading-none">
+          <span className="text-sm font-bold">A</span>
+          <span className="mt-0.5 h-1 w-4 rounded-sm" style={{ background: current ?? "currentColor" }} />
+        </span>
+      </Btn>
+      {open && (
+        <div role="menu" aria-label="เลือกสีตัวอักษร" className="absolute left-0 top-full z-20 mt-1 w-56 rounded-lg border border-zinc-200 bg-white p-2 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="grid grid-cols-5 gap-1.5">
+            {TEXT_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                role="menuitem"
+                title={c.name}
+                aria-label={c.name}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(c.value)}
+                className={`h-8 w-8 rounded-full border-2 ${current === c.value ? "border-zinc-900 dark:border-white" : "border-transparent"}`}
+                style={{ background: c.value }}
+              />
+            ))}
+          </div>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)} className="mt-2 w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            ↺ สีปกติ
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Dialogs (replace window.prompt)
+// ---------------------------------------------------------------------------
+
+function EditorDialog({ editor, state, onClose }: { editor: Editor; state: DialogState; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (state && !d.open) d.showModal();
+    if (!state && d.open) d.close();
+  }, [state]);
+
+  const done = () => {
+    setError(null);
+    onClose();
+  };
+
+  function submit(form: FormData) {
+    const chain = editor.chain().focus();
+    if (state?.kind === "link") {
+      const href = String(form.get("href") ?? "").trim();
+      if (!href) {
+        chain.extendMarkRange("link").unsetLink().run();
+        return done();
+      }
+      if (!/^(https?:\/\/|mailto:|tel:|\/)/i.test(href)) return setError("ลิงก์ต้องขึ้นต้นด้วย https://, mailto: หรือ tel:");
+      if (editor.state.selection.empty && !editor.isActive("link")) {
+        // Nothing selected: insert the link text itself
+        const text = String(form.get("text") ?? "").trim() || href;
+        chain.insertContent({ type: "text", text, marks: [{ type: "link", attrs: { href } }] }).run();
+      } else {
+        chain.extendMarkRange("link").setLink({ href }).run();
+      }
+      return done();
+    }
+    if (state?.kind === "imageUrl") {
+      const src = String(form.get("src") ?? "").trim();
+      if (!/^https:\/\/\S+$/i.test(src)) return setError("ลิงก์รูปต้องขึ้นต้นด้วย https://");
+      const title = String(form.get("title") ?? "").trim();
+      chain.setImage({ src, alt: title, title: title || undefined }).run();
+      return done();
+    }
+    if (state?.kind === "caption") {
+      const title = String(form.get("title") ?? "").trim();
+      const alt = String(form.get("alt") ?? "").trim();
+      chain.updateAttributes("image", { title: title || null, alt }).run();
+      return done();
+    }
+  }
+
+  const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-900";
+  const showTextField = state?.kind === "link" && editor.state.selection.empty && !editor.isActive("link");
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={done}
+      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      {state && (
+        <form
+          key={JSON.stringify(state)}
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation(); // don't submit the outer news form
+            submit(new FormData(e.currentTarget));
+          }}
+          className="flex flex-col gap-3 p-5"
+        >
+          <h2 className="text-lg font-semibold">
+            {state.kind === "link" ? "ใส่ลิงก์" : state.kind === "imageUrl" ? "แทรกรูปจากลิงก์" : "คำบรรยายรูป"}
+          </h2>
+
+          {state.kind === "link" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                ที่อยู่ลิงก์
+                <input name="href" autoFocus defaultValue={state.href || "https://"} className={field} inputMode="url" />
+              </label>
+              {showTextField && (
+                <label className="flex flex-col gap-1 text-sm">
+                  ข้อความที่แสดง (ไม่บังคับ)
+                  <input name="text" className={field} />
+                </label>
+              )}
+              <p className="text-xs text-zinc-500">เว้นว่างแล้วกดบันทึกเพื่อลบลิงก์ · ใช้ได้กับ https://, mailto:, tel:</p>
+            </>
+          )}
+
+          {state.kind === "imageUrl" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                ลิงก์รูปภาพ (https://)
+                <input name="src" autoFocus required className={field} inputMode="url" placeholder="https://..." />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                คำบรรยายใต้รูป (ไม่บังคับ)
+                <input name="title" className={field} />
+              </label>
+              <p className="text-xs text-zinc-500">รูปจากเว็บอื่นอาจหายได้ถ้าเว็บนั้นลบรูป แนะนำให้อัปโหลดรูปเข้าระบบ</p>
+            </>
+          )}
+
+          {state.kind === "caption" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                คำบรรยายใต้รูป (แสดงบนเว็บ)
+                <input name="title" autoFocus defaultValue={state.title} className={field} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                คำอธิบายสำหรับผู้พิการทางสายตา (alt)
+                <input name="alt" defaultValue={state.alt} className={field} placeholder="เช่น นักเรียนรับรางวัลบนเวที" />
+              </label>
+            </>
+          )}
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="mt-1 flex justify-end gap-2">
+            <button type="button" onClick={() => ref.current?.close()} className="rounded-md px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
+              ยกเลิก
+            </button>
+            <button className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">บันทึก</button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Small UI pieces
+// ---------------------------------------------------------------------------
 
 function Btn({ label, active, disabled, onClick, children }: { label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -176,6 +408,21 @@ function Btn({ label, active, disabled, onClick, children }: { label: string; ac
       onClick={onClick}
       className={`flex h-9 min-w-9 items-center justify-center rounded px-2 text-sm transition-colors disabled:opacity-30 ${
         active ? "bg-blue-700 text-white" : "hover:bg-zinc-200 dark:hover:bg-zinc-700"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Chip({ onClick, danger, children }: { onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={`rounded-full border px-2.5 py-1 ${
+        danger ? "border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400" : "border-zinc-300 hover:bg-zinc-200 dark:border-zinc-600 dark:hover:bg-zinc-700"
       }`}
     >
       {children}

@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { DocNode } from "@/core/content/doc";
-import { safeHref } from "@/core/content/doc";
+import { safeColor, safeHref } from "@/core/content/doc";
 import { ZoomImage } from "@/components/lightbox";
 
 /**
@@ -21,6 +21,10 @@ export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffse
         else if (m.type === "italic") el = <em>{el}</em>;
         else if (m.type === "underline") el = <u>{el}</u>;
         else if (m.type === "strike") el = <s>{el}</s>;
+        else if (m.type === "textStyle") {
+          const color = safeColor(m.attrs?.color);
+          if (color) el = <span style={{ color }}>{el}</span>;
+        }
         else if (m.type === "link") {
           const href = safeHref(m.attrs?.href);
           if (href) {
@@ -36,12 +40,55 @@ export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffse
       return <Fragment key={i}>{el}</Fragment>;
     });
 
+  const align = (n: DocNode): React.CSSProperties | undefined => {
+    const a = n.attrs?.textAlign;
+    return a === "center" || a === "right" ? { textAlign: a } : undefined;
+  };
+  const span = (v: unknown) => {
+    const x = Number(v);
+    return Number.isInteger(x) && x > 1 && x <= 20 ? x : undefined;
+  };
+
   const block = (n: DocNode, key: number): React.ReactNode => {
     switch (n.type) {
       case "paragraph":
-        return <p key={key}>{inline(n.content)}</p>;
+        return (
+          <p key={key} style={align(n)}>
+            {inline(n.content)}
+          </p>
+        );
       case "heading":
-        return n.attrs?.level === 3 ? <h3 key={key}>{inline(n.content)}</h3> : <h2 key={key}>{inline(n.content)}</h2>;
+        return n.attrs?.level === 3 ? (
+          <h3 key={key} style={align(n)}>
+            {inline(n.content)}
+          </h3>
+        ) : (
+          <h2 key={key} style={align(n)}>
+            {inline(n.content)}
+          </h2>
+        );
+      case "table":
+        return (
+          <div key={key} className="table-wrap" role="region" aria-label="ตาราง" tabIndex={0}>
+            <table>
+              <tbody>{(n.content ?? []).map(block)}</tbody>
+            </table>
+          </div>
+        );
+      case "tableRow":
+        return <tr key={key}>{(n.content ?? []).map(block)}</tr>;
+      case "tableHeader":
+        return (
+          <th key={key} colSpan={span(n.attrs?.colspan)} rowSpan={span(n.attrs?.rowspan)}>
+            {(n.content ?? []).map(block)}
+          </th>
+        );
+      case "tableCell":
+        return (
+          <td key={key} colSpan={span(n.attrs?.colspan)} rowSpan={span(n.attrs?.rowspan)}>
+            {(n.content ?? []).map(block)}
+          </td>
+        );
       case "bulletList":
         return <ul key={key}>{(n.content ?? []).map(block)}</ul>;
       case "orderedList":
@@ -58,12 +105,13 @@ export function RichContent({ doc, imageOffset = 0 }: { doc: DocNode; imageOffse
         return <hr key={key} />;
       case "image": {
         const src = String(n.attrs?.src ?? "");
-        const alt = String(n.attrs?.alt ?? "");
+        const caption = n.attrs?.title ? String(n.attrs.title) : "";
+        const alt = String(n.attrs?.alt || caption);
         const index = imageIndex++;
         return (
           <figure key={key}>
             <ZoomImage index={index} src={src} alt={alt} className="card" />
-            {alt && <figcaption>{alt}</figcaption>}
+            {caption && <figcaption>{caption}</figcaption>}
           </figure>
         );
       }

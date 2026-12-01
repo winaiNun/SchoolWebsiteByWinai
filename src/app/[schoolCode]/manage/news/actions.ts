@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
-import { docToText, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
+import { docToText, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
+import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type PostFormState = { error?: string };
@@ -81,6 +82,12 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     await tdb.post.create({ data: { ...data, schoolId: school.id, authorId: session.user.id } });
   }
   if (oldCover && oldCover !== coverKey) await deleteObject(schoolKeyPrefix(school.id) + oldCover).catch(() => {});
+  // Inline images removed in this edit (and not used by another post) are deleted from storage
+  if (existing?.content) {
+    const before = inlineMediaKeys(sanitizeDoc(existing.content, schoolCode), schoolCode);
+    const after = new Set(inlineMediaKeys(doc, schoolCode));
+    await deleteUnreferencedInline(school.id, before.filter((k) => !after.has(k)));
+  }
 
   revalidatePath(`/${schoolCode}`, "layout");
   redirect(`/${schoolCode}/manage/news?saved=${status}`);
@@ -122,6 +129,7 @@ export async function deletePost(form: FormData) {
 
   await tdb.post.delete({ where: { id: post.id } });
   if (post.coverKey) await deleteObject(schoolKeyPrefix(school.id) + post.coverKey).catch(() => {});
+  if (post.content) await deleteUnreferencedInline(school.id, inlineMediaKeys(sanitizeDoc(post.content, schoolCode), schoolCode));
   revalidatePath(`/${schoolCode}`, "layout");
   redirect(`/${schoolCode}/manage/news?saved=deleted`);
 }
