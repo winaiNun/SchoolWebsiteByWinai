@@ -2,13 +2,15 @@
 
 import { useActionState } from "react";
 import { savePost, type PostFormState } from "./actions";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import type { Doc } from "@/core/content/doc";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
 type Props = {
   schoolCode: string;
   isAdmin: boolean;
-  post?: { id: string; title: string; body: string; coverUrl: string | null; status: string };
+  post?: { id: string; title: string; content: Doc; coverUrl: string | null; status: string };
 };
 
 export function PostForm({ schoolCode, isAdmin, post }: Props) {
@@ -24,10 +26,10 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
         <input name="title" required maxLength={200} defaultValue={post?.title} className={`${field} text-base`} />
       </label>
 
-      <label className="flex flex-col gap-1 text-sm">
-        เนื้อหา <span className="text-xs text-zinc-500">เว้นบรรทัดว่างเพื่อขึ้นย่อหน้าใหม่</span>
-        <textarea name="body" required rows={12} defaultValue={post?.body} className={`${field} text-base leading-relaxed`} />
-      </label>
+      <div className="flex flex-col gap-1 text-sm">
+        <span>เนื้อหา</span>
+        <RichTextEditor name="content" initial={post?.content ?? null} uploadUrl={`/${schoolCode}/manage/upload`} />
+      </div>
 
       <div className="flex flex-col gap-2 text-sm">
         <span>รูปหน้าปก (ไม่บังคับ, ไม่เกิน 8 MB)</span>

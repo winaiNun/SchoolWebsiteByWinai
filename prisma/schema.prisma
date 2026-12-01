@@ -106,7 +106,10 @@ model Post {
   schoolId    String     @map("school_id") @db.Uuid
   authorId    String     @map("author_id")
   title       String
+  /// Plain text derived from content (excerpts, search, sharing). Old posts: the only content.
   body        String
+  /// Rich content as sanitized Tiptap JSON (src/core/content/doc.ts); null for old plain-text posts
+  content     Json?
   coverKey    String?    @map("cover_key")
   status      PostStatus @default(DRAFT)
   reviewNote  String?    @map("review_note")

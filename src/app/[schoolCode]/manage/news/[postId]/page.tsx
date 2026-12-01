@@ -9,6 +9,7 @@ import { PostForm } from "../post-form";
 import { ReviewBox } from "../review-box";
 import { deletePost } from "../actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { sanitizeDoc, textToDoc } from "@/core/content/doc";
 
 type Params = PageProps<"/[schoolCode]/manage/news/[postId]">["params"];
 
@@ -58,7 +59,7 @@ async function EditPost({ params }: { params: Params }) {
         <PostForm
           schoolCode={schoolCode}
           isAdmin={isAdmin}
-          post={{ id: post.id, title: post.title, body: post.body, status: post.status, coverUrl: post.coverKey ? mediaUrl(schoolCode, post.coverKey) : null }}
+          post={{ id: post.id, title: post.title, content: post.content ? sanitizeDoc(post.content, schoolCode) : textToDoc(post.body), status: post.status, coverUrl: post.coverKey ? mediaUrl(schoolCode, post.coverKey) : null }}
         />
       ) : (
         <p className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-800">ข่าวที่เผยแพร่แล้ว แก้ไขได้โดยแอดมินโรงเรียน</p>

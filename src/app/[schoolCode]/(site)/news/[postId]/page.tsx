@@ -6,7 +6,9 @@ import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
 import { excerpt, paragraphs, thaiDate } from "@/core/site/posts";
 import { mediaUrl } from "@/core/site/urls";
-import { ImageLightbox } from "@/components/image-lightbox";
+import { LightboxGroup, ZoomImage } from "@/components/lightbox";
+import { RichContent } from "@/components/rich-content";
+import { docImages, sanitizeDoc } from "@/core/content/doc";
 import { PostStats } from "@/components/post-stats";
 
 type Params = PageProps<"/[schoolCode]/news/[postId]">["params"];
@@ -45,24 +47,37 @@ async function PostContent({ params }: { params: Params }) {
   if (!found) notFound();
   const { post } = found;
 
+  // Re-sanitize on read too: stored JSON is never rendered unchecked
+  const doc = post.content ? sanitizeDoc(post.content, schoolCode) : null;
+  const cover = post.coverKey ? [{ src: mediaUrl(schoolCode, post.coverKey), alt: post.title }] : [];
+  const gallery = [...cover, ...(doc ? docImages(doc) : [])];
+
   return (
-    <article className="mx-auto max-w-3xl">
-      <Link href={`/${schoolCode}/news`} className="text-sm underline">
-        ← ข่าวทั้งหมด
-      </Link>
-      <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{post.title}</h1>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm opacity-60">{thaiDate(post.publishedAt)}</p>
-        <PostStats statsUrl={`/${schoolCode}/news/${post.id}/stats`} postId={post.id} initial={{ views: post.viewCount, likes: post.likeCount }} />
-      </div>
-      {post.coverKey && (
-        <ImageLightbox images={[{ src: mediaUrl(schoolCode, post.coverKey), alt: post.title }]} className="mt-4" thumbClassName="card" />
-      )}
-      <div className="mt-5 flex flex-col gap-4 leading-relaxed">
-        {paragraphs(post.body).map((p, i) => (
-          <p key={i} className="whitespace-pre-line">{p}</p>
-        ))}
-      </div>
-    </article>
+    <LightboxGroup images={gallery}>
+      <article className="mx-auto max-w-3xl">
+        <Link href={`/${schoolCode}/news`} className="text-sm underline">
+          ← ข่าวทั้งหมด
+        </Link>
+        <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{post.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm opacity-60">{thaiDate(post.publishedAt)}</p>
+          <PostStats statsUrl={`/${schoolCode}/news/${post.id}/stats`} postId={post.id} initial={{ views: post.viewCount, likes: post.likeCount }} />
+        </div>
+        {cover[0] && <ZoomImage index={0} src={cover[0].src} alt={post.title} className="card mt-4" badge />}
+        <div className="mt-5">
+          {doc ? (
+            <RichContent doc={doc} imageOffset={cover.length} />
+          ) : (
+            <div className="rich-content">
+              {paragraphs(post.body).map((p, i) => (
+                <p key={i} className="whitespace-pre-line">
+                  {p}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      </article>
+    </LightboxGroup>
   );
 }

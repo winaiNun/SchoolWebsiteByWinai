@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { deleteObject, processImage, putObject, schoolKeyPrefix } from "@/core/storage";
+import { docToText, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
+import type { Prisma } from "@/generated/prisma/client";
 
 export type PostFormState = { error?: string };
 
@@ -26,13 +28,19 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   const postId = String(form.get("postId") ?? "") || null;
   const intent = String(form.get("intent") ?? "draft");
   const title = String(form.get("title") ?? "").trim();
-  const body = String(form.get("body") ?? "").trim();
+  let doc: Doc;
+  try {
+    doc = sanitizeDoc(String(form.get("content") ?? ""), schoolCode);
+  } catch (e) {
+    return { error: e instanceof SyntaxError ? "รูปแบบเนื้อหาไม่ถูกต้อง" : (e as Error).message };
+  }
+  const body = docToText(doc);
   const removeCover = form.get("removeCover") === "on";
   const cover = form.get("cover");
 
   if (!title) return { error: "กรุณาใส่หัวข้อข่าว" };
   if (title.length > 200) return { error: "หัวข้อยาวเกิน 200 ตัวอักษร" };
-  if (!body) return { error: "กรุณาใส่เนื้อหาข่าว" };
+  if (isDocEmpty(doc)) return { error: "กรุณาใส่เนื้อหาข่าว" };
   if (intent === "publish" && !isAdmin) return { error: "เฉพาะแอดมินโรงเรียนที่เผยแพร่ได้" };
 
   const existing = postId ? await tdb.post.findUnique({ where: { id: postId } }) : null;
@@ -60,6 +68,7 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   const data = {
     title,
     body,
+    content: doc as unknown as Prisma.InputJsonValue,
     coverKey,
     status,
     reviewNote: status === "DRAFT" ? existing?.reviewNote ?? null : null,
