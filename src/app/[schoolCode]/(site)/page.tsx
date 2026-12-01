@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
 import { SECTIONS } from "@/core/site/sections";
 import { excerpt, getPublishedPosts, paragraphs, thaiDate } from "@/core/site/posts";
-import { mediaUrl } from "@/core/site/urls";
+import { NewsCover } from "@/components/news-cover";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -69,10 +69,7 @@ async function LatestNews({ site }: { site: Site }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((p) => (
             <Link key={p.id} href={`/${site.school.code}/news/${p.id}`} className="card block overflow-hidden hover:opacity-90">
-              {p.coverKey && (
-                // eslint-disable-next-line @next/next/no-img-element -- pre-resized WebP from our media route
-                <img src={mediaUrl(site.school.code, p.coverKey)} alt="" className="aspect-video w-full object-cover" loading="lazy" />
-              )}
+              <NewsCover schoolCode={site.school.code} coverKey={p.coverKey} title={p.title} />
               <div className="p-4">
                 <p className="text-xs opacity-60">{thaiDate(p.publishedAt)}</p>
                 <h3 className="mt-1 font-semibold leading-snug">{p.title}</h3>

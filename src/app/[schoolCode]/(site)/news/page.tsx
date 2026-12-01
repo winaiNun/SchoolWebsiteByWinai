@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
 import { excerpt, getPublishedPosts, thaiDate } from "@/core/site/posts";
-import { mediaUrl } from "@/core/site/urls";
+import { NewsCover } from "@/components/news-cover";
 
 export const metadata: Metadata = { title: "ข่าวสาร" };
 
@@ -30,10 +30,9 @@ async function NewsList({ params }: { params: PageProps<"/[schoolCode]/news">["p
         {posts.map((p) => (
           <li key={p.id}>
             <Link href={`/${schoolCode}/news/${p.id}`} className="card flex gap-4 overflow-hidden hover:opacity-90">
-              {p.coverKey && (
-                // eslint-disable-next-line @next/next/no-img-element -- pre-resized WebP
-                <img src={mediaUrl(schoolCode, p.coverKey)} alt="" className="hidden w-48 shrink-0 object-cover sm:block" loading="lazy" />
-              )}
+              <div className="hidden w-56 shrink-0 sm:block">
+                <NewsCover schoolCode={schoolCode} coverKey={p.coverKey} title={p.title} className="h-full" />
+              </div>
               <div className="p-4">
                 <p className="text-xs opacity-60">{thaiDate(p.publishedAt)}</p>
                 <h2 className="mt-1 font-semibold">{p.title}</h2>
