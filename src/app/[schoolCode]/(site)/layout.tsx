@@ -65,7 +65,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
             : "border-b-4 border-[var(--brand)] bg-[var(--surface)]/95 backdrop-blur"
         }`}
       >
-        <div className="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-2.5">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-2.5">
           <Logo site={site} />
           <Link href={`/${school.code}`} className="min-w-0 flex-1">
             <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
@@ -76,15 +76,15 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
       </header>
 
       {school.status === "SUSPENDED" ? (
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
           <p className="card p-4">เว็บไซต์นี้ปิดให้บริการชั่วคราว</p>
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
       )}
 
       <footer className="mt-8 border-t border-black/10 dark:border-white/10">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="opacity-80">
             <p className="font-medium">{school.name}</p>
             {settings.address && <p>{settings.address}</p>}

@@ -7,6 +7,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { docToText, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
+import { parseBangkokLocal } from "@/core/thai-date";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type PostFormState = { error?: string };
@@ -35,11 +36,18 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     return { error: e instanceof SyntaxError ? "รูปแบบเนื้อหาไม่ถูกต้อง" : (e as Error).message };
   }
   const body = docToText(doc);
+  const externalRaw = String(form.get("externalUrl") ?? "").trim();
+  const externalUrl = externalRaw || null;
+  if (externalUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(externalUrl)) return { error: "ลิงก์ภายนอกต้องขึ้นต้นด้วย https:// หรือ http://" };
+  const publishedInput = String(form.get("publishedAt") ?? "");
+  const publishedAtInput = parseBangkokLocal(publishedInput);
+  if (publishedInput && !publishedAtInput) return { error: "วันที่ประกาศไม่ถูกต้อง" };
+  if (publishedAtInput && (publishedAtInput.getUTCFullYear() < 2000 || publishedAtInput.getUTCFullYear() > 2100)) return { error: "วันที่ประกาศต้องอยู่ระหว่าง พ.ศ. 2543–2643" };
   const coverKeyInput = String(form.get("coverKey") ?? "").trim();
 
   if (!title) return { error: "กรุณาใส่หัวข้อข่าว" };
   if (title.length > 200) return { error: "หัวข้อยาวเกิน 200 ตัวอักษร" };
-  if (isDocEmpty(doc)) return { error: "กรุณาใส่เนื้อหาข่าว" };
+  if (isDocEmpty(doc) && !externalUrl) return { error: "กรุณาใส่เนื้อหาข่าว หรือใส่ลิงก์ภายนอก" };
   if (intent === "publish" && !isAdmin) return { error: "เฉพาะแอดมินโรงเรียนที่เผยแพร่ได้" };
 
   const existing = postId ? await tdb.post.findUnique({ where: { id: postId } }) : null;
@@ -63,10 +71,12 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     title,
     body,
     content: doc as unknown as Prisma.InputJsonValue,
+    externalUrl,
     coverKey,
     status,
     reviewNote: status === "DRAFT" ? existing?.reviewNote ?? null : null,
-    publishedAt: status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : existing?.publishedAt ?? null,
+    // Chosen date wins (back-dated or scheduled); otherwise the moment it is first published
+    publishedAt: publishedAtInput ?? (status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : existing?.publishedAt ?? null),
   } as const;
 
   if (existing) {

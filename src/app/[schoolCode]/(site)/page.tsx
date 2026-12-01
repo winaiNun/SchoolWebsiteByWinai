@@ -60,7 +60,8 @@ function Hero({ site }: { site: Site }) {
 }
 
 async function LatestNews({ site }: { site: Site }) {
-  const posts = await getPublishedPosts(site.school.id, 6);
+  const { cols, rows } = site.settings.layout.homeNews;
+  const posts = await getPublishedPosts(site.school.id, cols * rows);
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
@@ -72,9 +73,9 @@ async function LatestNews({ site }: { site: Site }) {
       {posts.length === 0 ? (
         <p className="card p-4 text-sm opacity-70">ยังไม่มีข่าว</p>
       ) : (
-        <NewsGrid>
+        <NewsGrid cols={cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={site.school.code} post={p} />
+            <NewsCard key={p.id} schoolCode={site.school.code} post={p} compact={cols === 4} />
           ))}
         </NewsGrid>
       )}

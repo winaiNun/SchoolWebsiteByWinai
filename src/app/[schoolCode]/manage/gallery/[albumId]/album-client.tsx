@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ACCEPT_IMAGES, MAX_IMAGE_BYTES } from "@/core/media/presets";
 import { formatBytes, uploadImage } from "@/components/media/upload-image";
 import { AppIcon } from "@/components/icons/registry";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { addPhoto, saveAlbum, setDriveFolder, syncDrive, type GalleryState } from "../actions";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -19,10 +20,10 @@ export function AlbumForm({ schoolCode, album, isAdmin }: { schoolCode: string; 
         ชื่ออัลบั้ม
         <input name="title" required maxLength={200} defaultValue={album.title} className={field} />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-1 text-sm">
         วันที่จัดกิจกรรม
-        <input name="eventDate" type="date" defaultValue={album.eventDate} className={field} />
-      </label>
+        <ThaiDatePicker name="eventDate" value={album.eventDate} />
+      </div>
       <label className="flex flex-col gap-1 text-sm sm:col-span-2">
         คำอธิบาย (ไม่บังคับ)
         <textarea name="description" rows={2} defaultValue={album.description ?? ""} className={field} />

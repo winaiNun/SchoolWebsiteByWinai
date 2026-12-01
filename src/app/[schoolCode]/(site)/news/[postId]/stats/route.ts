@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 import { tenantDb } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
+import { publicPostWhere } from "@/core/site/posts";
 
 // Public view/like counters for one published post: /{code}/news/{id}/stats
 // Visitors are anonymous; one random id per browser (httpOnly cookie) limits likes to one each.
@@ -17,7 +18,7 @@ async function findPost(ctx: Ctx) {
   const school = await getSchoolByCode(schoolCode);
   if (!school) return null;
   const post = await tenantDb(school.id).post.findFirst({
-    where: { id: postId, status: "PUBLISHED" },
+    where: { id: postId, ...publicPostWhere() },
     select: { id: true, viewCount: true, likeCount: true },
   });
   return post ? { school, post } : null;

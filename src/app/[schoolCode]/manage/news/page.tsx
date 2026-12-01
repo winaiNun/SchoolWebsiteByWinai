@@ -7,6 +7,8 @@ import { tenantDb } from "@/core/tenant/db";
 import { thaiDate } from "@/core/site/posts";
 import type { PostStatus } from "@/generated/prisma/client";
 import { STATUS_LABEL } from "@/core/site/post-status";
+import { formatThaiDate } from "@/core/thai-date";
+import { AppIcon } from "@/components/icons/registry";
 
 
 const SAVED_MSG: Record<string, string> = {
@@ -51,6 +53,7 @@ async function NewsAdmin({ params, searchParams }: PageProps<"/[schoolCode]/mana
     include: { author: { select: { name: true } } },
   });
   const saved = typeof sp.saved === "string" ? SAVED_MSG[sp.saved] : undefined;
+  const now = new Date();
   const base = `/${school.code}/manage/news`;
 
   return (
@@ -85,10 +88,15 @@ async function NewsAdmin({ params, searchParams }: PageProps<"/[schoolCode]/mana
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{p.title}</p>
                   <p className="text-xs text-zinc-500">
-                    {p.author.name} · แก้ไข {thaiDate(p.updatedAt)}
+                    {p.author.name} · {p.publishedAt ? `ประกาศ ${formatThaiDate(p.publishedAt, { short: true, time: true })}` : `แก้ไข ${thaiDate(p.updatedAt)}`}
+                    {p.externalUrl && <span className="ml-1 inline-flex items-center gap-0.5 text-blue-700"><AppIcon name="external" className="h-3 w-3" /> ลิงก์ภายนอก</span>}
                   </p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${STATUS_LABEL[p.status].cls}`}>{STATUS_LABEL[p.status].text}</span>
+                {p.status === "PUBLISHED" && p.publishedAt && p.publishedAt > now ? (
+                  <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-900 dark:text-violet-200">ตั้งเวลาเผยแพร่</span>
+                ) : (
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${STATUS_LABEL[p.status].cls}`}>{STATUS_LABEL[p.status].text}</span>
+                )}
               </Link>
             </li>
           ))}

@@ -95,7 +95,7 @@ export function SiteNav({ items, homeHref, loginHref, theme }: { items: NavItem[
             open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
           }`}
         >
-          <ul className="mx-auto flex max-w-5xl flex-col gap-1 px-3 py-3">
+          <ul className="mx-auto flex max-w-6xl flex-col gap-1 px-3 py-3">
             {items.map((n) => {
               const active = isActive(n.href);
               return (

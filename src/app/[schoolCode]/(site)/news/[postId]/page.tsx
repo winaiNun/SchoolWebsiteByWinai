@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
-import { excerpt, paragraphs, thaiDate } from "@/core/site/posts";
+import { excerpt, paragraphs, publicPostWhere, thaiDate } from "@/core/site/posts";
 import { mediaUrl } from "@/core/site/urls";
 import { LightboxGroup, ZoomImage } from "@/components/lightbox";
 import { RichContent } from "@/components/rich-content";
 import { docImages, sanitizeDoc } from "@/core/content/doc";
 import { PostStats } from "@/components/post-stats";
+import { AppIcon } from "@/components/icons/registry";
 
 type Params = PageProps<"/[schoolCode]/news/[postId]">["params"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -17,7 +18,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 async function getPost(schoolCode: string, postId: string) {
   const site = await getSite(schoolCode);
   if (!site || !site.modules.news || !UUID.test(postId)) return null;
-  const post = await tenantDb(site.school.id).post.findFirst({ where: { id: postId, status: "PUBLISHED" } });
+  const post = await tenantDb(site.school.id).post.findFirst({ where: { id: postId, ...publicPostWhere() } });
   return post ? { site, post } : null;
 }
 
@@ -77,6 +78,17 @@ async function PostContent({ params }: { params: Params }) {
             </div>
           )}
         </div>
+        {post.externalUrl && (
+          // External-link post opened directly (e.g. shared URL): offer the link, counted via /go
+          <a
+            href={`/${schoolCode}/news/${post.id}/go`}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="btn-brand mt-6 inline-flex items-center gap-2 px-5 py-2.5 font-medium"
+          >
+            <AppIcon name="external" className="h-5 w-5" /> อ่านต่อที่ {(() => { try { return new URL(post.externalUrl).hostname.replace(/^www\./, ""); } catch { return "ลิงก์ภายนอก"; } })()}
+          </a>
+        )}
       </article>
     </LightboxGroup>
   );

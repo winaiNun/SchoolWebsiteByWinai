@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { savePost, type PostFormState } from "./actions";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { ImageField } from "@/components/media/image-field";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import type { Doc } from "@/core/content/doc";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -11,7 +12,7 @@ const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-
 type Props = {
   schoolCode: string;
   isAdmin: boolean;
-  post?: { id: string; title: string; content: Doc; cover: { key: string; url: string } | null; status: string };
+  post?: { id: string; title: string; content: Doc; cover: { key: string; url: string } | null; status: string; publishedAt: string | null; externalUrl: string | null };
 };
 
 export function PostForm({ schoolCode, isAdmin, post }: Props) {
@@ -27,8 +28,21 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
         <input name="title" required maxLength={200} defaultValue={post?.title} className={`${field} text-base`} />
       </label>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1 text-sm">
+          <span>วันที่ประกาศ</span>
+          <ThaiDatePicker name="publishedAt" value={post?.publishedAt} withTime placeholder="เวลาที่กดเผยแพร่ (ค่าเริ่มต้น)" />
+          <span className="text-xs text-zinc-500">เลือกย้อนหลังได้ (เรียงตามวันที่ประกาศ) · เลือกวันในอนาคต = ตั้งเวลาเผยแพร่อัตโนมัติ</span>
+        </div>
+        <label className="flex flex-col gap-1 text-sm">
+          ลิงก์ภายนอก (ไม่บังคับ)
+          <input name="externalUrl" type="url" defaultValue={post?.externalUrl ?? ""} placeholder="https://…" className={`${field} text-base`} />
+          <span className="text-xs text-zinc-500">ใส่เมื่อต้องการให้กดการ์ดข่าวแล้วเปิดเว็บนี้ในแท็บใหม่ (เช่น ประกาศของ สพฐ./เขตพื้นที่) — ระบบนับเป็นยอดคลิก</span>
+        </label>
+      </div>
+
       <div className="flex flex-col gap-1 text-sm">
-        <span>เนื้อหา</span>
+        <span>เนื้อหา <span className="text-xs text-zinc-500">(ไม่บังคับเมื่อใส่ลิงก์ภายนอก)</span></span>
         <RichTextEditor name="content" initial={post?.content ?? null} uploadUrl={`/${schoolCode}/manage/upload`} />
       </div>
 

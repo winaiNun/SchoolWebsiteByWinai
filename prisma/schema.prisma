@@ -87,6 +87,8 @@ model SchoolSettings {
   appShortName String?  @map("app_short_name")
   /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]
   homeSections Json?    @map("home_sections")
+  /// Grid sizes: { homeNews: { cols, rows }, newsArchive: { cols, rows } } (src/core/site/layout.ts)
+  layout       Json?
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -111,6 +113,8 @@ model Post {
   body        String
   /// Rich content as sanitized Tiptap JSON (src/core/content/doc.ts); null for old plain-text posts
   content     Json?
+  /// When set, the card opens this external page (new tab) via /news/{id}/go, which counts the click
+  externalUrl String?    @map("external_url")
   coverKey    String?    @map("cover_key")
   status      PostStatus @default(DRAFT)
   reviewNote  String?    @map("review_note")

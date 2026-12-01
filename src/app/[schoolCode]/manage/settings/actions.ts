@@ -5,6 +5,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
+import { normalizeLayout } from "@/core/site/layout";
 import { normalizeSections } from "@/core/site/sections";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 
@@ -62,6 +63,10 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     mapUrl: url(mapRaw),
     appShortName: text(form, "appShortName", 30),
     homeSections: sections,
+    layout: normalizeLayout({
+      homeNews: { cols: Number(form.get("homeNewsCols")), rows: Number(form.get("homeNewsRows")) },
+      newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
+    }),
     logoKey,
   };
   await tdb.schoolSettings.upsert({ where: { schoolId: school.id }, update: data, create: { ...data, schoolId: school.id } });

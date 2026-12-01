@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { NewsCover } from "@/components/news-cover";
 import { compactCount, excerpt, thaiDate } from "@/core/site/posts";
+import { GRID_CLASS, type GridCols } from "@/core/site/layout";
+import { AppIcon } from "@/components/icons/registry";
 
 export type NewsCardPost = {
   id: string;
@@ -10,28 +12,50 @@ export type NewsCardPost = {
   publishedAt: Date | null;
   viewCount: number;
   likeCount: number;
+  externalUrl?: string | null;
 };
 
-/** Card used by the home page and the news archive so both look the same. */
-export function NewsCard({ schoolCode, post }: { schoolCode: string; post: NewsCardPost }) {
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Card used by the home page and the news archive.
+ * External-link posts open in a new tab through /news/{id}/go (counts the click).
+ */
+export function NewsCard({ schoolCode, post, compact = false }: { schoolCode: string; post: NewsCardPost; compact?: boolean }) {
+  const external = Boolean(post.externalUrl);
+  const href = external ? `/${schoolCode}/news/${post.id}/go` : `/${schoolCode}/news/${post.id}`;
+  const linkProps = external ? { target: "_blank", rel: "noopener noreferrer", prefetch: false } : {};
+
   return (
-    <Link href={`/${schoolCode}/news/${post.id}`} className="card group flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
-      <div className="overflow-hidden">
+    <Link href={href} {...linkProps} className="card group flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
+      <div className="relative overflow-hidden">
         <NewsCover schoolCode={schoolCode} coverKey={post.coverKey} title={post.title} className="transition-transform duration-300 group-hover:scale-[1.03]" />
+        {external && (
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white backdrop-blur">
+            <AppIcon name="external" className="h-3 w-3" /> {hostOf(post.externalUrl!) || "ลิงก์ภายนอก"}
+          </span>
+        )}
       </div>
-      <div className="flex flex-1 flex-col p-4">
+      <div className={`flex flex-1 flex-col ${compact ? "p-3.5" : "p-4"}`}>
         <p className="text-xs opacity-60">{thaiDate(post.publishedAt)}</p>
-        <h3 className="mt-1 line-clamp-2 font-semibold leading-snug">{post.title}</h3>
-        <p className="mt-1 line-clamp-2 text-sm opacity-75">{excerpt(post.body, 120)}</p>
+        <h3 className={`mt-1 line-clamp-2 font-semibold leading-snug ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
+        {post.body && <p className={`mt-1 line-clamp-2 opacity-75 ${compact ? "text-[0.8125rem]" : "text-sm"}`}>{excerpt(post.body, 120)}</p>}
         <p className="mt-auto flex gap-3 pt-3 text-xs opacity-60">
-          <span>ดู {compactCount(post.viewCount)}</span>
-          <span>ถูกใจ {compactCount(post.likeCount)}</span>
+          <span>{external ? "คลิก" : "ดู"} {compactCount(post.viewCount)}</span>
+          {!external && <span>ถูกใจ {compactCount(post.likeCount)}</span>}
+          {external && <span className="ml-auto inline-flex items-center gap-1">เปิดแท็บใหม่ <AppIcon name="external" className="h-3 w-3" /></span>}
         </p>
       </div>
     </Link>
   );
 }
 
-export function NewsGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
+export function NewsGrid({ cols = 3, children }: { cols?: GridCols; children: React.ReactNode }) {
+  return <div className={`grid gap-4 ${cols === 4 ? "lg:gap-5" : ""} ${GRID_CLASS[cols]}`}>{children}</div>;
 }

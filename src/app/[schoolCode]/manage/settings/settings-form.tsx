@@ -6,6 +6,7 @@ import { THEMES, type ThemeKey } from "@/core/site/themes";
 import { SECTIONS, type HomeSection } from "@/core/site/sections";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 import { ImageField } from "@/components/media/image-field";
+import { COL_OPTIONS, ROW_OPTIONS, type GridSize, type SiteLayout } from "@/core/site/layout";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
@@ -22,6 +23,7 @@ type Values = {
   mapUrl: string | null;
   appShortName: string | null;
   homeSections: HomeSection[];
+  layout: SiteLayout;
   logo: { key: string; url: string } | null;
 };
 
@@ -82,6 +84,14 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           previewClassName="h-24 w-24 object-contain"
         />
         <Text name="motto" label="คำขวัญ / ปรัชญา" value={values.motto} />
+      </Section>
+
+      <Section title="การแสดงผลข่าว (คอลัมน์ × แถว)">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <GridChooser label="ข่าวล่าสุดบนหน้าแรก" prefix="homeNews" value={values.layout.homeNews} rows={ROW_OPTIONS.homeNews} />
+          <GridChooser label="หน้าข่าวสารทั้งหมด (ต่อหน้า)" prefix="newsArchive" value={values.layout.newsArchive} rows={ROW_OPTIONS.newsArchive} />
+        </div>
+        <p className="text-xs text-zinc-500">บนมือถือแสดง 1 คอลัมน์ แท็บเล็ต 2 คอลัมน์ จอคอมตามที่เลือก</p>
       </Section>
 
       <Section title="ส่วนต่าง ๆ ของหน้าแรก (เรียงจากบนลงล่าง)">
@@ -150,5 +160,37 @@ function Text({ name, label, value, type = "text" }: { name: string; label: stri
       {label}
       <input name={name} type={type} defaultValue={value ?? ""} className={field} />
     </label>
+  );
+}
+
+function GridChooser({ label, prefix, value, rows }: { label: string; prefix: string; value: GridSize; rows: readonly number[] }) {
+  const [g, setG] = useState(value);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex items-center gap-2 text-sm">
+        <select name={`${prefix}Cols`} value={g.cols} onChange={(e) => setG({ ...g, cols: Number(e.target.value) as GridSize["cols"] })} className={field} aria-label="จำนวนคอลัมน์">
+          {COL_OPTIONS.map((c) => (
+            <option key={c} value={c}>{c} คอลัมน์</option>
+          ))}
+        </select>
+        ×
+        <select name={`${prefix}Rows`} value={g.rows} onChange={(e) => setG({ ...g, rows: Number(e.target.value) })} className={field} aria-label="จำนวนแถว">
+          {rows.map((r) => (
+            <option key={r} value={r}>{r} แถว</option>
+          ))}
+        </select>
+        <span className="text-zinc-500">= {g.cols * g.rows} ข่าว</span>
+      </div>
+      {/* Live miniature of the grid */}
+      <div aria-hidden className="grid gap-1 rounded-md bg-zinc-100 p-2 dark:bg-zinc-800" style={{ gridTemplateColumns: `repeat(${g.cols}, minmax(0, 1fr))` }}>
+        {Array.from({ length: g.cols * g.rows }, (_, i) => (
+          <span key={i} className="flex flex-col overflow-hidden rounded-sm bg-white dark:bg-zinc-900">
+            <span className="aspect-video bg-blue-200 dark:bg-blue-900" />
+            <span className="m-1 h-1 rounded bg-zinc-300 dark:bg-zinc-600" />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

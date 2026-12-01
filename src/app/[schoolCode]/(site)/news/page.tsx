@@ -2,14 +2,17 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { countPublishedPosts, getPublishedPosts, NEWS_PAGE_SIZE } from "@/core/site/posts";
+import { countPublishedPosts, getPublishedPosts, type NewsQuery, type NewsSort } from "@/core/site/posts";
+import { pageSize } from "@/core/site/layout";
 import { NewsCard, NewsGrid } from "@/components/news-card";
+import { NewsFilters } from "@/components/news-filters";
 import { Pagination } from "@/components/pagination";
 import { SectionHeading } from "@/components/section-heading";
 
 export const metadata: Metadata = { title: "ข่าวสาร" };
 
 const fmt = new Intl.NumberFormat("th-TH");
+const SORTS: NewsSort[] = ["new", "old", "popular"];
 
 export default function NewsPage(props: PageProps<"/[schoolCode]/news">) {
   return (
@@ -21,41 +24,60 @@ export default function NewsPage(props: PageProps<"/[schoolCode]/news">) {
 
 async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/news">) {
   const { schoolCode } = await params;
-  const { page: pageParam } = await searchParams;
+  const sp = await searchParams;
   const site = await getSite(schoolCode);
   if (!site || !site.modules.news) notFound();
 
-  const base = `/${schoolCode}/news`;
-  const hrefFor = (p: number) => (p === 1 ? base : `${base}?page=${p}`);
+  const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+  const query: NewsQuery = {
+    q: str(sp.q).slice(0, 100),
+    titleOnly: str(sp.in) === "title",
+    sort: SORTS.includes(str(sp.sort) as NewsSort) ? (str(sp.sort) as NewsSort) : "new",
+  };
 
-  const total = await countPublishedPosts(site.school.id);
-  const totalPages = Math.max(1, Math.ceil(total / NEWS_PAGE_SIZE));
-  const requested = Number(typeof pageParam === "string" ? pageParam : 1);
-  if (!Number.isInteger(requested) || requested < 1) redirect(base);
+  const base = `/${schoolCode}/news`;
+  const hrefFor = (p: number) => {
+    const qs = new URLSearchParams();
+    if (query.q) qs.set("q", query.q);
+    if (query.titleOnly) qs.set("in", "title");
+    if (query.sort !== "new") qs.set("sort", query.sort!);
+    if (p > 1) qs.set("page", String(p));
+    const s = qs.toString();
+    return s ? `${base}?${s}` : base;
+  };
+
+  const grid = site.settings.layout.newsArchive;
+  const size = pageSize(grid);
+  const total = await countPublishedPosts(site.school.id, query);
+  const totalPages = Math.max(1, Math.ceil(total / size));
+  const requested = Number(str(sp.page) || 1);
+  if (!Number.isInteger(requested) || requested < 1) redirect(hrefFor(1));
   if (requested > totalPages) redirect(hrefFor(totalPages));
   const page = requested;
 
-  const posts = await getPublishedPosts(site.school.id, NEWS_PAGE_SIZE, (page - 1) * NEWS_PAGE_SIZE);
-  const from = (page - 1) * NEWS_PAGE_SIZE + 1;
+  const posts = await getPublishedPosts(site.school.id, size, (page - 1) * size, query);
+  const from = (page - 1) * size + 1;
   const to = from + posts.length - 1;
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <SectionHeading as="h1" icon="news">ข่าวสาร</SectionHeading>
         {total > 0 && (
           <p className="text-sm opacity-60">
-            แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว
+            แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}
           </p>
         )}
       </div>
 
+      <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} />
+
       {total === 0 ? (
-        <p className="card p-6 text-center opacity-70">ยังไม่มีข่าว</p>
+        <p className="card p-8 text-center opacity-70">{query.q ? `ไม่พบข่าวที่ตรงกับ “${query.q}” — ลองคำอื่น หรือค้นในหัวข้อและเนื้อหา` : "ยังไม่มีข่าว"}</p>
       ) : (
-        <NewsGrid>
+        <NewsGrid cols={grid.cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={schoolCode} post={p} />
+            <NewsCard key={p.id} schoolCode={schoolCode} post={p} compact={grid.cols === 4} />
           ))}
         </NewsGrid>
       )}
