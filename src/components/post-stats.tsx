@@ -58,16 +58,19 @@ export function PostStats({ statsUrl, postId, initial }: { statsUrl: string; pos
   return (
     <div className="flex items-center gap-2 text-sm">
       <span className="flex items-center gap-1.5 px-2 py-1.5 opacity-70" title="จำนวนการเข้าชม">
+        <span className="sr-only">เข้าชม</span>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
-        {fmt.format(stats.views)} ครั้ง
+        {fmt.format(stats.views)}
       </span>
       <button
         type="button"
         onClick={toggleLike}
         aria-pressed={stats.liked}
+        aria-label={`${stats.liked ? "ถูกใจแล้ว" : "ถูกใจ"} ${fmt.format(stats.likes)}`}
+        title={stats.liked ? "ถูกใจแล้ว — กดอีกครั้งเพื่อยกเลิก" : "ถูกใจ"}
         className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors ${
           stats.liked
             ? "border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-950"
@@ -77,7 +80,7 @@ export function PostStats({ statsUrl, postId, initial }: { statsUrl: string; pos
         <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${stats.liked ? "scale-110" : ""}`} fill={stats.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4h2C13.8 6.1 15.2 5 17.2 5c3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21z" />
         </svg>
-        {stats.liked ? "ถูกใจแล้ว" : "ถูกใจ"} · {fmt.format(stats.likes)}
+        {fmt.format(stats.likes)}
       </button>
     </div>
   );

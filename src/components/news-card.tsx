@@ -47,8 +47,16 @@ export function NewsCard({ schoolCode, post, compact = false }: { schoolCode: st
         <h3 className={`mt-1 line-clamp-2 font-semibold leading-snug ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
         {post.body && <p className={`mt-1 line-clamp-2 opacity-75 ${compact ? "text-[0.8125rem]" : "text-sm"}`}>{excerpt(post.body, 120)}</p>}
         <p className="mt-auto flex gap-3 pt-3 text-xs opacity-60">
-          <span>{external ? "คลิก" : "ดู"} {compactCount(post.viewCount)}</span>
-          {!external && <span>ถูกใจ {compactCount(post.likeCount)}</span>}
+          <span className="inline-flex items-center gap-1" title={external ? "จำนวนคลิก" : "จำนวนการเข้าชม"}>
+            <AppIcon name={external ? "click" : "eye"} className="h-3.5 w-3.5" label={external ? "คลิก" : "เข้าชม"} />
+            {compactCount(post.viewCount)}
+          </span>
+          {!external && (
+            <span className="inline-flex items-center gap-1" title="จำนวนถูกใจ">
+              <AppIcon name="heart" className="h-3.5 w-3.5" label="ถูกใจ" />
+              {compactCount(post.likeCount)}
+            </span>
+          )}
           {external && <span className="ml-auto inline-flex items-center gap-1">เปิดแท็บใหม่ <AppIcon name="external" className="h-3 w-3" /></span>}
         </p>
       </div>
