@@ -7,6 +7,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { AppIcon, type IconName } from "@/components/icons/registry";
 
+const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
+
 export default function ManageLayout({ children, params }: LayoutProps<"/[schoolCode]/manage">) {
   return (
     <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
@@ -46,7 +48,9 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
             <Link href={`/${school.code}`} className="text-sm text-blue-700 underline dark:text-blue-400">
               ดูเว็บไซต์
             </Link>
-            <ThemeToggle texts={{ title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" }} className="hidden sm:inline-flex" />
+            <span className="hidden sm:inline-flex">
+              <ThemeToggle texts={THEME_TEXTS} />
+            </span>
             <SignOutButton redirectTo={`/${school.code}/login`} />
           </div>
         </div>
@@ -57,6 +61,10 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
               {n.label}
             </Link>
           ))}
+          {/* phones: the header row has no room, so the switch sits at the end of the menu */}
+          <span className="ml-auto flex items-center sm:hidden">
+            <ThemeToggle texts={THEME_TEXTS} />
+          </span>
         </nav>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
