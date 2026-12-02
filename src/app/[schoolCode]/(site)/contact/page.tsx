@@ -5,8 +5,12 @@ import { getSite } from "@/core/site/data";
 import { InfoRow, SectionHeading } from "@/components/section-heading";
 import { FacebookIcon } from "@/components/icons/brand-icons";
 import { AppIcon } from "@/components/icons/registry";
+import { label, labelIcon } from "@/core/site/label";
 
-export const metadata: Metadata = { title: "ติดต่อ" };
+export async function generateMetadata({ params }: PageProps<"/[schoolCode]/contact">): Promise<Metadata> {
+  const site = await getSite((await params).schoolCode);
+  return site ? { title: label(site, "nav.contact") } : {};
+}
 
 export default function ContactPage({ params }: PageProps<"/[schoolCode]/contact">) {
   return (
@@ -25,9 +29,9 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
 
   return (
     <div className="mx-auto max-w-3xl">
-      <SectionHeading as="h1" icon="phone" className="mb-4">ติดต่อ{site.school.name}</SectionHeading>
+      <SectionHeading as="h1" icon={labelIcon(site, "contact.title")} className="mb-4">{label(site, "contact.title")}</SectionHeading>
       {empty ? (
-        <p className="card p-4 opacity-70">ยังไม่มีข้อมูลการติดต่อ</p>
+        <p className="card p-4 opacity-70">{label(site, "contact.empty")}</p>
       ) : (
         <div className="card flex flex-col gap-1 p-5">
           {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
@@ -44,7 +48,7 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
           )}
           {mapUrl && (
             <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn-brand mt-2 inline-flex items-center gap-2 self-start px-4 py-2 text-sm">
-              <AppIcon name="map" className="h-4 w-4" /> เปิดใน Google Maps
+              <AppIcon name="map" className="h-4 w-4" /> {label(site, "contact.mapButton")}
             </a>
           )}
         </div>

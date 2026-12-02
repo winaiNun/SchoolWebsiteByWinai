@@ -12,7 +12,7 @@ function detectDevice() {
 }
 
 /** Registers the school-scoped service worker and offers "install app". */
-export function PwaSupport({ schoolCode }: { schoolCode: string }) {
+export function PwaSupport({ schoolCode, label }: { schoolCode: string; label: string }) {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const device = useSyncExternalStore(noopSubscribe, detectDevice, () => null);
@@ -41,7 +41,7 @@ export function PwaSupport({ schoolCode }: { schoolCode: string }) {
           setInstallEvent(null);
         }}
       >
-        ติดตั้งแอป
+        {label}
       </button>
     );
   }
@@ -49,7 +49,7 @@ export function PwaSupport({ schoolCode }: { schoolCode: string }) {
   return (
     <div className="relative">
       <button className="btn-brand px-3 py-1.5 text-sm" onClick={() => setShowIosHint((v) => !v)}>
-        ติดตั้งแอป
+        {label}
       </button>
       {showIosHint && (
         <p className="card absolute bottom-full right-0 mb-2 w-64 p-3 text-xs shadow-lg">

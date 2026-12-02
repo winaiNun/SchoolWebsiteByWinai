@@ -26,6 +26,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     { href: `${base}/news`, label: "ข่าว", icon: "news", on: membership.role !== "STUDENT" && !!site?.modules.news },
     { href: `${base}/gallery`, label: "แกลเลอรี", icon: "gallery", on: membership.role !== "STUDENT" && !!site?.modules.gallery },
     { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", on: isAdmin },
+    { href: `${base}/labels`, label: "ข้อความ", icon: "tag", on: isAdmin },
     { href: `${base}/modules`, label: "ระบบย่อย", icon: "modules", on: isAdmin },
     { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", on: isAdmin },
   ].filter((n) => n.on) as { href: string; label: string; icon: IconName }[];

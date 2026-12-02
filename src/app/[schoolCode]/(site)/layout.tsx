@@ -6,6 +6,7 @@ import { getSite, type Site } from "@/core/site/data";
 import { contrastText, initialOf } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
 import { PwaSupport } from "@/components/pwa-support";
+import { label } from "@/core/site/label";
 import { SiteNav, type NavItem } from "@/components/site-nav";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { AppIcon } from "@/components/icons/registry";
@@ -42,11 +43,11 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   const brandFg = contrastText(settings.primaryColor);
 
   const nav = [
-    { href: `/${school.code}`, label: "หน้าแรก", icon: "home", on: true },
-    { href: `/${school.code}/news`, label: "ข่าวสาร", icon: "news", on: modules.news },
-    { href: `/${school.code}/gallery`, label: "แกลเลอรี", icon: "gallery", on: modules.gallery },
-    { href: `/${school.code}/about`, label: "เกี่ยวกับเรา", icon: "about", on: modules.about },
-    { href: `/${school.code}/contact`, label: "ติดต่อ", icon: "phone", on: modules.contact },
+    { href: `/${school.code}`, label: label(site, "nav.home"), icon: "home", on: true },
+    { href: `/${school.code}/news`, label: label(site, "nav.news"), icon: "news", on: modules.news },
+    { href: `/${school.code}/gallery`, label: label(site, "nav.gallery"), icon: "gallery", on: modules.gallery },
+    { href: `/${school.code}/about`, label: label(site, "nav.about"), icon: "about", on: modules.about },
+    { href: `/${school.code}/contact`, label: label(site, "nav.contact"), icon: "phone", on: modules.contact },
   ]
     .filter((n) => n.on)
     .map(({ href, label, icon }) => ({ href, label, icon }) as NavItem);
@@ -71,7 +72,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
             <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
             {settings.motto && <span className="block truncate text-xs opacity-80 sm:text-sm">{settings.motto}</span>}
           </Link>
-          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} theme={settings.theme} />
+          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} />
         </div>
       </header>
 
@@ -91,9 +92,9 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
             {settings.phone && <p>โทร {settings.phone}</p>}
           </div>
           <div className="flex items-center gap-3">
-            {modules.pwa && <PwaSupport schoolCode={school.code} />}
+            {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} />}
             <Link href={`/${school.code}/login`} className="opacity-70 hover:underline">
-              เข้าสู่ระบบ
+              {label(site, "footer.login")}
             </Link>
           </div>
         </div>

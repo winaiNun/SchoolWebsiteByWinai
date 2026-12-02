@@ -89,6 +89,8 @@ model SchoolSettings {
   homeSections Json?    @map("home_sections")
   /// Grid sizes: { homeNews: { cols, rows }, newsArchive: { cols, rows } } (src/core/site/layout.ts)
   layout       Json?
+  /// Renamed visitor-facing text + heading icons (src/core/site/labels.ts)
+  labels       Json?
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)

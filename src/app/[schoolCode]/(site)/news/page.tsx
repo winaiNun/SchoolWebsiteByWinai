@@ -8,8 +8,12 @@ import { NewsCard, NewsGrid } from "@/components/news-card";
 import { NewsFilters } from "@/components/news-filters";
 import { Pagination } from "@/components/pagination";
 import { SectionHeading } from "@/components/section-heading";
+import { label, labelIcon } from "@/core/site/label";
 
-export const metadata: Metadata = { title: "ข่าวสาร" };
+export async function generateMetadata({ params }: PageProps<"/[schoolCode]/news">): Promise<Metadata> {
+  const site = await getSite((await params).schoolCode);
+  return site ? { title: label(site, "news.title") } : {};
+}
 
 const fmt = new Intl.NumberFormat("th-TH");
 const SORTS: NewsSort[] = ["new", "old", "popular"];
@@ -62,7 +66,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <SectionHeading as="h1" icon="news">ข่าวสาร</SectionHeading>
+        <SectionHeading as="h1" icon={labelIcon(site, "news.title")}>{label(site, "news.title")}</SectionHeading>
         {total > 0 && (
           <p className="text-sm opacity-60">
             แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}
@@ -70,10 +74,10 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
         )}
       </div>
 
-      <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} />
+      <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} placeholder={label(site, "news.search")} />
 
       {total === 0 ? (
-        <p className="card p-8 text-center opacity-70">{query.q ? `ไม่พบข่าวที่ตรงกับ “${query.q}” — ลองคำอื่น หรือค้นในหัวข้อและเนื้อหา` : "ยังไม่มีข่าว"}</p>
+        <p className="card p-8 text-center opacity-70">{query.q ? `ไม่พบข่าวที่ตรงกับ “${query.q}” — ลองคำอื่น หรือค้นในหัวข้อและเนื้อหา` : label(site, "news.empty")}</p>
       ) : (
         <NewsGrid cols={grid.cols}>
           {posts.map((p) => (

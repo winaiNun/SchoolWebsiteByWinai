@@ -11,6 +11,7 @@ import { RichContent } from "@/components/rich-content";
 import { docImages, sanitizeDoc } from "@/core/content/doc";
 import { PostStats } from "@/components/post-stats";
 import { AppIcon } from "@/components/icons/registry";
+import { label } from "@/core/site/label";
 
 type Params = PageProps<"/[schoolCode]/news/[postId]">["params"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -57,7 +58,7 @@ async function PostContent({ params }: { params: Params }) {
     <LightboxGroup images={gallery}>
       <article className="mx-auto max-w-3xl">
         <Link href={`/${schoolCode}/news`} className="text-sm underline">
-          ← ข่าวทั้งหมด
+          ← {label(found.site, "news.back")}
         </Link>
         <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{post.title}</h1>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">

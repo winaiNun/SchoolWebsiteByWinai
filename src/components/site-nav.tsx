@@ -15,7 +15,7 @@ function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: str
  * Desktop: links on the same row as the logo/name.
  * Mobile: animated hamburger that opens a full-width panel with large tap targets.
  */
-export function SiteNav({ items, homeHref, loginHref, theme }: { items: NavItem[]; homeHref: string; loginHref: string; theme: string }) {
+export function SiteNav({ items, homeHref, loginHref, loginLabel, theme }: { items: NavItem[]; homeHref: string; loginHref: string; loginLabel: string; theme: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -120,7 +120,7 @@ export function SiteNav({ items, homeHref, loginHref, theme }: { items: NavItem[
             <li className="mt-1 border-t border-black/10 pt-2 dark:border-white/10">
               <Link href={loginHref} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm opacity-70 hover:bg-black/5">
                 <Icon name="login" className="h-4 w-4" />
-                เข้าสู่ระบบสำหรับครูและบุคลากร
+                {loginLabel}
               </Link>
             </li>
           </ul>

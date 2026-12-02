@@ -8,7 +8,7 @@ import { AppIcon } from "@/components/icons/registry";
  * Live news search: results update while typing (debounced), no submit button.
  * State lives in the URL (?q=&in=&sort=) so results are shareable and the back button works.
  */
-export function NewsFilters({ q, titleOnly, sort }: { q: string; titleOnly: boolean; sort: string }) {
+export function NewsFilters({ q, titleOnly, sort, placeholder }: { q: string; titleOnly: boolean; sort: string; placeholder: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState(q);
@@ -44,7 +44,7 @@ export function NewsFilters({ q, titleOnly, sort }: { q: string; titleOnly: bool
           type="search"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="พิมพ์คำค้น เช่น กีฬาสี, รับสมัคร…"
+          placeholder={placeholder}
           className={`${field} w-full pl-9 pr-9 text-base`}
           autoComplete="off"
         />

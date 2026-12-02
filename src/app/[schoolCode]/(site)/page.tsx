@@ -7,6 +7,7 @@ import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { InfoRow, SectionHeading } from "@/components/section-heading";
 import { AppIcon } from "@/components/icons/registry";
+import { label, labelIcon } from "@/core/site/label";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 
@@ -52,7 +53,7 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
 function Hero({ site }: { site: Site }) {
   return (
     <section className="btn-brand px-6 py-10 sm:py-14">
-      <p className="text-sm opacity-80">ยินดีต้อนรับสู่</p>
+      <p className="text-sm opacity-80">{label(site, "home.hero.welcome")}</p>
       <h1 className="mt-1 text-2xl font-bold sm:text-4xl">{site.school.name}</h1>
       {site.settings.motto && <p className="mt-3 text-base opacity-90 sm:text-lg">{site.settings.motto}</p>}
     </section>
@@ -65,9 +66,9 @@ async function LatestNews({ site }: { site: Site }) {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
-        <SectionHeading icon="news">ข่าวล่าสุด</SectionHeading>
+        <SectionHeading icon={labelIcon(site, "home.news.title")}>{label(site, "home.news.title")}</SectionHeading>
         <Link href={`/${site.school.code}/news`} className="inline-flex items-center gap-1 text-sm underline">
-          ดูทั้งหมด <AppIcon name="next" className="h-4 w-4" />
+          {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
         </Link>
       </div>
       {posts.length === 0 ? (
@@ -89,9 +90,9 @@ async function LatestAlbums({ site }: { site: Site }) {
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between">
-        <SectionHeading icon="gallery">อัลบั้มภาพกิจกรรม</SectionHeading>
+        <SectionHeading icon={labelIcon(site, "home.gallery.title")}>{label(site, "home.gallery.title")}</SectionHeading>
         <Link href={`/${site.school.code}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
-          ดูทั้งหมด <AppIcon name="next" className="h-4 w-4" />
+          {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">
@@ -108,10 +109,10 @@ function AboutPreview({ site }: { site: Site }) {
   const first = paragraphs(site.settings.about)[0];
   return (
     <section className="card p-5">
-      <SectionHeading icon="school">เกี่ยวกับโรงเรียน</SectionHeading>
+      <SectionHeading icon={labelIcon(site, "home.about.title")}>{label(site, "home.about.title")}</SectionHeading>
       <p className="mt-2 opacity-80">{excerpt(first ?? "", 280)}</p>
       <Link href={`/${site.school.code}/about`} className="mt-3 inline-block text-sm underline">
-        อ่านต่อ
+        {label(site, "home.readMore")}
       </Link>
     </section>
   );
@@ -122,7 +123,7 @@ function ContactPreview({ site }: { site: Site }) {
   if (!address && !phone && !email) return null;
   return (
     <section className="card p-5">
-      <SectionHeading icon="phone">ติดต่อเรา</SectionHeading>
+      <SectionHeading icon={labelIcon(site, "home.contact.title")}>{label(site, "home.contact.title")}</SectionHeading>
       <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-3">
         {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
         {phone && <InfoRow icon="phone" label="โทรศัพท์"><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}

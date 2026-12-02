@@ -18,7 +18,8 @@
     "postinstall": "prisma generate",
     "db:rls-check": "tsx scripts/rls-check.ts",
     "db:seed:news": "tsx scripts/seed-demo-news.ts",
-    "storage:cleanup": "tsx scripts/storage-cleanup.ts"
+    "storage:cleanup": "tsx scripts/storage-cleanup.ts",
+    "labels:check": "tsx scripts/labels-check.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1182.0",

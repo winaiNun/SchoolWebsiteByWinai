@@ -7,6 +7,8 @@ import { normalizeSections } from "./sections";
 import { isTheme, HEX_COLOR } from "./themes";
 import { DEFAULT_FONT, isFont } from "./fonts-meta";
 import { normalizeLayout } from "./layout";
+import { normalizeLabels } from "./labels";
+import { isIconName } from "@/components/icons/registry";
 
 /** Everything the public site and PWA need for one school, per request. */
 export const getSite = cache(async (code: string) => {
@@ -34,6 +36,7 @@ export const getSite = cache(async (code: string) => {
       appShortName: settings?.appShortName ?? null,
       homeSections: normalizeSections(settings?.homeSections),
       layout: normalizeLayout(settings?.layout),
+      labels: normalizeLabels(settings?.labels, isIconName),
     },
     modules: resolveModules(moduleRows),
   };

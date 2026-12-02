@@ -1,0 +1,95 @@
+/**
+ * Visitor-facing text that each school may rename (PLAN §7.6). Client-safe.
+ *
+ * RULE for every module: never hard-code text visitors see — add a key here and render it
+ * with label(site, key). `npm run labels:check` verifies keys used in code exist here.
+ * Placeholders: {school} = school name.
+ * Headings may also carry an icon (from the icon registry), overridable per school.
+ */
+import type { IconName } from "@/components/icons/registry";
+
+type Entry = { group: LabelGroup; default: string; where: string; max?: number; icon?: IconName };
+
+export const LABEL_GROUPS = {
+  nav: "เมนูและส่วนหัว / ท้ายเว็บ",
+  home: "หน้าแรก",
+  news: "ข่าวสาร",
+  gallery: "แกลเลอรี",
+  about: "เกี่ยวกับโรงเรียน",
+  contact: "ติดต่อ",
+} as const;
+export type LabelGroup = keyof typeof LABEL_GROUPS;
+
+export const LABELS = {
+  // เมนู
+  "nav.home": { group: "nav", default: "หน้าแรก", where: "เมนูหลัก", max: 30 },
+  "nav.news": { group: "nav", default: "ข่าวสาร", where: "เมนูหลัก", max: 30 },
+  "nav.gallery": { group: "nav", default: "แกลเลอรี", where: "เมนูหลัก", max: 30 },
+  "nav.about": { group: "nav", default: "เกี่ยวกับเรา", where: "เมนูหลัก", max: 30 },
+  "nav.contact": { group: "nav", default: "ติดต่อ", where: "เมนูหลัก", max: 30 },
+  "nav.staffLogin": { group: "nav", default: "เข้าสู่ระบบสำหรับครูและบุคลากร", where: "ท้ายเมนูบนมือถือ", max: 60 },
+  "footer.login": { group: "nav", default: "เข้าสู่ระบบ", where: "ท้ายเว็บ", max: 30 },
+  "pwa.install": { group: "nav", default: "ติดตั้งแอป", where: "ปุ่มท้ายเว็บ (มือถือ)", max: 30 },
+  // หน้าแรก
+  "home.hero.welcome": { group: "home", default: "ยินดีต้อนรับสู่", where: "แบนเนอร์บนสุด เหนือชื่อโรงเรียน", max: 60 },
+  "home.news.title": { group: "home", default: "ข่าวล่าสุด", where: "หัวข้อส่วนข่าว", max: 60, icon: "news" },
+  "home.gallery.title": { group: "home", default: "อัลบั้มภาพกิจกรรม", where: "หัวข้อส่วนแกลเลอรี", max: 60, icon: "gallery" },
+  "home.about.title": { group: "home", default: "เกี่ยวกับโรงเรียน", where: "หัวข้อส่วนเกี่ยวกับ", max: 60, icon: "school" },
+  "home.contact.title": { group: "home", default: "ติดต่อเรา", where: "หัวข้อส่วนติดต่อ", max: 60, icon: "phone" },
+  "home.more": { group: "home", default: "ดูทั้งหมด", where: "ลิงก์ท้ายหัวข้อแต่ละส่วน", max: 30 },
+  "home.readMore": { group: "home", default: "อ่านต่อ", where: "ลิงก์ในส่วนเกี่ยวกับ", max: 30 },
+  // ข่าว
+  "news.title": { group: "news", default: "ข่าวสาร", where: "หัวหน้าข่าวสารทั้งหมด + ชื่อแท็บ", max: 60, icon: "news" },
+  "news.search": { group: "news", default: "พิมพ์คำค้น เช่น กีฬาสี, รับสมัคร…", where: "ช่องค้นหาข่าว", max: 80 },
+  "news.empty": { group: "news", default: "ยังไม่มีข่าว", where: "เมื่อยังไม่มีข่าว", max: 80 },
+  "news.back": { group: "news", default: "ข่าวทั้งหมด", where: "ลิงก์กลับในหน้าอ่านข่าว", max: 40 },
+  // แกลเลอรี
+  "gallery.title": { group: "gallery", default: "แกลเลอรีภาพ", where: "หัวหน้าแกลเลอรี + ชื่อแท็บ", max: 60, icon: "gallery" },
+  "gallery.empty": { group: "gallery", default: "ยังไม่มีอัลบั้มภาพ", where: "เมื่อยังไม่มีอัลบั้ม", max: 80 },
+  "gallery.back": { group: "gallery", default: "แกลเลอรีทั้งหมด", where: "ลิงก์กลับในหน้าอัลบั้ม", max: 40 },
+  // เกี่ยวกับ / ติดต่อ
+  "about.title": { group: "about", default: "เกี่ยวกับ{school}", where: "หัวหน้าเกี่ยวกับ (ชื่อแท็บใช้คำว่า ‘เกี่ยวกับเรา’ จากเมนู)", max: 120, icon: "school" },
+  "about.empty": { group: "about", default: "ยังไม่มีข้อมูล", where: "เมื่อยังไม่ได้กรอกประวัติ", max: 80 },
+  "contact.title": { group: "contact", default: "ติดต่อ{school}", where: "หัวหน้าติดต่อ", max: 120, icon: "phone" },
+  "contact.mapButton": { group: "contact", default: "เปิดใน Google Maps", where: "ปุ่มแผนที่", max: 40 },
+  "contact.empty": { group: "contact", default: "ยังไม่มีข้อมูลการติดต่อ", where: "เมื่อยังไม่ได้กรอกข้อมูลติดต่อ", max: 80 },
+} satisfies Record<string, Entry>;
+
+export type LabelKey = keyof typeof LABELS;
+export const LABEL_KEYS = Object.keys(LABELS) as LabelKey[];
+
+/** Stored overrides: { "home.news.title": "ข่าวจากโรงเรียน", "home.news.title@icon": "megaphone" } */
+export type LabelOverrides = Partial<Record<string, string>>;
+
+export function isLabelKey(k: string): k is LabelKey {
+  return k in LABELS;
+}
+
+/** Keep only known keys, trimmed and within length; icons must exist in the icon registry. */
+export function normalizeLabels(v: unknown, isIcon: (s: string) => boolean): LabelOverrides {
+  const out: LabelOverrides = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k, raw] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof raw !== "string") continue;
+    const value = raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
+    if (!value) continue;
+    if (k.endsWith("@icon")) {
+      const base = k.slice(0, -5);
+      if (isLabelKey(base) && "icon" in LABELS[base] && isIcon(value)) out[k] = value;
+    } else if (isLabelKey(k)) {
+      out[k] = value.slice(0, LABELS[k].max ?? 120);
+    }
+  }
+  return out;
+}
+
+/** Resolve a label for one school (override > default), filling {school}. */
+export function resolveLabel(overrides: LabelOverrides, key: LabelKey, schoolName: string): string {
+  const text = overrides[key] ?? LABELS[key].default;
+  return text.replaceAll("{school}", schoolName);
+}
+
+export function resolveLabelIcon(overrides: LabelOverrides, key: LabelKey): IconName | null {
+  const entry = LABELS[key] as Entry;
+  return (overrides[`${key}@icon`] as IconName | undefined) ?? entry.icon ?? null;
+}

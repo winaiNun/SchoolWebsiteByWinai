@@ -8,6 +8,7 @@ import { thaiEventDate } from "@/core/gallery/service";
 import { mediaUrl } from "@/core/site/urls";
 import { LightboxGroup, ZoomImage } from "@/components/lightbox";
 import { AppIcon } from "@/components/icons/registry";
+import { label } from "@/core/site/label";
 
 type Params = PageProps<"/[schoolCode]/gallery/[albumId]">["params"];
 
@@ -44,7 +45,7 @@ async function Album({ params }: { params: Params }) {
   return (
     <LightboxGroup images={images}>
       <Link href={`/${schoolCode}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
-        <AppIcon name="back" className="h-4 w-4" /> แกลเลอรีทั้งหมด
+        <AppIcon name="back" className="h-4 w-4" /> {label(found.site, "gallery.back")}
       </Link>
       <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{album.title}</h1>
       <p className="mt-1 flex flex-wrap items-center gap-3 text-sm opacity-70">

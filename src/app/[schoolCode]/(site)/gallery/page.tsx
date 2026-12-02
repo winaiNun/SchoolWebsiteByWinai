@@ -6,8 +6,12 @@ import { ALBUM_PAGE_SIZE, countPublishedAlbums, getPublishedAlbums } from "@/cor
 import { AlbumCard } from "@/components/album-card";
 import { Pagination } from "@/components/pagination";
 import { SectionHeading } from "@/components/section-heading";
+import { label, labelIcon } from "@/core/site/label";
 
-export const metadata: Metadata = { title: "แกลเลอรีภาพ" };
+export async function generateMetadata({ params }: PageProps<"/[schoolCode]/gallery">): Promise<Metadata> {
+  const site = await getSite((await params).schoolCode);
+  return site ? { title: label(site, "gallery.title") } : {};
+}
 
 export default function GalleryPage(props: PageProps<"/[schoolCode]/gallery">) {
   return (
@@ -35,11 +39,11 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
-        <SectionHeading as="h1" icon="gallery">แกลเลอรีภาพ</SectionHeading>
+        <SectionHeading as="h1" icon={labelIcon(site, "gallery.title")}>{label(site, "gallery.title")}</SectionHeading>
         {total > 0 && <p className="text-sm opacity-60">{total} อัลบั้ม</p>}
       </div>
       {total === 0 ? (
-        <p className="card p-6 text-center opacity-70">ยังไม่มีอัลบั้มภาพ</p>
+        <p className="card p-6 text-center opacity-70">{label(site, "gallery.empty")}</p>
       ) : (
         <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           {albums.map((a) => (
