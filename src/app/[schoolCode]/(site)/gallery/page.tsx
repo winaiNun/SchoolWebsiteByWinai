@@ -38,10 +38,13 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
-        <LabelHeading site={site} labelKey="gallery.title" as="h1" />
-        {total > 0 && <p className="text-sm opacity-60">{total} อัลบั้ม</p>}
-      </div>
+      <LabelHeading
+        site={site}
+        labelKey="gallery.title"
+        as="h1"
+        className="mb-6"
+        action={total > 0 && <p className="text-sm opacity-70">{total} อัลบั้ม</p>}
+      />
       {total === 0 ? (
         <p className="card p-6 text-center opacity-70">{label(site, "gallery.empty")}</p>
       ) : (

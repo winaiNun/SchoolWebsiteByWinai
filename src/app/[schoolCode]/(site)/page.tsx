@@ -67,12 +67,16 @@ async function LatestNews({ site }: { site: Site }) {
   const statLabels = newsStatLabels(site);
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between">
-        <LabelHeading site={site} labelKey="home.news.title" />
-        <Link href={`/${site.school.code}/news`} className="inline-flex items-center gap-1 text-sm underline">
-          {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
-        </Link>
-      </div>
+      <LabelHeading
+        site={site}
+        labelKey="home.news.title"
+        className="mb-3"
+        action={
+          <Link href={`/${site.school.code}/news`} className="inline-flex items-center gap-1 text-sm underline">
+            {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
+          </Link>
+        }
+      />
       {posts.length === 0 ? (
         <p className="card p-4 text-sm opacity-70">{label(site, "news.empty")}</p>
       ) : (
@@ -91,12 +95,16 @@ async function LatestAlbums({ site }: { site: Site }) {
   if (albums.length === 0) return null;
   return (
     <section>
-      <div className="mb-4 flex items-baseline justify-between">
-        <LabelHeading site={site} labelKey="home.gallery.title" />
-        <Link href={`/${site.school.code}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
-          {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
-        </Link>
-      </div>
+      <LabelHeading
+        site={site}
+        labelKey="home.gallery.title"
+        className="mb-4"
+        action={
+          <Link href={`/${site.school.code}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
+            {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
+          </Link>
+        }
+      />
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">
         {albums.map((a) => (
           <AlbumCard key={a.id} schoolCode={site.school.code} album={a} />

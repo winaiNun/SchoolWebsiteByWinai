@@ -12,7 +12,7 @@ import { Client } from "pg";
 import { createS3Client } from "../src/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
-const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/"];
+const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/"];
 const ageArg = process.argv.find((a) => a.startsWith("--min-age-hours="));
 const MIN_AGE_MS = (ageArg ? Number(ageArg.split("=")[1]) : 24) * 60 * 60 * 1000;
 
@@ -69,7 +69,10 @@ async function referencedKeys(pg: Client, schoolId: string) {
     "SELECT cover_key, content::text AS content FROM posts WHERE school_id = $1",
     [schoolId],
   );
-  const settings = await pg.query<{ logo_key: string | null }>("SELECT logo_key FROM school_settings WHERE school_id = $1", [schoolId]);
+  const settings = await pg.query<{ logo_key: string | null; labels: string | null }>(
+    "SELECT logo_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
+    [schoolId],
+  );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
   const albums = await pg.query<{ cover_key: string | null }>("SELECT cover_key FROM albums WHERE school_id = $1", [schoolId]);
   const exact = new Set<string>();
@@ -77,7 +80,8 @@ async function referencedKeys(pg: Client, schoolId: string) {
   for (const r of photos.rows) exact.add(r.key);
   for (const r of albums.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of settings.rows) if (r.logo_key) exact.add(r.logo_key);
-  const contentText = posts.rows.map((r) => r.content ?? "").join("\n");
+  // heading pictures/banners are stored inside the labels JSON
+  const contentText = [...posts.rows.map((r) => r.content ?? ""), ...settings.rows.map((r) => r.labels ?? "")].join("\n");
   return { exact, contentText };
 }
 

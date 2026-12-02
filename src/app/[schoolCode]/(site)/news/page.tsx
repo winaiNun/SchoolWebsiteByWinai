@@ -66,14 +66,19 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <LabelHeading site={site} labelKey="news.title" as="h1" />
-        {total > 0 && (
-          <p className="text-sm opacity-60">
-            แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}
-          </p>
-        )}
-      </div>
+      <LabelHeading
+        site={site}
+        labelKey="news.title"
+        as="h1"
+        className="mb-4"
+        action={
+          total > 0 && (
+            <p className="text-sm opacity-70">
+              แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}
+            </p>
+          )
+        }
+      />
 
       <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} placeholder={label(site, "news.search")} />
 

@@ -32,7 +32,8 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   const presetRaw = String(form?.get("preset") ?? "content");
   if (!(file instanceof File)) return Response.json({ error: "ไม่พบไฟล์" }, { status: 400 });
   if (!isPreset(presetRaw)) return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
-  if (presetRaw === "logo" && membership.role !== "SCHOOL_ADMIN") return Response.json({ error: "เฉพาะแอดมินโรงเรียน" }, { status: 403 });
+  const adminOnly = presetRaw === "logo" || presetRaw === "headingIcon" || presetRaw === "headingBanner";
+  if (adminOnly && membership.role !== "SCHOOL_ADMIN") return Response.json({ error: "เฉพาะแอดมินโรงเรียน" }, { status: 403 });
 
   try {
     const img = await processImage(Buffer.from(await file.arrayBuffer()), presetRaw, parseCrop(form?.get("crop")));

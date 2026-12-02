@@ -16,6 +16,8 @@ export function ImageField({
   preset,
   initial,
   previewClassName = "aspect-video w-full max-w-sm object-cover",
+  value: controlled,
+  onChange,
 }: {
   name: string;
   label: string;
@@ -24,8 +26,16 @@ export function ImageField({
   preset: ImagePreset;
   initial: { key: string; url: string } | null;
   previewClassName?: string;
+  /** Controlled mode: the parent owns the value */
+  value?: { key: string; url: string } | null;
+  onChange?: (v: { key: string; url: string } | null) => void;
 }) {
-  const [value, setValue] = useState(initial);
+  const [own, setOwn] = useState(initial);
+  const value = controlled !== undefined ? controlled : own;
+  const setValue = (v: { key: string; url: string } | null) => {
+    setOwn(v);
+    onChange?.(v);
+  };
   const { pick, ui, busy, error, notice } = useImageUpload({
     uploadUrl,
     preset,

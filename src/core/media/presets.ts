@@ -12,6 +12,10 @@ export const IMAGE_PRESETS = {
   gallery: { label: "แกลเลอรี", maxSide: 2048, prefix: "gallery/", aspects: ["original", "4/3", "1/1"] },
   /** School logo: square PNG (transparency kept), also used for app icons */
   logo: { label: "โลโก้", maxSide: 512, prefix: "branding/", aspects: ["1/1"], square: true, png: true },
+  /** Heading picture shown instead of the icon (labels) */
+  headingIcon: { label: "ภาพหัวข้อ", maxSide: 256, prefix: "labels/icons/", aspects: ["1/1"], square: true, png: true },
+  /** Wide banner behind a heading (labels) */
+  headingBanner: { label: "แบนเนอร์หัวข้อ", maxSide: 2000, prefix: "labels/banners/", aspects: ["4/1", "3/1", "16/9"] },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
 } as const;
@@ -21,6 +25,8 @@ export type AspectKey = (typeof IMAGE_PRESETS)[ImagePreset]["aspects"][number];
 
 export const ASPECT_LABEL: Record<string, string> = {
   original: "ต้นฉบับ",
+  "4/1": "4:1 แถบยาว",
+  "3/1": "3:1 แถบกว้าง",
   "16/9": "16:9 แนวนอน",
   "4/3": "4:3",
   "1/1": "1:1 จัตุรัส",

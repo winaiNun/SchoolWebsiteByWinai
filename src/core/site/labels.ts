@@ -4,8 +4,12 @@
  * RULE for every module: never hard-code text visitors see — add a key here and render it
  * with label(site, key). `npm run labels:check` verifies keys used in code exist here.
  * Placeholders: {school} = school name.
- * Headings (entries with an icon) may also get a per-school icon and text colour:
- *   "<key>@icon", "<key>@color", and "*@color" = one colour for every heading.
+ * Main headings (entries with an icon) may also get, per school:
+ *   "<key>@icon"   icon from the registry          "<key>@color"  text colour (#rrggbb)
+ *   "<key>@style"  icon | image | banner           "<key>@desc"   intro text under the heading
+ *   "<key>@image"  storage key, picture instead of the icon (labels/icons/…)
+ *   "<key>@banner" storage key, wide banner behind the heading (labels/banners/…)
+ *   "*@color"      one colour for every heading
  * Render headings with <LabelHeading> (src/components/label-heading.tsx).
  */
 import type { IconName } from "@/components/icons/registry";
@@ -89,6 +93,12 @@ export const HEADING_PALETTE = [
   { color: "#92400e", name: "น้ำตาล" },
 ] as const;
 
+export const HEADING_STYLES = ["icon", "image", "banner"] as const;
+export type HeadingStyle = (typeof HEADING_STYLES)[number];
+export const HEADING_DESC_MAX = 300;
+const IMAGE_KEY = /^labels\/icons\/[0-9a-f-]{36}\.(?:png|webp)$/;
+const BANNER_KEY = /^labels\/banners\/[0-9a-f-]{36}\.(?:png|webp)$/;
+
 export function isHexColor(v: string) {
   return HEX.test(v);
 }
@@ -107,19 +117,53 @@ export function normalizeLabels(v: unknown, isIcon: (s: string) => boolean): Lab
   if (!v || typeof v !== "object") return out;
   for (const [k, raw] of Object.entries(v as Record<string, unknown>)) {
     if (typeof raw !== "string") continue;
+    const at = k.indexOf("@");
+    const base = at === -1 ? k : k.slice(0, at);
+    const prop = at === -1 ? "" : k.slice(at + 1);
+
+    if (prop === "desc") {
+      // intro text keeps line breaks (max 3 blank-free lines)
+      const text = raw
+        .replace(/\r/g, "")
+        .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
+        .split("\n")
+        .map((l) => l.replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .join("\n")
+        .slice(0, HEADING_DESC_MAX);
+      if (text && isHeadingKey(base)) out[k] = text;
+      continue;
+    }
+
     const value = raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
     if (!value) continue;
-    if (k.endsWith("@color")) {
-      const base = k.slice(0, -6);
-      if ((k === ALL_HEADINGS_COLOR || isHeadingKey(base)) && HEX.test(value)) out[k] = value.toLowerCase();
-    } else if (k.endsWith("@icon")) {
-      const base = k.slice(0, -5);
-      if (isHeadingKey(base) && isIcon(value)) out[k] = value;
-    } else if (isLabelKey(k)) {
-      out[k] = value.slice(0, LABELS[k].max ?? 120);
+    if (k === ALL_HEADINGS_COLOR) {
+      if (HEX.test(value)) out[k] = value.toLowerCase();
+    } else if (!prop) {
+      if (isLabelKey(k)) out[k] = value.slice(0, LABELS[k].max ?? 120);
+    } else if (!isHeadingKey(base)) {
+      continue;
+    } else if (prop === "color") {
+      if (HEX.test(value)) out[k] = value.toLowerCase();
+    } else if (prop === "icon") {
+      if (isIcon(value)) out[k] = value;
+    } else if (prop === "style") {
+      if ((HEADING_STYLES as readonly string[]).includes(value) && value !== "icon") out[k] = value;
+    } else if (prop === "image") {
+      if (IMAGE_KEY.test(value)) out[k] = value;
+    } else if (prop === "banner") {
+      if (BANNER_KEY.test(value)) out[k] = value;
     }
   }
   return out;
+}
+
+/** Storage keys of every heading picture/banner in a set of overrides. */
+export function labelMediaKeys(overrides: LabelOverrides): string[] {
+  return Object.entries(overrides)
+    .filter(([k, v]) => v && (k.endsWith("@image") || k.endsWith("@banner")))
+    .map(([, v]) => v as string);
 }
 
 /** Resolve a label for one school (override > default), filling {school}. */
@@ -136,4 +180,21 @@ export function resolveLabelIcon(overrides: LabelOverrides, key: LabelKey): Icon
 /** Heading text colour: the heading's own > the "all headings" colour > null (theme default). */
 export function resolveLabelColor(overrides: LabelOverrides, key: LabelKey): string | null {
   return overrides[`${key}@color`] ?? overrides[ALL_HEADINGS_COLOR] ?? null;
+}
+
+export type HeadingLook = {
+  style: HeadingStyle;
+  /** storage keys (resolve to URLs with mediaUrl) */
+  image: string | null;
+  banner: string | null;
+  desc: string | null;
+};
+
+/** How a main heading is drawn. Falls back to the icon when the chosen picture is missing. */
+export function resolveHeadingLook(overrides: LabelOverrides, key: LabelKey): HeadingLook {
+  const image = overrides[`${key}@image`] ?? null;
+  const banner = overrides[`${key}@banner`] ?? null;
+  const wanted = (overrides[`${key}@style`] as HeadingStyle | undefined) ?? "icon";
+  const style: HeadingStyle = wanted === "image" && image ? "image" : wanted === "banner" && banner ? "banner" : "icon";
+  return { style, image, banner, desc: overrides[`${key}@desc`] ?? null };
 }

@@ -1,5 +1,5 @@
 import type { Site } from "./data";
-import { resolveLabel, resolveLabelColor, resolveLabelIcon, type LabelKey } from "./labels";
+import { resolveHeadingLook, resolveLabel, resolveLabelColor, resolveLabelIcon, type LabelKey } from "./labels";
 
 /** Text for a visitor-facing key, as this school named it (falls back to the default). */
 export function label(site: Site, key: LabelKey) {
@@ -26,4 +26,8 @@ export function labelIcon(site: Site, key: LabelKey) {
 
 export function labelColor(site: Site, key: LabelKey) {
   return resolveLabelColor(site.settings.labels, key);
+}
+
+export function headingLook(site: Site, key: LabelKey) {
+  return resolveHeadingLook(site.settings.labels, key);
 }
