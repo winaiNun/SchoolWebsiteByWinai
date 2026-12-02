@@ -7,7 +7,7 @@ import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { InfoRow, SectionHeading } from "@/components/section-heading";
 import { AppIcon } from "@/components/icons/registry";
-import { label, labelIcon } from "@/core/site/label";
+import { label, labelIcon, newsStatLabels } from "@/core/site/label";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 
@@ -63,6 +63,7 @@ function Hero({ site }: { site: Site }) {
 async function LatestNews({ site }: { site: Site }) {
   const { cols, rows } = site.settings.layout.homeNews;
   const posts = await getPublishedPosts(site.school.id, cols * rows);
+  const statLabels = newsStatLabels(site);
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
@@ -72,11 +73,11 @@ async function LatestNews({ site }: { site: Site }) {
         </Link>
       </div>
       {posts.length === 0 ? (
-        <p className="card p-4 text-sm opacity-70">ยังไม่มีข่าว</p>
+        <p className="card p-4 text-sm opacity-70">{label(site, "news.empty")}</p>
       ) : (
         <NewsGrid cols={cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={site.school.code} post={p} compact={cols === 4} />
+            <NewsCard key={p.id} schoolCode={site.school.code} post={p} labels={statLabels} compact={cols === 4} />
           ))}
         </NewsGrid>
       )}

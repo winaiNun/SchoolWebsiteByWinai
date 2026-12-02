@@ -3,6 +3,7 @@ import { NewsCover } from "@/components/news-cover";
 import { compactCount, excerpt, thaiDate } from "@/core/site/posts";
 import { GRID_CLASS, type GridCols } from "@/core/site/layout";
 import { AppIcon } from "@/components/icons/registry";
+import type { NewsStatLabels } from "@/core/site/label";
 
 export type NewsCardPost = {
   id: string;
@@ -27,7 +28,7 @@ function hostOf(url: string) {
  * Card used by the home page and the news archive.
  * External-link posts open in a new tab through /news/{id}/go (counts the click).
  */
-export function NewsCard({ schoolCode, post, compact = false }: { schoolCode: string; post: NewsCardPost; compact?: boolean }) {
+export function NewsCard({ schoolCode, post, labels, compact = false }: { schoolCode: string; post: NewsCardPost; labels: NewsStatLabels; compact?: boolean }) {
   const external = Boolean(post.externalUrl);
   const href = external ? `/${schoolCode}/news/${post.id}/go` : `/${schoolCode}/news/${post.id}`;
   const linkProps = external ? { target: "_blank", rel: "noopener noreferrer", prefetch: false } : {};
@@ -47,17 +48,17 @@ export function NewsCard({ schoolCode, post, compact = false }: { schoolCode: st
         <h3 className={`mt-1 line-clamp-2 font-semibold leading-snug ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
         {post.body && <p className={`mt-1 line-clamp-2 opacity-75 ${compact ? "text-[0.8125rem]" : "text-sm"}`}>{excerpt(post.body, 120)}</p>}
         <p className="mt-auto flex gap-3 pt-3 text-xs opacity-60">
-          <span className="inline-flex items-center gap-1" title={external ? "จำนวนคลิก" : "จำนวนการเข้าชม"}>
-            <AppIcon name={external ? "click" : "eye"} className="h-3.5 w-3.5" label={external ? "คลิก" : "เข้าชม"} />
+          <span className="inline-flex items-center gap-1" title={external ? labels.clicks : labels.views}>
+            <AppIcon name={external ? "click" : "eye"} className="h-3.5 w-3.5" label={external ? labels.clicks : labels.views} />
             {compactCount(post.viewCount)}
           </span>
           {!external && (
-            <span className="inline-flex items-center gap-1" title="จำนวนถูกใจ">
-              <AppIcon name="heart" className="h-3.5 w-3.5" label="ถูกใจ" />
+            <span className="inline-flex items-center gap-1" title={labels.likes}>
+              <AppIcon name="heart" className="h-3.5 w-3.5" label={labels.likes} />
               {compactCount(post.likeCount)}
             </span>
           )}
-          {external && <span className="ml-auto inline-flex items-center gap-1">เปิดแท็บใหม่ <AppIcon name="external" className="h-3 w-3" /></span>}
+          {external && <span className="ml-auto inline-flex items-center gap-1">{labels.newTab} <AppIcon name="external" className="h-3 w-3" /></span>}
         </p>
       </div>
     </Link>

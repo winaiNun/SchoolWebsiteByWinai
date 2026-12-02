@@ -43,6 +43,12 @@ export const LABELS = {
   "news.search": { group: "news", default: "พิมพ์คำค้น เช่น กีฬาสี, รับสมัคร…", where: "ช่องค้นหาข่าว", max: 80 },
   "news.empty": { group: "news", default: "ยังไม่มีข่าว", where: "เมื่อยังไม่มีข่าว", max: 80 },
   "news.back": { group: "news", default: "ข่าวทั้งหมด", where: "ลิงก์กลับในหน้าอ่านข่าว", max: 40 },
+  "news.newTab": { group: "news", default: "เปิดแท็บใหม่", where: "มุมการ์ดข่าวลิงก์ภายนอก", max: 30 },
+  "news.views": { group: "news", default: "จำนวนการเข้าชม", where: "คำอธิบายไอคอนรูปตา (ชี้เมาส์ / โปรแกรมอ่านหน้าจอ)", max: 40 },
+  "news.clicks": { group: "news", default: "จำนวนคลิก", where: "คำอธิบายไอคอนคลิกของข่าวลิงก์ภายนอก", max: 40 },
+  "news.likes": { group: "news", default: "จำนวนถูกใจ", where: "คำอธิบายไอคอนหัวใจบนการ์ดข่าว", max: 40 },
+  "news.like": { group: "news", default: "ถูกใจ", where: "คำอธิบายปุ่มหัวใจในหน้าอ่านข่าว", max: 40 },
+  "news.liked": { group: "news", default: "ถูกใจแล้ว — กดอีกครั้งเพื่อยกเลิก", where: "คำอธิบายปุ่มหัวใจเมื่อกดถูกใจแล้ว", max: 60 },
   // แกลเลอรี
   "gallery.title": { group: "gallery", default: "แกลเลอรีภาพ", where: "หัวหน้าแกลเลอรี + ชื่อแท็บ", max: 60, icon: "gallery" },
   "gallery.empty": { group: "gallery", default: "ยังไม่มีอัลบั้มภาพ", where: "เมื่อยังไม่มีอัลบั้ม", max: 80 },

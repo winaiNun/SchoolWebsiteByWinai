@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { NewsStatLabels } from "@/core/site/label";
 
 type Stats = { views: number; likes: number; liked: boolean };
 const fmt = new Intl.NumberFormat("th-TH");
@@ -28,7 +29,7 @@ function countViewOnce(statsUrl: string, postId: string) {
 }
 
 /** View counter + like button. Counts one view per post per browser session. */
-export function PostStats({ statsUrl, postId, initial }: { statsUrl: string; postId: string; initial: { views: number; likes: number } }) {
+export function PostStats({ statsUrl, postId, initial, labels }: { statsUrl: string; postId: string; initial: { views: number; likes: number }; labels: NewsStatLabels }) {
   const [stats, setStats] = useState<Stats>({ ...initial, liked: false });
   const [busy, setBusy] = useState(false);
 
@@ -57,8 +58,8 @@ export function PostStats({ statsUrl, postId, initial }: { statsUrl: string; pos
 
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="flex items-center gap-1.5 px-2 py-1.5 opacity-70" title="จำนวนการเข้าชม">
-        <span className="sr-only">เข้าชม</span>
+      <span className="flex items-center gap-1.5 px-2 py-1.5 opacity-70" title={labels.views}>
+        <span className="sr-only">{labels.views}</span>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
@@ -69,8 +70,8 @@ export function PostStats({ statsUrl, postId, initial }: { statsUrl: string; pos
         type="button"
         onClick={toggleLike}
         aria-pressed={stats.liked}
-        aria-label={`${stats.liked ? "ถูกใจแล้ว" : "ถูกใจ"} ${fmt.format(stats.likes)}`}
-        title={stats.liked ? "ถูกใจแล้ว — กดอีกครั้งเพื่อยกเลิก" : "ถูกใจ"}
+        aria-label={`${stats.liked ? labels.liked : labels.like} ${fmt.format(stats.likes)}`}
+        title={stats.liked ? labels.liked : labels.like}
         className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors ${
           stats.liked
             ? "border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-950"

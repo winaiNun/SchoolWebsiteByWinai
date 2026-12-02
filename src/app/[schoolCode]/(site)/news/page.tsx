@@ -8,7 +8,7 @@ import { NewsCard, NewsGrid } from "@/components/news-card";
 import { NewsFilters } from "@/components/news-filters";
 import { Pagination } from "@/components/pagination";
 import { SectionHeading } from "@/components/section-heading";
-import { label, labelIcon } from "@/core/site/label";
+import { label, labelIcon, newsStatLabels } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/news">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -31,6 +31,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   const sp = await searchParams;
   const site = await getSite(schoolCode);
   if (!site || !site.modules.news) notFound();
+  const statLabels = newsStatLabels(site);
 
   const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const query: NewsQuery = {
@@ -81,7 +82,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
       ) : (
         <NewsGrid cols={grid.cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={schoolCode} post={p} compact={grid.cols === 4} />
+            <NewsCard key={p.id} schoolCode={schoolCode} post={p} labels={statLabels} compact={grid.cols === 4} />
           ))}
         </NewsGrid>
       )}

@@ -7,6 +7,19 @@ export function label(site: Site, key: LabelKey) {
 }
 
 /** Icon for a heading key, as this school chose it. */
+/** Hover / screen-reader text for the news view, click and like counters. */
+export function newsStatLabels(site: Site) {
+  return {
+    newTab: label(site, "news.newTab"),
+    views: label(site, "news.views"),
+    clicks: label(site, "news.clicks"),
+    likes: label(site, "news.likes"),
+    like: label(site, "news.like"),
+    liked: label(site, "news.liked"),
+  };
+}
+export type NewsStatLabels = ReturnType<typeof newsStatLabels>;
+
 export function labelIcon(site: Site, key: LabelKey) {
   return resolveLabelIcon(site.settings.labels, key) ?? "hash";
 }

@@ -11,7 +11,7 @@ import { RichContent } from "@/components/rich-content";
 import { docImages, sanitizeDoc } from "@/core/content/doc";
 import { PostStats } from "@/components/post-stats";
 import { AppIcon } from "@/components/icons/registry";
-import { label } from "@/core/site/label";
+import { label, newsStatLabels } from "@/core/site/label";
 
 type Params = PageProps<"/[schoolCode]/news/[postId]">["params"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -63,7 +63,7 @@ async function PostContent({ params }: { params: Params }) {
         <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{post.title}</h1>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm opacity-60">{thaiDate(post.publishedAt)}</p>
-          <PostStats statsUrl={`/${schoolCode}/news/${post.id}/stats`} postId={post.id} initial={{ views: post.viewCount, likes: post.likeCount }} />
+          <PostStats statsUrl={`/${schoolCode}/news/${post.id}/stats`} postId={post.id} initial={{ views: post.viewCount, likes: post.likeCount }} labels={newsStatLabels(found.site)} />
         </div>
         {cover[0] && <ZoomImage index={0} src={cover[0].src} alt={post.title} className="card mt-4" badge />}
         <div className="mt-5">
