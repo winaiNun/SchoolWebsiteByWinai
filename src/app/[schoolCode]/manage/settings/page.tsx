@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { AppIcon } from "@/components/icons/registry";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
@@ -23,6 +25,17 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   return (
     <div className="max-w-3xl">
       <h1 className="mb-4 text-xl font-bold">ตั้งค่าเว็บไซต์</h1>
+      <Link
+        href={`/${schoolCode}/manage/labels`}
+        className="mb-5 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:hover:bg-blue-900"
+      >
+        <AppIcon name="tag" className="h-6 w-6 shrink-0 text-blue-700 dark:text-blue-300" />
+        <span className="flex-1">
+          <span className="block font-semibold">ข้อความและสีหัวข้อ</span>
+          <span className="text-zinc-600 dark:text-zinc-400">เปลี่ยนชื่อเมนู หัวข้อ ไอคอน และสีหัวข้อที่ผู้เข้าชมเห็น</span>
+        </span>
+        <AppIcon name="next" className="h-5 w-5 shrink-0 opacity-60" />
+      </Link>
       <SettingsForm schoolCode={schoolCode} values={{ ...rest, logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null }} />
     </div>
   );
