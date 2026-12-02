@@ -20,7 +20,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
   const site = await getSite(schoolCode);
   if (!site) notFound();
-  const { logoKey, ...rest } = site.settings;
+  const { logoKey, heroImageKey, ...rest } = site.settings;
 
   return (
     <div className="max-w-3xl">
@@ -36,7 +36,11 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
         </span>
         <AppIcon name="next" className="h-5 w-5 shrink-0 opacity-60" />
       </Link>
-      <SettingsForm schoolCode={schoolCode} values={{ ...rest, logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null }} />
+      <SettingsForm schoolCode={schoolCode} values={{
+          ...rest,
+          logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null,
+          hero: heroImageKey ? { key: heroImageKey, url: mediaUrl(schoolCode, heroImageKey) } : null,
+        }} />
     </div>
   );
 }

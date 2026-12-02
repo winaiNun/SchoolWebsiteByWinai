@@ -12,6 +12,8 @@ export const IMAGE_PRESETS = {
   gallery: { label: "แกลเลอรี", maxSide: 2048, prefix: "gallery/", aspects: ["original", "4/3", "1/1"] },
   /** School logo: square PNG (transparency kept), also used for app icons */
   logo: { label: "โลโก้", maxSide: 512, prefix: "branding/", aspects: ["1/1"], square: true, png: true },
+  /** Home page banner photo behind the school name */
+  hero: { label: "ภาพปกหน้าแรก", maxSide: 2400, prefix: "branding/hero/", aspects: ["16/9", "3/1"] },
   /** Heading picture shown instead of the icon (labels) */
   headingIcon: { label: "ภาพหัวข้อ", maxSide: 256, prefix: "labels/icons/", aspects: ["1/1"], square: true, png: true },
   /** Wide banner behind a heading (labels) */

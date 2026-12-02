@@ -51,7 +51,10 @@ body {
   --page: color-mix(in srgb, var(--brand) 7%, white);
 }
 @media (prefers-color-scheme: dark) {
-  .site {
+  /* theme selectors are more specific than .site, so they must be overridden here too */
+  .site,
+  .site.theme-classic,
+  .site.theme-modern {
     --surface: #18181b;
     --page: #0a0a0a;
   }
@@ -163,3 +166,69 @@ body {
   .site .section-heading.has-color,
   .site .section-heading.has-color .section-heading-icon { color: color-mix(in srgb, var(--heading) 55%, white); }
 }
+
+/* ---- Site frame: top bar, header, footer (src/app/[schoolCode]/(site)/layout.tsx) ---- */
+.site {
+  --brand-dark: color-mix(in srgb, var(--brand) 72%, black);
+  overflow-x: clip;
+}
+.site-topbar {
+  background: var(--brand-dark);
+  color: rgb(255 255 255 / 0.9);
+}
+.site-header {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.02), 0 6px 20px -12px rgb(0 0 0 / 0.18);
+}
+.site-header.is-brand {
+  background: var(--brand);
+  color: var(--brand-fg);
+  border-bottom: 0;
+}
+.site.theme-friendly .site-header { border-bottom: 3px solid var(--brand); }
+.site-footer {
+  background: color-mix(in srgb, var(--brand) 24%, #0b1120);
+  color: #e5e7eb;
+}
+.site.theme-friendly .site-footer { background: color-mix(in srgb, var(--brand) 40%, #111827); }
+.site-footer-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fff;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid color-mix(in srgb, var(--brand) 70%, white);
+  align-self: flex-start;
+}
+
+/* ---- Home hero ---- */
+.site-hero {
+  border-radius: calc(var(--radius) * 2);
+  color: var(--brand-fg);
+  background:
+    radial-gradient(circle at 85% 20%, rgb(255 255 255 / 0.16) 0, transparent 40%),
+    radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.18) 0, transparent 45%),
+    linear-gradient(135deg, var(--brand), var(--brand-dark));
+}
+.site.theme-classic .site-hero { border-radius: var(--radius); }
+.site-hero::before {
+  /* fine dot texture so a plain colour never looks flat */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(90deg, transparent, black 60%);
+}
+.site-hero.has-photo { color: #fff; background: #111; }
+.site-hero.has-photo::before { display: none; }
+.site-hero-shade {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand-dark) 92%, transparent) 0%, color-mix(in srgb, var(--brand) 55%, transparent) 55%, rgb(0 0 0 / 0.1) 100%);
+}
+
+/* ---- Cards lift a little on hover ---- */
+.site .card-lift { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.site .card-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.25); }

@@ -8,6 +8,7 @@ import { isTheme, HEX_COLOR } from "./themes";
 import { DEFAULT_FONT, isFont } from "./fonts-meta";
 import { normalizeLayout } from "./layout";
 import { normalizeLabels } from "./labels";
+import { normalizeFooterLinks } from "./footer-links";
 import { isIconName } from "@/components/icons/registry";
 
 /** Everything the public site and PWA need for one school, per request. */
@@ -33,6 +34,8 @@ export const getSite = cache(async (code: string) => {
       facebookUrl: settings?.facebookUrl ?? null,
       mapUrl: settings?.mapUrl ?? null,
       logoKey: settings?.logoKey ?? null,
+      heroImageKey: settings?.heroImageKey ?? null,
+      footerLinks: normalizeFooterLinks(settings?.footerLinks),
       appShortName: settings?.appShortName ?? null,
       homeSections: normalizeSections(settings?.homeSections),
       layout: normalizeLayout(settings?.layout),

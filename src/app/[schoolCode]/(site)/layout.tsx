@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite, type Site } from "@/core/site/data";
-import { contrastText, initialOf } from "@/core/site/themes";
-import { mediaUrl } from "@/core/site/urls";
+import { contrastText } from "@/core/site/themes";
+import { SchoolLogo } from "@/components/school-logo";
+import { FacebookIcon } from "@/components/icons/brand-icons";
 import { PwaSupport } from "@/components/pwa-support";
 import { label } from "@/core/site/label";
 import { SiteNav, type NavItem } from "@/components/site-nav";
@@ -59,18 +60,16 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
     >
       {/* React hoists this into <head>; a DB-driven generateViewport would block streaming */}
       <meta name="theme-color" content={settings.primaryColor} />
-      <header
-        className={`sticky top-0 z-40 ${
-          settings.theme === "classic"
-            ? "bg-[var(--brand)] text-[var(--brand-fg)] shadow-md"
-            : "border-b-4 border-[var(--brand)] bg-[var(--surface)]/95 backdrop-blur"
-        }`}
-      >
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-2.5">
-          <Logo site={site} />
-          <Link href={`/${school.code}`} className="min-w-0 flex-1">
-            <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
-            {settings.motto && <span className="block truncate text-xs opacity-80 sm:text-sm">{settings.motto}</span>}
+
+      <TopBar site={site} />
+      <header className={`site-header sticky top-0 z-40 ${settings.theme === "classic" ? "is-brand" : ""}`}>
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-2.5 sm:py-3">
+          <Link href={`/${school.code}`} className="flex min-w-0 flex-1 items-center gap-3">
+            <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
+            <span className="min-w-0">
+              <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
+              {settings.motto && <span className="block truncate text-xs opacity-75 sm:text-sm">{settings.motto}</span>}
+            </span>
           </Link>
           <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} />
         </div>
@@ -81,24 +80,10 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
           <p className="card p-4">เว็บไซต์นี้ปิดให้บริการชั่วคราว</p>
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">{children}</main>
       )}
 
-      <footer className="mt-8 border-t border-black/10 dark:border-white/10">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="opacity-80">
-            <p className="font-medium">{school.name}</p>
-            {settings.address && <p>{settings.address}</p>}
-            {settings.phone && <p>{label(site, "footer.phone", { phone: settings.phone })}</p>}
-          </div>
-          <div className="flex items-center gap-3">
-            {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} iosHint={label(site, "pwa.iosHint")} />}
-            <Link href={`/${school.code}/login`} className="opacity-70 hover:underline">
-              {label(site, "footer.login")}
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter site={site} nav={nav} />
       {devQuickLoginEnabled() && (
         // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
         <Link
@@ -112,19 +97,108 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   );
 }
 
-function Logo({ site }: { site: Site }) {
+/** Thin bar above the header (desktop): quick contacts + staff login. */
+function TopBar({ site }: { site: Site }) {
   const { school, settings } = site;
-  if (settings.logoKey) {
-    // eslint-disable-next-line @next/next/no-img-element -- served by our media route, already resized
-    return <img src={mediaUrl(school.code, settings.logoKey)} alt="" width={48} height={48} className="h-12 w-12 shrink-0 object-contain" />;
-  }
   return (
-    <span
-      aria-hidden
-      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--brand-fg)] text-lg font-bold text-[var(--brand)]"
-      style={settings.theme === "classic" ? undefined : { background: settings.primaryColor, color: contrastText(settings.primaryColor) }}
-    >
-      {initialOf(school.name)}
-    </span>
+    <div className="site-topbar hidden text-[0.8125rem] md:block">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-5 px-4 py-1.5">
+        {settings.phone && (
+          <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-1.5 hover:underline">
+            <AppIcon name="phone" className="h-3.5 w-3.5" /> {settings.phone}
+          </a>
+        )}
+        {settings.email && (
+          <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-1.5 hover:underline">
+            <AppIcon name="mail" className="h-3.5 w-3.5" /> {settings.email}
+          </a>
+        )}
+        <span className="flex-1" />
+        {settings.facebookUrl && (
+          <a href={settings.facebookUrl} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="opacity-90 hover:opacity-100">
+            <FacebookIcon className="h-4 w-4" />
+          </a>
+        )}
+        <Link href={`/${school.code}/login`} className="inline-flex items-center gap-1.5 hover:underline">
+          <AppIcon name="login" className="h-3.5 w-3.5" /> {label(site, "footer.login")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function SiteFooter({ site, nav }: { site: Site; nav: NavItem[] }) {
+  const { school, settings, modules } = site;
+  const links = settings.footerLinks;
+  const year = new Date().getFullYear() + 543;
+  const linkCls = "inline-flex items-center gap-2 opacity-80 transition-opacity hover:opacity-100 hover:underline";
+  return (
+    <footer className="site-footer mt-16">
+      <div className={`mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 ${links.length ? "lg:grid-cols-[1.4fr_1fr_0.8fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_0.8fr]"}`}>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <SchoolLogo site={site} className="h-14 w-14 text-xl" onBrand />
+            <p className="text-lg font-bold leading-snug">{school.name}</p>
+          </div>
+          {settings.motto && <p className="text-sm opacity-80">“{settings.motto}”</p>}
+          {settings.address && <p className="max-w-sm text-sm leading-relaxed opacity-70">{settings.address}</p>}
+        </div>
+
+        <div className="flex flex-col gap-2.5 text-sm">
+          <p className="site-footer-title">{label(site, "footer.contactTitle")}</p>
+          {settings.phone && (
+            <a href={`tel:${settings.phone}`} className={linkCls}>
+              <AppIcon name="phone" className="h-4 w-4" /> {label(site, "footer.phone", { phone: settings.phone })}
+            </a>
+          )}
+          {settings.email && (
+            <a href={`mailto:${settings.email}`} className={`${linkCls} break-all`}>
+              <AppIcon name="mail" className="h-4 w-4 shrink-0" /> {settings.email}
+            </a>
+          )}
+          {settings.facebookUrl && (
+            <a href={settings.facebookUrl} target="_blank" rel="noopener noreferrer" className={linkCls}>
+              <FacebookIcon className="h-4 w-4" /> Facebook
+            </a>
+          )}
+          {settings.mapUrl && (
+            <a href={settings.mapUrl} target="_blank" rel="noopener noreferrer" className={linkCls}>
+              <AppIcon name="map" className="h-4 w-4" /> {label(site, "footer.map")}
+            </a>
+          )}
+        </div>
+
+        <nav className="flex flex-col gap-2.5 text-sm" aria-label={label(site, "footer.menuTitle")}>
+          <p className="site-footer-title">{label(site, "footer.menuTitle")}</p>
+          {nav.map((n) => (
+            <Link key={n.href} href={n.href} className={linkCls}>
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+
+        {links.length > 0 && (
+          <div className="flex flex-col gap-2.5 text-sm">
+            <p className="site-footer-title">{label(site, "footer.linksTitle")}</p>
+            {links.map((l) => (
+              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={linkCls}>
+                <AppIcon name="external" className="h-3.5 w-3.5 shrink-0" /> {l.label}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
+          <p className="opacity-70">{label(site, "footer.copyright", { year })}</p>
+          <div className="flex items-center gap-4">
+            {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} iosHint={label(site, "pwa.iosHint")} />}
+            <Link href={`/${school.code}/login`} className="opacity-70 hover:underline hover:opacity-100">
+              {label(site, "footer.login")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </footer>
   );
 }

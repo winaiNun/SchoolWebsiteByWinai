@@ -83,6 +83,10 @@ model SchoolSettings {
   mapUrl       String?  @map("map_url")
   /// Object-storage key of the logo (square PNG)
   logoKey      String?  @map("logo_key")
+  /// Object-storage key of the home banner photo (preset "hero")
+  heroImageKey String?  @map("hero_image_key")
+  /// Footer links to related offices: [{ "label": "สพฐ.", "url": "https://..." }] (src/core/site/footer-links.ts)
+  footerLinks  Json?    @map("footer_links")
   /// PWA short name (<= 12 chars shows best on home screens)
   appShortName String?  @map("app_short_name")
   /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]

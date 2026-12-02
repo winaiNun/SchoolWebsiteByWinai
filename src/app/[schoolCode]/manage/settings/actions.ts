@@ -7,6 +7,7 @@ import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
 import { normalizeLayout } from "@/core/site/layout";
 import { normalizeSections } from "@/core/site/sections";
+import { normalizeFooterLinks } from "@/core/site/footer-links";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 
 export type SettingsState = { ok?: string; error?: string };
@@ -46,8 +47,20 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   const logoKey = String(form.get("logoKey") ?? "").trim() || null;
   if (logoKey && logoKey !== current?.logoKey) {
     // A new logo must come from this school's upload pipeline (preset "logo")
-    if (!MEDIA_KEY.test(logoKey) || !logoKey.startsWith("branding/")) return { error: "โลโก้ไม่ถูกต้อง" };
+    if (!MEDIA_KEY.test(logoKey) || !logoKey.startsWith("branding/") || logoKey.startsWith("branding/hero/")) return { error: "โลโก้ไม่ถูกต้อง" };
     if (!(await objectExists(schoolKeyPrefix(school.id) + logoKey))) return { error: "ไม่พบไฟล์โลโก้ กรุณาอัปโหลดใหม่" };
+  }
+
+  const heroImageKey = String(form.get("heroImageKey") ?? "").trim() || null;
+  if (heroImageKey && heroImageKey !== current?.heroImageKey) {
+    if (!MEDIA_KEY.test(heroImageKey) || !heroImageKey.startsWith("branding/hero/")) return { error: "ภาพปกไม่ถูกต้อง" };
+    if (!(await objectExists(schoolKeyPrefix(school.id) + heroImageKey))) return { error: "ไม่พบไฟล์ภาพปก กรุณาอัปโหลดใหม่" };
+  }
+  let footerLinks;
+  try {
+    footerLinks = normalizeFooterLinks(JSON.parse(String(form.get("footerLinks") ?? "[]")));
+  } catch {
+    return { error: "ลิงก์หน่วยงานไม่ถูกต้อง" };
   }
 
   const data = {
@@ -68,9 +81,12 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
     }),
     logoKey,
+    heroImageKey,
+    footerLinks,
   };
   await tdb.schoolSettings.upsert({ where: { schoolId: school.id }, update: data, create: { ...data, schoolId: school.id } });
   if (current?.logoKey && current.logoKey !== logoKey) await deleteObject(schoolKeyPrefix(school.id) + current.logoKey).catch(() => {});
+  if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroImageKey).catch(() => {});
 
   revalidatePath(`/${schoolCode}`, "layout");
   return { ok: "บันทึกแล้ว" };

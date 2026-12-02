@@ -23,7 +23,7 @@ export function AlbumCard({ schoolCode, album }: { schoolCode: string; album: Al
           </span>
         </div>
       </div>
-      <h3 className="mt-2.5 line-clamp-2 font-semibold leading-snug group-hover:underline">{album.title}</h3>
+      <h3 className="mt-2.5 line-clamp-2 font-semibold leading-snug transition-colors group-hover:text-[var(--brand)]">{album.title}</h3>
       {album.eventDate && <p className="text-xs opacity-60">{thaiEventDate.format(album.eventDate)}</p>}
     </Link>
   );

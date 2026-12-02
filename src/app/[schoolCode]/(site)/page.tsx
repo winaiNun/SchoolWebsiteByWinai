@@ -11,6 +11,8 @@ import { AppIcon } from "@/components/icons/registry";
 import { label, newsStatLabels } from "@/core/site/label";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
+import { SchoolLogo } from "@/components/school-logo";
+import { mediaUrl } from "@/core/site/urls";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -32,7 +34,7 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
   });
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-12 sm:gap-14">
       {visible.map((s) => {
         switch (s.type) {
           case "hero":
@@ -52,11 +54,41 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
 }
 
 function Hero({ site }: { site: Site }) {
+  const { school, settings, modules } = site;
+  const photo = settings.heroImageKey ? mediaUrl(school.code, settings.heroImageKey) : null;
   return (
-    <section className="btn-brand px-6 py-10 sm:py-14">
-      <p className="text-sm opacity-80">{label(site, "home.hero.welcome")}</p>
-      <h1 className="mt-1 text-2xl font-bold sm:text-4xl">{site.school.name}</h1>
-      {site.settings.motto && <p className="mt-3 text-base opacity-90 sm:text-lg">{site.settings.motto}</p>}
+    <section className={`site-hero relative isolate overflow-hidden ${photo ? "has-photo" : ""}`}>
+      {photo && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- our resized media; LCP image */}
+          <img src={photo} alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          <div aria-hidden className="site-hero-shade absolute inset-0 -z-10" />
+        </>
+      )}
+      <div className="flex flex-col items-start gap-6 px-6 py-10 sm:flex-row sm:items-center sm:gap-8 sm:px-10 sm:py-16 lg:py-20">
+        <span className="rounded-full bg-white p-1.5 shadow-lg ring-4 ring-white/25">
+          <SchoolLogo site={site} className="h-20 w-20 text-3xl sm:h-28 sm:w-28 sm:text-4xl" />
+        </span>
+        <div className="min-w-0">
+          <p className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-medium tracking-wide backdrop-blur-sm sm:text-sm">
+            {label(site, "home.hero.welcome")}
+          </p>
+          <h1 className="mt-3 text-3xl font-bold leading-tight drop-shadow-sm sm:text-5xl">{school.name}</h1>
+          {settings.motto && <p className="mt-3 max-w-2xl text-base opacity-90 sm:text-xl">{settings.motto}</p>}
+          <div className="mt-6 flex flex-wrap gap-3">
+            {modules.news && (
+              <Link href={`/${school.code}/news`} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 shadow-md transition-transform hover:-translate-y-0.5">
+                <AppIcon name="news" className="h-4 w-4" /> {label(site, "home.hero.newsButton")}
+              </Link>
+            )}
+            {modules.contact && (
+              <Link href={`/${school.code}/contact`} className="inline-flex items-center gap-2 rounded-full border border-white/60 px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/15">
+                <AppIcon name="phone" className="h-4 w-4" /> {label(site, "home.hero.contactButton")}
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
@@ -118,11 +150,12 @@ function AboutPreview({ site }: { site: Site }) {
   if (!site.settings.about) return null;
   const first = paragraphs(site.settings.about)[0];
   return (
-    <section className="card p-5">
+    <section className="card relative overflow-hidden p-6 sm:p-8">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-[var(--brand)]" />
       <LabelHeading site={site} labelKey="home.about.title" />
-      <p className="mt-2 opacity-80">{excerpt(first ?? "", 280)}</p>
-      <Link href={`/${site.school.code}/about`} className="mt-3 inline-block text-sm underline">
-        {label(site, "home.readMore")}
+      <p className="mt-3 max-w-3xl leading-relaxed opacity-80">{excerpt(first ?? "", 320)}</p>
+      <Link href={`/${site.school.code}/about`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand)] hover:underline">
+        {label(site, "home.readMore")} <AppIcon name="next" className="h-4 w-4" />
       </Link>
     </section>
   );
@@ -132,9 +165,9 @@ function ContactPreview({ site }: { site: Site }) {
   const { address, phone, email } = site.settings;
   if (!address && !phone && !email) return null;
   return (
-    <section className="card p-5">
+    <section className="card p-6 sm:p-8">
       <LabelHeading site={site} labelKey="home.contact.title" />
-      <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-3">
+      <div className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
         {address && <InfoRow icon="location" label={label(site, "contact.address")}>{address}</InfoRow>}
         {phone && <InfoRow icon="phone" label={label(site, "contact.phone")}><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
         {email && <InfoRow icon="mail" label={label(site, "contact.email")}><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}

@@ -7,6 +7,7 @@ import { SECTIONS, type HomeSection } from "@/core/site/sections";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 import { ImageField } from "@/components/media/image-field";
 import { COL_OPTIONS, ROW_OPTIONS, type GridSize, type SiteLayout } from "@/core/site/layout";
+import { FOOTER_LINKS_MAX, type FooterLink } from "@/core/site/footer-links";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 
@@ -25,6 +26,8 @@ type Values = {
   homeSections: HomeSection[];
   layout: SiteLayout;
   logo: { key: string; url: string } | null;
+  hero: { key: string; url: string } | null;
+  footerLinks: FooterLink[];
 };
 
 export function SettingsForm({ schoolCode, values }: { schoolCode: string; values: Values }) {
@@ -84,6 +87,15 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           previewClassName="h-24 w-24 object-contain"
         />
         <Text name="motto" label="คำขวัญ / ปรัชญา" value={values.motto} />
+        <ImageField
+          name="heroImageKey"
+          label="ภาพปกหน้าแรก (ไม่บังคับ)"
+          hint="ภาพแนวนอน เช่น อาคารเรียนหรือกิจกรรม · ระบบใส่สีประจำโรงเรียนไล่ระดับทับให้ตัวอักษรอ่านง่าย · ไม่ใส่ = ใช้พื้นสีประจำโรงเรียน"
+          uploadUrl={`/${schoolCode}/manage/upload`}
+          preset="hero"
+          initial={values.hero}
+          previewClassName="aspect-[3/1] w-full max-w-md object-cover"
+        />
       </Section>
 
       <Section title="การแสดงผลข่าว (คอลัมน์ × แถว)">
@@ -128,6 +140,10 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           <Text name="facebookUrl" label="ลิงก์ Facebook Page" value={values.facebookUrl} type="url" />
           <Text name="mapUrl" label="ลิงก์ Google Maps" value={values.mapUrl} type="url" />
         </div>
+      </Section>
+
+      <Section title="ลิงก์หน่วยงานที่เกี่ยวข้อง (ท้ายเว็บ)">
+        <FooterLinksEditor initial={values.footerLinks} />
       </Section>
 
       <Section title="แอปบนมือถือ (PWA)">
@@ -191,6 +207,35 @@ function GridChooser({ label, prefix, value, rows }: { label: string; prefix: st
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+function FooterLinksEditor({ initial }: { initial: FooterLink[] }) {
+  const [links, setLinks] = useState<FooterLink[]>(initial.length ? initial : []);
+  const update = (i: number, patch: Partial<FooterLink>) => setLinks(links.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  return (
+    <div className="flex flex-col gap-2">
+      <input type="hidden" name="footerLinks" value={JSON.stringify(links)} />
+      {links.map((l, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <input value={l.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="ชื่อ เช่น สพฐ." maxLength={60} className={`${field} w-full sm:w-48`} aria-label="ชื่อหน่วยงาน" />
+          <input value={l.url} onChange={(e) => update(i, { url: e.target.value })} placeholder="https://" type="url" className={`${field} min-w-0 flex-1`} aria-label="ลิงก์" />
+          <button type="button" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="rounded-md px-2 py-2 text-sm text-red-700 hover:bg-red-50 dark:hover:bg-red-950">
+            ลบ
+          </button>
+        </div>
+      ))}
+      {links.length < FOOTER_LINKS_MAX && (
+        <button
+          type="button"
+          onClick={() => setLinks([...links, { label: "", url: "https://" }])}
+          className="self-start rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        >
+          + เพิ่มลิงก์
+        </button>
+      )}
+      <p className="text-xs text-zinc-500">สูงสุด {FOOTER_LINKS_MAX} ลิงก์ · ลิงก์ต้องขึ้นต้นด้วย https:// · แถวที่กรอกไม่ครบจะไม่ถูกบันทึก</p>
     </div>
   );
 }

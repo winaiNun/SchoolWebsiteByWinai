@@ -69,8 +69,8 @@ async function referencedKeys(pg: Client, schoolId: string) {
     "SELECT cover_key, content::text AS content FROM posts WHERE school_id = $1",
     [schoolId],
   );
-  const settings = await pg.query<{ logo_key: string | null; labels: string | null }>(
-    "SELECT logo_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
+  const settings = await pg.query<{ logo_key: string | null; hero_image_key: string | null; labels: string | null }>(
+    "SELECT logo_key, hero_image_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
@@ -79,7 +79,10 @@ async function referencedKeys(pg: Client, schoolId: string) {
   for (const r of posts.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of photos.rows) exact.add(r.key);
   for (const r of albums.rows) if (r.cover_key) exact.add(r.cover_key);
-  for (const r of settings.rows) if (r.logo_key) exact.add(r.logo_key);
+  for (const r of settings.rows) {
+    if (r.logo_key) exact.add(r.logo_key);
+    if (r.hero_image_key) exact.add(r.hero_image_key);
+  }
   // heading pictures/banners are stored inside the labels JSON
   const contentText = [...posts.rows.map((r) => r.content ?? ""), ...settings.rows.map((r) => r.labels ?? "")].join("\n");
   return { exact, contentText };

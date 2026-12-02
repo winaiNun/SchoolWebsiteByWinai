@@ -34,7 +34,7 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
   const linkProps = external ? { target: "_blank", rel: "noopener noreferrer", prefetch: false } : {};
 
   return (
-    <Link href={href} {...linkProps} className="card group flex flex-col overflow-hidden transition-shadow hover:shadow-lg">
+    <Link href={href} {...linkProps} className="card card-lift group flex flex-col overflow-hidden">
       <div className="relative overflow-hidden">
         <NewsCover schoolCode={schoolCode} coverKey={post.coverKey} title={post.title} className="transition-transform duration-300 group-hover:scale-[1.03]" />
         {external && (
@@ -44,8 +44,10 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
         )}
       </div>
       <div className={`flex flex-1 flex-col ${compact ? "p-3.5" : "p-4"}`}>
-        <p className="text-xs opacity-60">{thaiDate(post.publishedAt)}</p>
-        <h3 className={`mt-1 line-clamp-2 font-semibold leading-snug ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
+        <p className="inline-flex items-center gap-1 text-xs opacity-60">
+          <AppIcon name="calendar" className="h-3.5 w-3.5" /> {thaiDate(post.publishedAt)}
+        </p>
+        <h3 className={`mt-1.5 line-clamp-2 font-semibold leading-snug transition-colors group-hover:text-[var(--brand)] ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
         {post.body && <p className={`mt-1 line-clamp-2 opacity-75 ${compact ? "text-[0.8125rem]" : "text-sm"}`}>{excerpt(post.body, 120)}</p>}
         <p className="mt-auto flex gap-3 pt-3 text-xs opacity-60">
           <span className="inline-flex items-center gap-1" title={external ? labels.clicks : labels.views}>
