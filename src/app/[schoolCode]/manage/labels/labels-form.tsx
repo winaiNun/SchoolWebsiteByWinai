@@ -1,15 +1,16 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { LABEL_GROUPS, LABEL_KEYS, LABELS, type LabelGroup, type LabelKey, type LabelOverrides } from "@/core/site/labels";
+import { ALL_HEADINGS_COLOR, LABEL_GROUPS, LABEL_KEYS, LABELS, type LabelGroup, type LabelKey, type LabelOverrides } from "@/core/site/labels";
 import { AppIcon, type IconName } from "@/components/icons/registry";
 import { IconPicker } from "@/components/icons/icon-picker";
 import { saveLabels, type LabelsState } from "./actions";
+import { ColorPalette } from "./color-palette";
 
 type Entry = { group: LabelGroup; default: string; where: string; max?: number; icon?: IconName };
 const entry = (k: LabelKey) => LABELS[k] as Entry;
 
-export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: string; schoolName: string; initial: LabelOverrides }) {
+export function LabelsForm({ schoolCode, schoolName, brandColor, initial }: { schoolCode: string; schoolName: string; brandColor: string; initial: LabelOverrides }) {
   const [state, action, pending] = useActionState<LabelsState, FormData>(saveLabels, {});
   const [values, setValues] = useState<LabelOverrides>(initial);
   const [q, setQ] = useState("");
@@ -28,6 +29,9 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
   const changed = Object.keys(values).filter((k) => values[k]).length;
   const set = (k: string, v: string) => setValues((prev) => ({ ...prev, [k]: v }));
   const preview = (t: string) => t.replaceAll("{school}", schoolName);
+  const allColor = values[ALL_HEADINGS_COLOR] ?? "";
+  const ownColors = LABEL_KEYS.filter((k) => values[`${k}@color`]);
+  const clearOwnColors = () => setValues((prev) => ({ ...prev, ...Object.fromEntries(ownColors.map((k) => [`${k}@color`, ""])) }));
 
   return (
     <form action={action} className="flex flex-col gap-5">
@@ -36,7 +40,31 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
       {LABEL_KEYS.flatMap((k) => [
         <input key={k} type="hidden" name={`label:${k}`} value={values[k] ?? ""} />,
         entry(k).icon ? <input key={`${k}@icon`} type="hidden" name={`label:${k}@icon`} value={values[`${k}@icon`] ?? ""} /> : null,
+        entry(k).icon ? <input key={`${k}@color`} type="hidden" name={`label:${k}@color`} value={values[`${k}@color`] ?? ""} /> : null,
       ])}
+      <input type="hidden" name={`label:${ALL_HEADINGS_COLOR}`} value={allColor} />
+
+      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <AppIcon name="art" className="h-5 w-5" /> สีหัวข้อทั้งหมด
+        </h2>
+        <p className="mb-3 mt-0.5 text-xs text-zinc-500">ใช้สีเดียวกันกับทุกหัวข้อ (หัวข้อในหน้าแรกและหัวหน้าแต่ละหน้า) · หัวข้อที่เลือกสีเองด้านล่างจะใช้สีของตัวเอง</p>
+        <ColorPalette value={allColor} onChange={(c) => set(ALL_HEADINGS_COLOR, c)} fallbackLabel="สีธีม" fallbackColor={brandColor} />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <span className="text-xs text-zinc-500">ตัวอย่าง:</span>
+          <span className="flex items-center gap-2 text-lg font-bold" style={{ color: allColor || brandColor }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-md" style={{ background: `color-mix(in srgb, ${allColor || brandColor} 14%, transparent)` }}>
+              <AppIcon name="news" className="h-4 w-4" />
+            </span>
+            {preview(values["home.news.title"] || entry("home.news.title").default)}
+          </span>
+          {ownColors.length > 0 && (
+            <button type="button" onClick={clearOwnColors} className="ml-auto rounded-md border border-zinc-300 px-3 py-1.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+              ให้ทุกหัวข้อใช้สีนี้ (ล้างสีรายหัวข้อ {ownColors.length} รายการ)
+            </button>
+          )}
+        </div>
+      </section>
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative min-w-60 flex-1">
@@ -63,6 +91,8 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
                 const e = entry(k);
                 const v = values[k] ?? "";
                 const icon = (values[`${k}@icon`] as IconName | undefined) || e.icon;
+                const ownColor = values[`${k}@color`] ?? "";
+                const shownColor = ownColor || allColor || brandColor;
                 return (
                   <li key={k} className="flex flex-col gap-1.5 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -77,7 +107,8 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
                           aria-label="เปลี่ยนไอคอนหัวข้อ"
                           aria-expanded={iconOpen === k}
                           title="เปลี่ยนไอคอน"
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border ${values[`${k}@icon`] ? "border-blue-600 text-blue-700" : "border-zinc-300 text-zinc-600 dark:border-zinc-700"}`}
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border ${values[`${k}@icon`] ? "border-blue-600" : "border-zinc-300 dark:border-zinc-700"}`}
+                          style={{ color: shownColor, background: `color-mix(in srgb, ${shownColor} 12%, transparent)` }}
                         >
                           <AppIcon name={icon ?? "hash"} className="h-5 w-5" />
                         </button>
@@ -95,10 +126,10 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
                           {v.length}/{e.max ?? 120}
                         </span>
                       </div>
-                      {(v || values[`${k}@icon`]) && (
+                      {(v || values[`${k}@icon`] || ownColor) && (
                         <button
                           type="button"
-                          onClick={() => setValues((prev) => ({ ...prev, [k]: "", [`${k}@icon`]: "" }))}
+                          onClick={() => setValues((prev) => ({ ...prev, [k]: "", [`${k}@icon`]: "", [`${k}@color`]: "" }))}
                           className="shrink-0 rounded-md px-2 py-2 text-sm text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                           title="คืนค่าเดิม"
                         >
@@ -110,6 +141,17 @@ export function LabelsForm({ schoolCode, schoolName, initial }: { schoolCode: st
                       ค่าเริ่มต้น: “{preview(e.default)}”
                       {e.default.includes("{school}") && <> · ใช้ <code>{"{school}"}</code> แทนชื่อโรงเรียนได้</>}
                     </p>
+                    {e.icon && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-zinc-500">สีหัวข้อ:</span>
+                        <ColorPalette
+                          value={ownColor}
+                          onChange={(c) => set(`${k}@color`, c)}
+                          fallbackLabel={allColor ? "ตามสีหัวข้อทั้งหมด" : "สีธีม"}
+                          fallbackColor={allColor || brandColor}
+                        />
+                      </div>
+                    )}
                     {iconOpen === k && (
                       <div className="mt-1">
                         <IconPicker value={icon ?? null} onChange={(ic) => set(`${k}@icon`, ic && ic !== e.icon ? ic : "")} />

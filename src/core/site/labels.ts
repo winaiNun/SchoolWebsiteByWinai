@@ -4,7 +4,9 @@
  * RULE for every module: never hard-code text visitors see — add a key here and render it
  * with label(site, key). `npm run labels:check` verifies keys used in code exist here.
  * Placeholders: {school} = school name.
- * Headings may also carry an icon (from the icon registry), overridable per school.
+ * Headings (entries with an icon) may also get a per-school icon and text colour:
+ *   "<key>@icon", "<key>@color", and "*@color" = one colour for every heading.
+ * Render headings with <LabelHeading> (src/components/label-heading.tsx).
  */
 import type { IconName } from "@/components/icons/registry";
 
@@ -67,6 +69,34 @@ export const LABEL_KEYS = Object.keys(LABELS) as LabelKey[];
 /** Stored overrides: { "home.news.title": "ข่าวจากโรงเรียน", "home.news.title@icon": "megaphone" } */
 export type LabelOverrides = Partial<Record<string, string>>;
 
+/** Key holding the colour applied to every heading that has no colour of its own. */
+export const ALL_HEADINGS_COLOR = "*@color";
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Ready-made heading colours: dark enough to read on a white page (lightened automatically in dark mode). */
+export const HEADING_PALETTE = [
+  { color: "#18181b", name: "ดำ" },
+  { color: "#52525b", name: "เทาเข้ม" },
+  { color: "#1d4ed8", name: "น้ำเงิน" },
+  { color: "#0369a1", name: "ฟ้า" },
+  { color: "#0f766e", name: "เขียวหัวเป็ด" },
+  { color: "#15803d", name: "เขียว" },
+  { color: "#a16207", name: "ทอง" },
+  { color: "#c2410c", name: "ส้ม" },
+  { color: "#b91c1c", name: "แดง" },
+  { color: "#be185d", name: "ชมพู" },
+  { color: "#7e22ce", name: "ม่วง" },
+  { color: "#92400e", name: "น้ำตาล" },
+] as const;
+
+export function isHexColor(v: string) {
+  return HEX.test(v);
+}
+
+export function isHeadingKey(k: string): k is LabelKey {
+  return isLabelKey(k) && "icon" in LABELS[k];
+}
+
 export function isLabelKey(k: string): k is LabelKey {
   return k in LABELS;
 }
@@ -79,9 +109,12 @@ export function normalizeLabels(v: unknown, isIcon: (s: string) => boolean): Lab
     if (typeof raw !== "string") continue;
     const value = raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim();
     if (!value) continue;
-    if (k.endsWith("@icon")) {
+    if (k.endsWith("@color")) {
+      const base = k.slice(0, -6);
+      if ((k === ALL_HEADINGS_COLOR || isHeadingKey(base)) && HEX.test(value)) out[k] = value.toLowerCase();
+    } else if (k.endsWith("@icon")) {
       const base = k.slice(0, -5);
-      if (isLabelKey(base) && "icon" in LABELS[base] && isIcon(value)) out[k] = value;
+      if (isHeadingKey(base) && isIcon(value)) out[k] = value;
     } else if (isLabelKey(k)) {
       out[k] = value.slice(0, LABELS[k].max ?? 120);
     }
@@ -98,4 +131,9 @@ export function resolveLabel(overrides: LabelOverrides, key: LabelKey, schoolNam
 export function resolveLabelIcon(overrides: LabelOverrides, key: LabelKey): IconName | null {
   const entry = LABELS[key] as Entry;
   return (overrides[`${key}@icon`] as IconName | undefined) ?? entry.icon ?? null;
+}
+
+/** Heading text colour: the heading's own > the "all headings" colour > null (theme default). */
+export function resolveLabelColor(overrides: LabelOverrides, key: LabelKey): string | null {
+  return overrides[`${key}@color`] ?? overrides[ALL_HEADINGS_COLOR] ?? null;
 }

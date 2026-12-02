@@ -17,10 +17,13 @@ function walk(dir: string, out: string[] = []) {
 }
 
 const used = new Map<string, string[]>();
-const re = /\blabel(?:Icon)?\(\s*[\w.]+\s*,\s*"([^"]+)"\s*\)/g;
+const re = /\blabel(?:Icon|Color)?\(\s*[\w.]+\s*,\s*"([^"]+)"\s*\)|\blabelKey="([^"]+)"/g;
 for (const file of walk("src")) {
   const src = readFileSync(file, "utf8");
-  for (const m of src.matchAll(re)) used.set(m[1], [...(used.get(m[1]) ?? []), file]);
+  for (const m of src.matchAll(re)) {
+    const key = m[1] ?? m[2];
+    used.set(key, [...(used.get(key) ?? []), file]);
+  }
 }
 
 let failed = false;

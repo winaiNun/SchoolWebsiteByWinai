@@ -7,8 +7,8 @@ import { pageSize } from "@/core/site/layout";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { NewsFilters } from "@/components/news-filters";
 import { Pagination } from "@/components/pagination";
-import { SectionHeading } from "@/components/section-heading";
-import { label, labelIcon, newsStatLabels } from "@/core/site/label";
+import { LabelHeading } from "@/components/label-heading";
+import { label, newsStatLabels } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/news">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -67,7 +67,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <SectionHeading as="h1" icon={labelIcon(site, "news.title")}>{label(site, "news.title")}</SectionHeading>
+        <LabelHeading site={site} labelKey="news.title" as="h1" />
         {total > 0 && (
           <p className="text-sm opacity-60">
             แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}

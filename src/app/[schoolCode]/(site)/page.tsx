@@ -5,9 +5,10 @@ import { getSite, type Site } from "@/core/site/data";
 import { SECTIONS } from "@/core/site/sections";
 import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
-import { InfoRow, SectionHeading } from "@/components/section-heading";
+import { InfoRow } from "@/components/section-heading";
+import { LabelHeading } from "@/components/label-heading";
 import { AppIcon } from "@/components/icons/registry";
-import { label, labelIcon, newsStatLabels } from "@/core/site/label";
+import { label, newsStatLabels } from "@/core/site/label";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 
@@ -67,7 +68,7 @@ async function LatestNews({ site }: { site: Site }) {
   return (
     <section>
       <div className="mb-3 flex items-baseline justify-between">
-        <SectionHeading icon={labelIcon(site, "home.news.title")}>{label(site, "home.news.title")}</SectionHeading>
+        <LabelHeading site={site} labelKey="home.news.title" />
         <Link href={`/${site.school.code}/news`} className="inline-flex items-center gap-1 text-sm underline">
           {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
         </Link>
@@ -91,7 +92,7 @@ async function LatestAlbums({ site }: { site: Site }) {
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between">
-        <SectionHeading icon={labelIcon(site, "home.gallery.title")}>{label(site, "home.gallery.title")}</SectionHeading>
+        <LabelHeading site={site} labelKey="home.gallery.title" />
         <Link href={`/${site.school.code}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
           {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
         </Link>
@@ -110,7 +111,7 @@ function AboutPreview({ site }: { site: Site }) {
   const first = paragraphs(site.settings.about)[0];
   return (
     <section className="card p-5">
-      <SectionHeading icon={labelIcon(site, "home.about.title")}>{label(site, "home.about.title")}</SectionHeading>
+      <LabelHeading site={site} labelKey="home.about.title" />
       <p className="mt-2 opacity-80">{excerpt(first ?? "", 280)}</p>
       <Link href={`/${site.school.code}/about`} className="mt-3 inline-block text-sm underline">
         {label(site, "home.readMore")}
@@ -124,7 +125,7 @@ function ContactPreview({ site }: { site: Site }) {
   if (!address && !phone && !email) return null;
   return (
     <section className="card p-5">
-      <SectionHeading icon={labelIcon(site, "home.contact.title")}>{label(site, "home.contact.title")}</SectionHeading>
+      <LabelHeading site={site} labelKey="home.contact.title" />
       <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-3">
         {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
         {phone && <InfoRow icon="phone" label="โทรศัพท์"><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}

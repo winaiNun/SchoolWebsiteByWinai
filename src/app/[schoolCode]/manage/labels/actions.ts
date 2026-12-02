@@ -24,5 +24,5 @@ export async function saveLabels(_prev: LabelsState, form: FormData): Promise<La
   });
   revalidatePath(`/${schoolCode}`, "layout");
   const n = Object.keys(labels).length;
-  return { ok: n ? `บันทึกแล้ว — ใช้ข้อความ/ไอคอนที่กำหนดเอง ${n} รายการ` : "บันทึกแล้ว — ใช้ค่าเริ่มต้นทั้งหมด" };
+  return { ok: n ? `บันทึกแล้ว — ใช้ข้อความ/ไอคอน/สีที่กำหนดเอง ${n} รายการ` : "บันทึกแล้ว — ใช้ค่าเริ่มต้นทั้งหมด" };
 }

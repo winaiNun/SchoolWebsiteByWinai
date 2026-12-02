@@ -1,10 +1,13 @@
 import { AppIcon, type IconName } from "@/components/icons/registry";
 
 /** Heading with a brand-tinted icon badge; used by home sections and page titles. */
-export function SectionHeading({ icon, children, as: Tag = "h2", className = "" }: { icon: IconName; children: React.ReactNode; as?: "h1" | "h2"; className?: string }) {
+export function SectionHeading({ icon, children, as: Tag = "h2", className = "", color }: { icon: IconName; children: React.ReactNode; as?: "h1" | "h2"; className?: string; color?: string | null }) {
   return (
-    <Tag className={`flex items-center gap-2.5 font-bold ${Tag === "h1" ? "text-2xl" : "text-xl"} ${className}`}>
-      <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius)] bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand)]">
+    <Tag
+      className={`section-heading flex items-center gap-2.5 font-bold ${Tag === "h1" ? "text-2xl" : "text-xl"} ${color ? "has-color" : ""} ${className}`}
+      style={color ? ({ "--heading": color } as React.CSSProperties) : undefined}
+    >
+      <span aria-hidden className="section-heading-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius)]">
         <AppIcon name={icon} className="h-5 w-5" />
       </span>
       <span>{children}</span>

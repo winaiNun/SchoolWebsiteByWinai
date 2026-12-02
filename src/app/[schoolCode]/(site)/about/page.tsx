@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
 import { paragraphs } from "@/core/site/posts";
-import { SectionHeading } from "@/components/section-heading";
-import { label, labelIcon } from "@/core/site/label";
+import { LabelHeading } from "@/components/label-heading";
+import { label } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/about">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -26,7 +26,7 @@ async function About({ params }: { params: PageProps<"/[schoolCode]/about">["par
 
   return (
     <article className="mx-auto max-w-3xl">
-      <SectionHeading as="h1" icon={labelIcon(site, "about.title")} className="mb-4">{label(site, "about.title")}</SectionHeading>
+      <LabelHeading site={site} labelKey="about.title" as="h1" className="mb-4" />
       {site.settings.about ? (
         <div className="flex flex-col gap-4 leading-relaxed">
           {paragraphs(site.settings.about).map((p, i) => (

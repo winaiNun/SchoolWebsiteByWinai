@@ -1,5 +1,5 @@
 import type { Site } from "./data";
-import { resolveLabel, resolveLabelIcon, type LabelKey } from "./labels";
+import { resolveLabel, resolveLabelColor, resolveLabelIcon, type LabelKey } from "./labels";
 
 /** Text for a visitor-facing key, as this school named it (falls back to the default). */
 export function label(site: Site, key: LabelKey) {
@@ -22,4 +22,8 @@ export type NewsStatLabels = ReturnType<typeof newsStatLabels>;
 
 export function labelIcon(site: Site, key: LabelKey) {
   return resolveLabelIcon(site.settings.labels, key) ?? "hash";
+}
+
+export function labelColor(site: Site, key: LabelKey) {
+  return resolveLabelColor(site.settings.labels, key);
 }

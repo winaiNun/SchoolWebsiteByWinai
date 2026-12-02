@@ -8,7 +8,7 @@
 
 1. **ห้าม hard-code ข้อความที่ผู้เข้าชมเห็น** — ชื่อเมนู, หัวข้อ section, ชื่อหน้า (`<title>`/metadata), ปุ่ม, placeholder, ข้อความ "ยังไม่มีข้อมูล", ลิงก์ย้อนกลับ
 2. เพิ่ม key ใน `src/core/site/labels.ts` (กลุ่มใหม่ใน `LABEL_GROUPS` ถ้าเป็นโมดูลใหม่) พร้อม `default`, `where` (อธิบายตำแหน่งเป็นภาษาไทย), `max` และ `icon` ถ้าเป็นหัวข้อที่มีไอคอน
-3. ใช้ `label(site, key)` / `labelIcon(site, key)` จาก `src/core/site/label.ts` ฝั่งเซิร์ฟเวอร์; client component รับข้อความเป็น prop
+3. หัวข้อ section / หัวหน้า ใช้ `<LabelHeading site={site} labelKey="..." />` (`src/components/label-heading.tsx`) เพื่อให้ได้ข้อความ ไอคอน และสีที่โรงเรียนเลือกครบ; ข้อความอื่นใช้ `label(site, key)` จาก `src/core/site/label.ts`; client component รับข้อความเป็น prop
 4. ใช้ `{school}` ในค่าเริ่มต้นเมื่อต้องการชื่อโรงเรียน
 5. ก่อน commit ต้องผ่าน `npm run labels:check` (key ที่ใช้มีใน registry และทุก key ถูกใช้)
 6. หน้า "ข้อความ" (`/manage/labels`) แสดง key ใหม่อัตโนมัติ — ตรวจในเบราว์เซอร์ว่าแก้ข้อความ/ไอคอนแล้วหน้าเว็บเปลี่ยนจริง และคืนค่าเดิมได้

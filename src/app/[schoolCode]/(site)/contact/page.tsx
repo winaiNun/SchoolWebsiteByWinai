@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { InfoRow, SectionHeading } from "@/components/section-heading";
+import { InfoRow } from "@/components/section-heading";
+import { LabelHeading } from "@/components/label-heading";
 import { FacebookIcon } from "@/components/icons/brand-icons";
 import { AppIcon } from "@/components/icons/registry";
-import { label, labelIcon } from "@/core/site/label";
+import { label } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/contact">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -29,7 +30,7 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
 
   return (
     <div className="mx-auto max-w-3xl">
-      <SectionHeading as="h1" icon={labelIcon(site, "contact.title")} className="mb-4">{label(site, "contact.title")}</SectionHeading>
+      <LabelHeading site={site} labelKey="contact.title" as="h1" className="mb-4" />
       {empty ? (
         <p className="card p-4 opacity-70">{label(site, "contact.empty")}</p>
       ) : (

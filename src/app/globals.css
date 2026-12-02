@@ -147,3 +147,19 @@ body {
 @media (prefers-color-scheme: dark) {
   .rich-content.ProseMirror div[data-attachment] { background: #18181b; border-color: #3f3f46; border-left-color: #2563eb; }
 }
+
+/* ---- Headings (src/components/section-heading.tsx): --heading = school's chosen colour ---- */
+.site .section-heading-icon {
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+}
+.site .section-heading.has-color { color: var(--heading); }
+.site .section-heading.has-color .section-heading-icon {
+  color: var(--heading);
+  background: color-mix(in srgb, var(--heading) 14%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  /* chosen colours suit a white page; lift them so they stay readable on dark */
+  .site .section-heading.has-color,
+  .site .section-heading.has-color .section-heading-icon { color: color-mix(in srgb, var(--heading) 55%, white); }
+}
