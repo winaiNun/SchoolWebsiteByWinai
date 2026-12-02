@@ -108,7 +108,11 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
     const ext = n.attrs?.ext;
     if (typeof key !== "string" || !ATTACHMENT_KEY.test(key) || !isFileExt(ext) || !key.endsWith(`.${ext}`)) return null;
     const size = Number(n.attrs?.size);
-    return { type: "attachment", attrs: { key, ext, name: cleanFileName(String(n.attrs?.name ?? "file")), size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0 } };
+    // title = display name chosen by the writer (optional); name = original file name
+    return {
+      type: "attachment",
+      attrs: { key, ext, name: cleanFileName(String(n.attrs?.name ?? "file")), title: str(n.attrs?.title, 150) || null, size: Number.isFinite(size) && size > 0 ? Math.round(size) : 0 },
+    };
   }
   if (n.type === "embed") {
     // Only a link is stored; the iframe is rebuilt from an allowlist when rendering

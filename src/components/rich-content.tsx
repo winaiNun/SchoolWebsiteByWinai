@@ -125,6 +125,7 @@ export function RichContent({ doc, imageOffset = 0, schoolCode, texts }: { doc: 
             schoolCode={schoolCode}
             fileKey={String(n.attrs?.key ?? "")}
             name={String(n.attrs?.name ?? "file")}
+            title={n.attrs?.title ? String(n.attrs.title) : null}
             size={Number(n.attrs?.size ?? 0)}
             ext={String(n.attrs?.ext ?? "")}
             texts={texts}

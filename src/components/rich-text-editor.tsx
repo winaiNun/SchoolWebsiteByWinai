@@ -23,6 +23,8 @@ type DialogState =
   | { kind: "caption"; title: string; alt: string }
   | { kind: "embed" }
   | { kind: "embedCaption"; caption: string }
+  /** pending = just uploaded, not inserted yet (inserted on save or cancel) */
+  | { kind: "attachmentTitle"; title: string; fileName: string; pending?: { key: string; name: string; size: number; ext: string } }
   | null;
 
 /**
@@ -89,9 +91,10 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
     const data = res ? await res.json().catch(() => ({})) : {};
     setFileBusy(false);
     if (!res?.ok || !data.key) return setFileError(data.error ?? "แนบไฟล์ไม่สำเร็จ");
-    const chain = editor.chain().focus();
-    if (editor.state.selection instanceof NodeSelection) chain.setTextSelection(editor.state.selection.to);
-    chain.insertContent({ type: "attachment", attrs: { key: data.key, name: data.name, size: data.size, ext: data.ext } }).run();
+    if (editor.state.selection instanceof NodeSelection) editor.commands.setTextSelection(editor.state.selection.to);
+    // ask for a display name first; the block is inserted when the dialog closes
+    const pending = { key: data.key, name: data.name, size: data.size, ext: data.ext };
+    setDialog({ kind: "attachmentTitle", title: String(data.name).replace(/\.[^.]+$/, ""), fileName: data.name, pending });
   }
 
   return (
@@ -261,6 +264,14 @@ function Toolbar({
       {s.attachment && (
         <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
           <span className="mr-1 font-medium text-zinc-500">ไฟล์แนบ:</span>
+          <Chip
+            onClick={() => {
+              const a = editor.getAttributes("attachment");
+              openDialog({ kind: "attachmentTitle", title: (a.title as string) ?? "", fileName: (a.name as string) ?? "" });
+            }}
+          >
+            ตั้งชื่อที่แสดง
+          </Chip>
           <Chip danger onClick={() => chain().deleteSelection().run()}>ลบไฟล์แนบ</Chip>
         </div>
       )}
@@ -351,7 +362,19 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Edito
     if (!state && d.open) d.close();
   }, [state]);
 
+  const insertedRef = useRef(false);
+  /** A just-uploaded file is always inserted, even if the name dialog is cancelled. */
+  const insertPending = (title: string | null) => {
+    if (state?.kind !== "attachmentTitle" || !state.pending || insertedRef.current) return;
+    insertedRef.current = true;
+    editor.chain().focus().insertContent({ type: "attachment", attrs: { ...state.pending, title } }).run();
+  };
+  useEffect(() => {
+    insertedRef.current = false;
+  }, [state]);
+
   const done = () => {
+    insertPending(null);
     setError(null);
     setEmbedInput("");
     setDriveWarned(null);
@@ -406,6 +429,12 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Edito
       editor.chain().focus().updateAttributes("embed", { caption: caption || null }).run();
       return done();
     }
+    if (state?.kind === "attachmentTitle") {
+      const title = String(form.get("title") ?? "").trim().slice(0, 150) || null;
+      if (state.pending) insertPending(title);
+      else editor.chain().focus().updateAttributes("attachment", { title }).run();
+      return done();
+    }
     if (state?.kind === "caption") {
       const title = String(form.get("title") ?? "").trim();
       const alt = String(form.get("alt") ?? "").trim();
@@ -435,7 +464,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Edito
           className="flex flex-col gap-3 p-5"
         >
           <h2 className="text-lg font-semibold">
-            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedCaption: "คำบรรยายสื่อฝัง" }[state.kind]}
+            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedCaption: "คำบรรยายสื่อฝัง", attachmentTitle: "ชื่อไฟล์แนบที่แสดง" }[state.kind]}
           </h2>
 
           {state.kind === "link" && (
@@ -512,6 +541,16 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Edito
               คำบรรยายใต้สื่อ
               <input name="caption" autoFocus defaultValue={state.caption} className={field} />
             </label>
+          )}
+
+          {state.kind === "attachmentTitle" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                ชื่อที่ผู้อ่านเห็น
+                <input name="title" autoFocus defaultValue={state.title} maxLength={150} className={field} placeholder="เช่น ประกาศรับสมัครนักเรียน ปีการศึกษา 2570" />
+              </label>
+              <p className="text-xs text-zinc-500">ไฟล์: {state.fileName} · เว้นว่างเพื่อใช้ชื่อไฟล์เดิม · ผู้อ่านดาวน์โหลดแล้วจะได้ไฟล์ชื่อนี้</p>
+            </>
           )}
 
           {error && <p className="text-sm text-red-600">{error}</p>}

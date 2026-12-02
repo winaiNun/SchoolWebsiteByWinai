@@ -10,7 +10,7 @@ export const AttachmentNode = Node.create({
   draggable: true,
 
   addAttributes() {
-    return { key: { default: null }, name: { default: "file" }, size: { default: 0 }, ext: { default: null } };
+    return { key: { default: null }, name: { default: "file" }, title: { default: null }, size: { default: 0 }, ext: { default: null } };
   },
 
   parseHTML() {
@@ -18,8 +18,9 @@ export const AttachmentNode = Node.create({
   },
 
   renderHTML({ node }) {
-    const { name, size, ext } = node.attrs as { name: string; size: number; ext: string };
+    const { name, title, size, ext } = node.attrs as { name: string; title: string | null; size: number; ext: string };
     const type = isFileExt(ext) ? FILE_TYPES[ext].label : "ไฟล์";
-    return ["div", { "data-attachment": "" }, `ไฟล์แนบ · ${name} (${type}, ${formatFileSize(Number(size) || 0)})`];
+    const shown = title ? `${title} — ${name}` : name;
+    return ["div", { "data-attachment": "" }, `ไฟล์แนบ · ${shown} (${type}, ${formatFileSize(Number(size) || 0)})`];
   },
 });
