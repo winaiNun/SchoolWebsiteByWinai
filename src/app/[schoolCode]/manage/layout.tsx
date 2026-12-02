@@ -4,8 +4,9 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ManageNav } from "./manage-nav";
 import { ROLE_LABEL } from "@/core/auth/roles";
-import { AppIcon, type IconName } from "@/components/icons/registry";
+import type { IconName } from "@/components/icons/registry";
 
 const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
 
@@ -55,12 +56,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
           </div>
         </div>
         <nav className="mx-auto flex w-full max-w-5xl flex-wrap gap-1 px-2 pb-2 text-sm">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-              <AppIcon name={n.icon} className="h-4 w-4 opacity-70" />
-              {n.label}
-            </Link>
-          ))}
+          <ManageNav items={nav} home={base} />
           {/* phones: the header row has no room, so the switch sits at the end of the menu */}
           <span className="ml-auto flex items-center sm:hidden">
             <ThemeToggle texts={THEME_TEXTS} />
