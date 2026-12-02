@@ -1,9 +1,10 @@
 import { FILE_TYPES, formatFileSize, isFileExt } from "@/core/media/files";
 import { mediaUrl } from "@/core/site/urls";
 import { AppIcon } from "@/components/icons/registry";
+import type { CommonTexts } from "@/core/site/label";
 
 /** Download card for an attached document (PDF also opens in a new tab). */
-export function AttachmentBlock({ schoolCode, fileKey, name, size, ext }: { schoolCode: string; fileKey: string; name: string; size: number; ext: string }) {
+export function AttachmentBlock({ schoolCode, fileKey, name, size, ext, texts }: { schoolCode: string; fileKey: string; name: string; size: number; ext: string; texts: CommonTexts }) {
   if (!isFileExt(ext)) return null;
   const t = FILE_TYPES[ext];
   const url = mediaUrl(schoolCode, fileKey);
@@ -22,11 +23,11 @@ export function AttachmentBlock({ schoolCode, fileKey, name, size, ext }: { scho
       <div className="flex shrink-0 gap-2">
         {ext === "pdf" && (
           <a href={url} target="_blank" rel="noopener noreferrer" className="hidden rounded-[var(--radius)] border border-current/20 px-3 py-2 text-sm sm:inline-flex sm:items-center sm:gap-1.5" style={{ textDecoration: "none", color: "inherit" }}>
-            <AppIcon name="eye" className="h-4 w-4" /> เปิดดู
+            <AppIcon name="eye" className="h-4 w-4" /> {texts.open}
           </a>
         )}
         <a href={`${url}?dl=${encodeURIComponent(name)}`} className="btn-brand inline-flex items-center gap-1.5 px-3 py-2 text-sm" style={{ textDecoration: "none" }}>
-          <AppIcon name="download" className="h-4 w-4" /> ดาวน์โหลด
+          <AppIcon name="download" className="h-4 w-4" /> {texts.download}
         </a>
       </div>
     </div>

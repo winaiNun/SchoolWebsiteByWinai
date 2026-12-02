@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const name = site.school.name;
   return {
     title: { default: name, template: `%s | ${name}` },
-    description: site.settings.motto ?? `เว็บไซต์${name}`,
+    description: site.settings.motto ?? label(site, "nav.description"),
     manifest: site.modules.pwa ? `/${schoolCode}/manifest.webmanifest` : undefined,
     icons: { icon: `/${schoolCode}/app-icon/192`, apple: `/${schoolCode}/app-icon/180` },
     appleWebApp: site.modules.pwa ? { capable: true, title: site.settings.appShortName ?? name } : undefined,
@@ -89,10 +89,10 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
           <div className="opacity-80">
             <p className="font-medium">{school.name}</p>
             {settings.address && <p>{settings.address}</p>}
-            {settings.phone && <p>โทร {settings.phone}</p>}
+            {settings.phone && <p>{label(site, "footer.phone", { phone: settings.phone })}</p>}
           </div>
           <div className="flex items-center gap-3">
-            {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} />}
+            {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} iosHint={label(site, "pwa.iosHint")} />}
             <Link href={`/${school.code}/login`} className="opacity-70 hover:underline">
               {label(site, "footer.login")}
             </Link>

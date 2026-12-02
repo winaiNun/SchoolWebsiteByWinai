@@ -35,9 +35,9 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
         <p className="card p-4 opacity-70">{label(site, "contact.empty")}</p>
       ) : (
         <div className="card flex flex-col gap-1 p-5">
-          {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
-          {phone && <InfoRow icon="phone" label="โทรศัพท์"><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
-          {email && <InfoRow icon="mail" label="อีเมล"><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
+          {address && <InfoRow icon="location" label={label(site, "contact.address")}>{address}</InfoRow>}
+          {phone && <InfoRow icon="phone" label={label(site, "contact.phone")}><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
+          {email && <InfoRow icon="mail" label={label(site, "contact.email")}><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
           {facebookUrl && (
             <div className="flex items-start gap-3 py-1.5">
               <FacebookIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#1877f2]" />

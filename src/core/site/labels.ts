@@ -3,7 +3,8 @@
  *
  * RULE for every module: never hard-code text visitors see — add a key here and render it
  * with label(site, key). `npm run labels:check` verifies keys used in code exist here.
- * Placeholders: {school} = school name.
+ * Placeholders: {school} = school name; some texts also take values such as {count}, {q}, {host}
+ * (listed in `where`). label(site, key, { count: 3 }) fills them.
  * Main headings (entries with an icon) may also get, per school:
  *   "<key>@icon"   icon from the registry          "<key>@color"  text colour (#rrggbb)
  *   "<key>@style"  icon | image | banner           "<key>@desc"   intro text under the heading
@@ -23,6 +24,7 @@ export const LABEL_GROUPS = {
   gallery: "แกลเลอรี",
   about: "เกี่ยวกับโรงเรียน",
   contact: "ติดต่อ",
+  common: "ปุ่มและการนำทางทั่วไป",
 } as const;
 export type LabelGroup = keyof typeof LABEL_GROUPS;
 
@@ -50,6 +52,16 @@ export const LABELS = {
   "news.empty": { group: "news", default: "ยังไม่มีข่าว", where: "เมื่อยังไม่มีข่าว", max: 80 },
   "news.back": { group: "news", default: "ข่าวทั้งหมด", where: "ลิงก์กลับในหน้าอ่านข่าว", max: 40 },
   "news.newTab": { group: "news", default: "เปิดแท็บใหม่", where: "มุมการ์ดข่าวลิงก์ภายนอก", max: 30 },
+  "news.count": { group: "news", default: "แสดง {from}–{to} จาก {total} ข่าว", where: "จำนวนข่าวข้างหัวข้อ ({from} {to} {total})", max: 80 },
+  "news.countQuery": { group: "news", default: "ที่ตรงกับ “{q}”", where: "ต่อท้ายจำนวนข่าวเมื่อค้นหา ({q} = คำค้น)", max: 60 },
+  "news.notFound": { group: "news", default: "ไม่พบข่าวที่ตรงกับ “{q}” — ลองคำอื่น หรือค้นในหัวข้อและเนื้อหา", where: "เมื่อค้นหาไม่พบ ({q} = คำค้น)", max: 140 },
+  "news.searchAll": { group: "news", default: "ค้นในหัวข้อและเนื้อหา", where: "ตัวเลือกขอบเขตการค้นหา", max: 40 },
+  "news.searchTitle": { group: "news", default: "ค้นเฉพาะหัวข้อ", where: "ตัวเลือกขอบเขตการค้นหา", max: 40 },
+  "news.sortNew": { group: "news", default: "ใหม่ล่าสุด", where: "ตัวเลือกเรียงลำดับ", max: 30 },
+  "news.sortOld": { group: "news", default: "เก่าสุด", where: "ตัวเลือกเรียงลำดับ", max: 30 },
+  "news.sortPopular": { group: "news", default: "ยอดนิยม", where: "ตัวเลือกเรียงลำดับ", max: 30 },
+  "news.readAt": { group: "news", default: "อ่านต่อที่ {host}", where: "ปุ่มในหน้าข่าวลิงก์ภายนอก ({host} = ชื่อเว็บ)", max: 60 },
+  "news.external": { group: "news", default: "ลิงก์ภายนอก", where: "ป้ายข่าวลิงก์ภายนอกเมื่ออ่านชื่อเว็บไม่ได้", max: 30 },
   "news.views": { group: "news", default: "จำนวนการเข้าชม", where: "คำอธิบายไอคอนรูปตา (ชี้เมาส์ / โปรแกรมอ่านหน้าจอ)", max: 40 },
   "news.clicks": { group: "news", default: "จำนวนคลิก", where: "คำอธิบายไอคอนคลิกของข่าวลิงก์ภายนอก", max: 40 },
   "news.likes": { group: "news", default: "จำนวนถูกใจ", where: "คำอธิบายไอคอนหัวใจบนการ์ดข่าว", max: 40 },
@@ -58,13 +70,34 @@ export const LABELS = {
   // แกลเลอรี
   "gallery.title": { group: "gallery", default: "แกลเลอรีภาพ", where: "หัวหน้าแกลเลอรี + ชื่อแท็บ", max: 60, icon: "gallery" },
   "gallery.empty": { group: "gallery", default: "ยังไม่มีอัลบั้มภาพ", where: "เมื่อยังไม่มีอัลบั้ม", max: 80 },
+  "gallery.count": { group: "gallery", default: "{count} อัลบั้ม", where: "จำนวนอัลบั้มข้างหัวข้อ ({count})", max: 40 },
+  "gallery.photos": { group: "gallery", default: "{count} ภาพ", where: "จำนวนภาพในหน้าอัลบั้ม ({count})", max: 40 },
+  "gallery.photoAlt": { group: "gallery", default: "ภาพที่ {n}", where: "คำอธิบายภาพที่ไม่มีคำบรรยาย สำหรับโปรแกรมอ่านหน้าจอ ({n})", max: 40 },
   "gallery.back": { group: "gallery", default: "แกลเลอรีทั้งหมด", where: "ลิงก์กลับในหน้าอัลบั้ม", max: 40 },
   // เกี่ยวกับ / ติดต่อ
   "about.title": { group: "about", default: "เกี่ยวกับ{school}", where: "หัวหน้าเกี่ยวกับ (ชื่อแท็บใช้คำว่า ‘เกี่ยวกับเรา’ จากเมนู)", max: 120, icon: "school" },
   "about.empty": { group: "about", default: "ยังไม่มีข้อมูล", where: "เมื่อยังไม่ได้กรอกประวัติ", max: 80 },
   "contact.title": { group: "contact", default: "ติดต่อ{school}", where: "หัวหน้าติดต่อ", max: 120, icon: "phone" },
   "contact.mapButton": { group: "contact", default: "เปิดใน Google Maps", where: "ปุ่มแผนที่", max: 40 },
+  "contact.address": { group: "contact", default: "ที่อยู่", where: "ชื่อแถวที่อยู่ (หน้าแรก + หน้าติดต่อ)", max: 30 },
+  "contact.phone": { group: "contact", default: "โทรศัพท์", where: "ชื่อแถวโทรศัพท์ (หน้าแรก + หน้าติดต่อ)", max: 30 },
+  "contact.email": { group: "contact", default: "อีเมล", where: "ชื่อแถวอีเมล (หน้าแรก + หน้าติดต่อ)", max: 30 },
   "contact.empty": { group: "contact", default: "ยังไม่มีข้อมูลการติดต่อ", where: "เมื่อยังไม่ได้กรอกข้อมูลติดต่อ", max: 80 },
+  // ปุ่มและการนำทางทั่วไป
+  "nav.description": { group: "common", default: "เว็บไซต์{school}", where: "คำอธิบายเว็บใน Google / ตอนแชร์ลิงก์ (ใช้เมื่อยังไม่ได้กรอกคำขวัญ)", max: 160 },
+  "footer.phone": { group: "common", default: "โทร {phone}", where: "เบอร์โทรท้ายเว็บ ({phone})", max: 40 },
+  "common.prev": { group: "common", default: "ก่อนหน้า", where: "ปุ่มเปลี่ยนหน้า", max: 20 },
+  "common.next": { group: "common", default: "ถัดไป", where: "ปุ่มเปลี่ยนหน้า", max: 20 },
+  "common.pageOf": { group: "common", default: "หน้า {page} / {pages}", where: "เลขหน้าบนมือถือ ({page} {pages})", max: 30 },
+  "common.zoom": { group: "common", default: "ขยายภาพ", where: "ป้ายบนรูปปกข่าว", max: 20 },
+  "common.open": { group: "common", default: "เปิดดู", where: "ปุ่มเปิดไฟล์ PDF ที่แนบในข่าว", max: 20 },
+  "common.download": { group: "common", default: "ดาวน์โหลด", where: "ปุ่มดาวน์โหลดไฟล์แนบ / ไฟล์ฝัง", max: 20 },
+  "common.openNewTab": { group: "common", default: "เปิดในแท็บใหม่", where: "ลิงก์ใต้เอกสาร Google ที่ฝังในข่าว", max: 30 },
+  "common.openMaps": { group: "common", default: "เปิดใน Google Maps", where: "ลิงก์ใต้แผนที่ที่ฝังในข่าว", max: 40 },
+  "common.fbNotice": { group: "common", default: "เนื้อหานี้มาจาก Facebook ซึ่งอาจเก็บข้อมูลการเข้าชมของคุณ", where: "คำเตือนก่อนแสดงโพสต์ Facebook ที่ฝังในข่าว", max: 120 },
+  "common.fbShow": { group: "common", default: "แสดงโพสต์ Facebook", where: "ปุ่มแสดงโพสต์ Facebook", max: 40 },
+  "common.fbOpen": { group: "common", default: "เปิดใน Facebook", where: "ปุ่มเปิดโพสต์ใน Facebook", max: 40 },
+  "pwa.iosHint": { group: "common", default: "บน iPhone/iPad: แตะปุ่ม แชร์ (สี่เหลี่ยมมีลูกศรขึ้น) แล้วเลือก เพิ่มไปยังหน้าจอโฮม", where: "คำแนะนำติดตั้งแอปบน iPhone", max: 160 },
 } satisfies Record<string, Entry>;
 
 export type LabelKey = keyof typeof LABELS;
@@ -166,10 +199,15 @@ export function labelMediaKeys(overrides: LabelOverrides): string[] {
     .map(([, v]) => v as string);
 }
 
-/** Resolve a label for one school (override > default), filling {school}. */
-export function resolveLabel(overrides: LabelOverrides, key: LabelKey, schoolName: string): string {
-  const text = overrides[key] ?? LABELS[key].default;
-  return text.replaceAll("{school}", schoolName);
+/** Fill {name} placeholders; unknown ones stay as typed so they can be filled later. */
+export function fillLabel(text: string, vars: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+/** Resolve a label for one school (override > default), filling {school} and any given values. */
+export function resolveLabel(overrides: LabelOverrides, key: LabelKey, schoolName: string, vars?: Record<string, string | number>): string {
+  const text = (overrides[key] ?? LABELS[key].default).replaceAll("{school}", schoolName);
+  return vars ? fillLabel(text, vars) : text;
 }
 
 export function resolveLabelIcon(overrides: LabelOverrides, key: LabelKey): IconName | null {

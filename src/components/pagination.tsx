@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { CommonTexts } from "@/core/site/label";
+import { fillLabel } from "@/core/site/labels";
 
 /** Page numbers to show: always first/last, a window around the current page, gaps as null. */
 export function pageWindow(current: number, total: number, radius = 1): (number | null)[] {
@@ -19,7 +21,7 @@ const base = "flex h-10 min-w-10 items-center justify-center rounded-[var(--radi
  * Link-based pagination (works without JavaScript and is crawlable).
  * Mobile shows prev/next with "page x of y"; wider screens add page numbers.
  */
-export function Pagination({ page, totalPages, hrefFor }: { page: number; totalPages: number; hrefFor: (page: number) => string }) {
+export function Pagination({ page, totalPages, hrefFor, texts }: { page: number; totalPages: number; hrefFor: (page: number) => string; texts: CommonTexts }) {
   if (totalPages <= 1) return null;
   const prev = page > 1 ? hrefFor(page - 1) : null;
   const next = page < totalPages ? hrefFor(page + 1) : null;
@@ -45,10 +47,10 @@ export function Pagination({ page, totalPages, hrefFor }: { page: number; totalP
 
   return (
     <nav aria-label="เลือกหน้า" className="mt-8 flex items-center justify-between gap-2 sm:justify-center">
-      {arrow(prev, "ก่อนหน้า", "prev")}
+      {arrow(prev, texts.prev, "prev")}
 
       <span className="text-sm opacity-70 sm:hidden">
-        หน้า {page} / {totalPages}
+        {fillLabel(texts.pageOf, { page, pages: totalPages })}
       </span>
 
       <ol className="hidden items-center gap-1.5 sm:flex">
@@ -73,7 +75,7 @@ export function Pagination({ page, totalPages, hrefFor }: { page: number; totalP
         )}
       </ol>
 
-      {arrow(next, "ถัดไป", "next")}
+      {arrow(next, texts.next, "next")}
     </nav>
   );
 }

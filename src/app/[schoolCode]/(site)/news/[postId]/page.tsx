@@ -11,7 +11,7 @@ import { RichContent } from "@/components/rich-content";
 import { docImages, sanitizeDoc } from "@/core/content/doc";
 import { PostStats } from "@/components/post-stats";
 import { AppIcon } from "@/components/icons/registry";
-import { label, newsStatLabels } from "@/core/site/label";
+import { commonTexts, label, newsStatLabels } from "@/core/site/label";
 
 type Params = PageProps<"/[schoolCode]/news/[postId]">["params"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -48,6 +48,7 @@ async function PostContent({ params }: { params: Params }) {
   const found = await getPost(schoolCode, postId);
   if (!found) notFound();
   const { post } = found;
+  const texts = commonTexts(found.site);
 
   // Re-sanitize on read too: stored JSON is never rendered unchecked
   const doc = post.content ? sanitizeDoc(post.content, schoolCode) : null;
@@ -65,10 +66,10 @@ async function PostContent({ params }: { params: Params }) {
           <p className="text-sm opacity-60">{thaiDate(post.publishedAt)}</p>
           <PostStats statsUrl={`/${schoolCode}/news/${post.id}/stats`} postId={post.id} initial={{ views: post.viewCount, likes: post.likeCount }} labels={newsStatLabels(found.site)} />
         </div>
-        {cover[0] && <ZoomImage index={0} src={cover[0].src} alt={post.title} className="card mt-4" badge />}
+        {cover[0] && <ZoomImage index={0} src={cover[0].src} alt={post.title} className="card mt-4" badge={texts.zoom} />}
         <div className="mt-5">
           {doc ? (
-            <RichContent doc={doc} imageOffset={cover.length} schoolCode={schoolCode} />
+            <RichContent doc={doc} imageOffset={cover.length} schoolCode={schoolCode} texts={texts} />
           ) : (
             <div className="rich-content">
               {paragraphs(post.body).map((p, i) => (
@@ -87,7 +88,15 @@ async function PostContent({ params }: { params: Params }) {
             rel="noopener noreferrer nofollow"
             className="btn-brand mt-6 inline-flex items-center gap-2 px-5 py-2.5 font-medium"
           >
-            <AppIcon name="external" className="h-5 w-5" /> อ่านต่อที่ {(() => { try { return new URL(post.externalUrl).hostname.replace(/^www\./, ""); } catch { return "ลิงก์ภายนอก"; } })()}
+            <AppIcon name="external" className="h-5 w-5" /> {label(found.site, "news.readAt", {
+              host: (() => {
+                try {
+                  return new URL(post.externalUrl).hostname.replace(/^www\./, "");
+                } catch {
+                  return label(found.site, "news.external");
+                }
+              })(),
+            })}
           </a>
         )}
       </article>

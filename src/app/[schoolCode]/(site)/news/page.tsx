@@ -8,7 +8,7 @@ import { NewsCard, NewsGrid } from "@/components/news-card";
 import { NewsFilters } from "@/components/news-filters";
 import { Pagination } from "@/components/pagination";
 import { LabelHeading } from "@/components/label-heading";
-import { label, newsStatLabels } from "@/core/site/label";
+import { commonTexts, label, newsStatLabels } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/news">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -74,16 +74,25 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
         action={
           total > 0 && (
             <p className="text-sm opacity-70">
-              แสดง {fmt.format(from)}–{fmt.format(to)} จาก {fmt.format(total)} ข่าว{query.q ? ` ที่ตรงกับ “${query.q}”` : ""}
+              {label(site, "news.count", { from: fmt.format(from), to: fmt.format(to), total: fmt.format(total) })}
+              {query.q ? ` ${label(site, "news.countQuery", { q: query.q })}` : ""}
             </p>
           )
         }
       />
 
-      <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} placeholder={label(site, "news.search")} />
+      <NewsFilters q={query.q ?? ""} titleOnly={query.titleOnly ?? false} sort={query.sort ?? "new"} texts={{
+          placeholder: label(site, "news.search"),
+          searchAll: label(site, "news.searchAll"),
+          searchTitle: label(site, "news.searchTitle"),
+          sortNew: label(site, "news.sortNew"),
+          sortOld: label(site, "news.sortOld"),
+          sortPopular: label(site, "news.sortPopular"),
+        }}
+      />
 
       {total === 0 ? (
-        <p className="card p-8 text-center opacity-70">{query.q ? `ไม่พบข่าวที่ตรงกับ “${query.q}” — ลองคำอื่น หรือค้นในหัวข้อและเนื้อหา` : label(site, "news.empty")}</p>
+        <p className="card p-8 text-center opacity-70">{query.q ? label(site, "news.notFound", { q: query.q }) : label(site, "news.empty")}</p>
       ) : (
         <NewsGrid cols={grid.cols}>
           {posts.map((p) => (
@@ -92,7 +101,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
         </NewsGrid>
       )}
 
-      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
+      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} texts={commonTexts(site)} />
     </div>
   );
 }

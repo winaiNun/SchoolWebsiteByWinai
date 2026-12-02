@@ -40,7 +40,7 @@ async function Album({ params }: { params: Params }) {
   const found = await load(schoolCode, albumId);
   if (!found) notFound();
   const { album } = found;
-  const images = album.photos.map((p, i) => ({ src: mediaUrl(schoolCode, p.key), alt: p.caption || `${album.title} — ภาพที่ ${i + 1}` }));
+  const images = album.photos.map((p, i) => ({ src: mediaUrl(schoolCode, p.key), alt: p.caption || `${album.title} — ${label(found.site, "gallery.photoAlt", { n: i + 1 })}` }));
 
   return (
     <LightboxGroup images={images}>
@@ -52,7 +52,7 @@ async function Album({ params }: { params: Params }) {
         {album.eventDate && (
           <span className="inline-flex items-center gap-1"><AppIcon name="calendar" className="h-4 w-4" /> {thaiEventDate.format(album.eventDate)}</span>
         )}
-        <span className="inline-flex items-center gap-1"><AppIcon name="gallery" className="h-4 w-4" /> {album.photos.length} ภาพ</span>
+        <span className="inline-flex items-center gap-1"><AppIcon name="gallery" className="h-4 w-4" /> {label(found.site, "gallery.photos", { count: album.photos.length })}</span>
       </p>
       {album.description && <p className="mt-3 max-w-3xl leading-relaxed">{album.description}</p>}
 

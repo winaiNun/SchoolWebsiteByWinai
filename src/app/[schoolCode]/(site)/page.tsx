@@ -135,9 +135,9 @@ function ContactPreview({ site }: { site: Site }) {
     <section className="card p-5">
       <LabelHeading site={site} labelKey="home.contact.title" />
       <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-3">
-        {address && <InfoRow icon="location" label="ที่อยู่">{address}</InfoRow>}
-        {phone && <InfoRow icon="phone" label="โทรศัพท์"><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
-        {email && <InfoRow icon="mail" label="อีเมล"><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
+        {address && <InfoRow icon="location" label={label(site, "contact.address")}>{address}</InfoRow>}
+        {phone && <InfoRow icon="phone" label={label(site, "contact.phone")}><a href={`tel:${phone}`} className="underline">{phone}</a></InfoRow>}
+        {email && <InfoRow icon="mail" label={label(site, "contact.email")}><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
       </div>
     </section>
   );

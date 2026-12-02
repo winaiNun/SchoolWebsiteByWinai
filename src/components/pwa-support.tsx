@@ -12,7 +12,7 @@ function detectDevice() {
 }
 
 /** Registers the school-scoped service worker and offers "install app". */
-export function PwaSupport({ schoolCode, label }: { schoolCode: string; label: string }) {
+export function PwaSupport({ schoolCode, label, iosHint }: { schoolCode: string; label: string; iosHint: string }) {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const device = useSyncExternalStore(noopSubscribe, detectDevice, () => null);
@@ -53,7 +53,7 @@ export function PwaSupport({ schoolCode, label }: { schoolCode: string; label: s
       </button>
       {showIosHint && (
         <p className="card absolute bottom-full right-0 mb-2 w-64 p-3 text-xs shadow-lg">
-          บน iPhone/iPad: แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น) แล้วเลือก <b>เพิ่มไปยังหน้าจอโฮม</b>
+          {iosHint}
         </p>
       )}
     </div>

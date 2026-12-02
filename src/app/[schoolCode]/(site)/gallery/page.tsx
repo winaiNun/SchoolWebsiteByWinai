@@ -6,7 +6,7 @@ import { ALBUM_PAGE_SIZE, countPublishedAlbums, getPublishedAlbums } from "@/cor
 import { AlbumCard } from "@/components/album-card";
 import { Pagination } from "@/components/pagination";
 import { LabelHeading } from "@/components/label-heading";
-import { label } from "@/core/site/label";
+import { commonTexts, label } from "@/core/site/label";
 
 export async function generateMetadata({ params }: PageProps<"/[schoolCode]/gallery">): Promise<Metadata> {
   const site = await getSite((await params).schoolCode);
@@ -43,7 +43,7 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
         labelKey="gallery.title"
         as="h1"
         className="mb-6"
-        action={total > 0 && <p className="text-sm opacity-70">{total} อัลบั้ม</p>}
+        action={total > 0 && <p className="text-sm opacity-70">{label(site, "gallery.count", { count: total })}</p>}
       />
       {total === 0 ? (
         <p className="card p-6 text-center opacity-70">{label(site, "gallery.empty")}</p>
@@ -54,7 +54,7 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
           ))}
         </div>
       )}
-      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
+      <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} texts={commonTexts(site)} />
     </div>
   );
 }

@@ -8,7 +8,9 @@ import { AppIcon } from "@/components/icons/registry";
  * Live news search: results update while typing (debounced), no submit button.
  * State lives in the URL (?q=&in=&sort=) so results are shareable and the back button works.
  */
-export function NewsFilters({ q, titleOnly, sort, placeholder }: { q: string; titleOnly: boolean; sort: string; placeholder: string }) {
+export type NewsFilterTexts = { placeholder: string; searchAll: string; searchTitle: string; sortNew: string; sortOld: string; sortPopular: string };
+
+export function NewsFilters({ q, titleOnly, sort, texts }: { q: string; titleOnly: boolean; sort: string; texts: NewsFilterTexts }) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState(q);
@@ -44,7 +46,7 @@ export function NewsFilters({ q, titleOnly, sort, placeholder }: { q: string; ti
           type="search"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={placeholder}
+          placeholder={texts.placeholder}
           className={`${field} w-full pl-9 pr-9 text-base`}
           autoComplete="off"
         />
@@ -52,13 +54,13 @@ export function NewsFilters({ q, titleOnly, sort, placeholder }: { q: string; ti
       </label>
       <div className="flex gap-2">
         <select value={inTitle ? "title" : "all"} onChange={(e) => setInTitle(e.target.value === "title")} className={field} aria-label="ค้นใน">
-          <option value="all">ค้นในหัวข้อและเนื้อหา</option>
-          <option value="title">ค้นเฉพาะหัวข้อ</option>
+          <option value="all">{texts.searchAll}</option>
+          <option value="title">{texts.searchTitle}</option>
         </select>
         <select value={order} onChange={(e) => setOrder(e.target.value)} className={field} aria-label="เรียงตาม">
-          <option value="new">ใหม่ล่าสุด</option>
-          <option value="old">เก่าสุด</option>
-          <option value="popular">ยอดนิยม</option>
+          <option value="new">{texts.sortNew}</option>
+          <option value="old">{texts.sortOld}</option>
+          <option value="popular">{texts.sortPopular}</option>
         </select>
       </div>
     </div>

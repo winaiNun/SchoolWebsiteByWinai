@@ -39,7 +39,7 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
         <NewsCover schoolCode={schoolCode} coverKey={post.coverKey} title={post.title} className="transition-transform duration-300 group-hover:scale-[1.03]" />
         {external && (
           <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white backdrop-blur">
-            <AppIcon name="external" className="h-3 w-3" /> {hostOf(post.externalUrl!) || "ลิงก์ภายนอก"}
+            <AppIcon name="external" className="h-3 w-3" /> {hostOf(post.externalUrl!) || labels.external}
           </span>
         )}
       </div>

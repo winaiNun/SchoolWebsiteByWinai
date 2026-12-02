@@ -2,8 +2,8 @@ import type { Site } from "./data";
 import { resolveHeadingLook, resolveLabel, resolveLabelColor, resolveLabelIcon, type LabelKey } from "./labels";
 
 /** Text for a visitor-facing key, as this school named it (falls back to the default). */
-export function label(site: Site, key: LabelKey) {
-  return resolveLabel(site.settings.labels, key, site.school.name);
+export function label(site: Site, key: LabelKey, vars?: Record<string, string | number>) {
+  return resolveLabel(site.settings.labels, key, site.school.name, vars);
 }
 
 /** Icon for a heading key, as this school chose it. */
@@ -11,6 +11,7 @@ export function label(site: Site, key: LabelKey) {
 export function newsStatLabels(site: Site) {
   return {
     newTab: label(site, "news.newTab"),
+    external: label(site, "news.external"),
     views: label(site, "news.views"),
     clicks: label(site, "news.clicks"),
     likes: label(site, "news.likes"),
@@ -31,3 +32,21 @@ export function labelColor(site: Site, key: LabelKey) {
 export function headingLook(site: Site, key: LabelKey) {
   return resolveHeadingLook(site.settings.labels, key);
 }
+
+/** Shared button/navigation texts for components that are reused across modules (placeholders kept). */
+export function commonTexts(site: Site) {
+  return {
+    prev: label(site, "common.prev"),
+    next: label(site, "common.next"),
+    pageOf: label(site, "common.pageOf"),
+    zoom: label(site, "common.zoom"),
+    open: label(site, "common.open"),
+    download: label(site, "common.download"),
+    openNewTab: label(site, "common.openNewTab"),
+    openMaps: label(site, "common.openMaps"),
+    fbNotice: label(site, "common.fbNotice"),
+    fbShow: label(site, "common.fbShow"),
+    fbOpen: label(site, "common.fbOpen"),
+  };
+}
+export type CommonTexts = ReturnType<typeof commonTexts>;
