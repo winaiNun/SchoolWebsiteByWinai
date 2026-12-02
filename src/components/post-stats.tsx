@@ -74,7 +74,7 @@ export function PostStats({ statsUrl, postId, initial, labels }: { statsUrl: str
         title={stats.liked ? labels.liked : labels.like}
         className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors ${
           stats.liked
-            ? "border-rose-500 bg-rose-50 text-rose-600 dark:bg-rose-950"
+            ? "border-rose-500 bg-rose-50 text-rose-600 dark:text-rose-400 dark:bg-rose-950"
             : "border-black/15 hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
         }`}
       >

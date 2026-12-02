@@ -37,8 +37,8 @@ export function CreateSchoolForm() {
         >
           {pending ? "กำลังบันทึก…" : "เพิ่มโรงเรียน"}
         </button>
-        {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-        {state.ok && <p className="text-sm text-green-700">{state.ok}</p>}
+        {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+        {state.ok && <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>}
       </div>
     </form>
   );

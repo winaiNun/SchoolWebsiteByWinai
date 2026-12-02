@@ -33,10 +33,10 @@ async function GalleryAdmin({ params, searchParams }: PageProps<"/[schoolCode]/m
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-2">
-        <AppIcon name="gallery" className="h-6 w-6 text-blue-700" />
+        <AppIcon name="gallery" className="h-6 w-6 text-blue-700 dark:text-blue-400" />
         <h1 className="text-xl font-bold">แกลเลอรีภาพ</h1>
       </div>
-      {deleted && <p className="rounded-md bg-green-50 p-3 text-sm text-green-800">ลบอัลบั้มแล้ว</p>}
+      {deleted && <p className="rounded-md bg-green-50 p-3 text-sm text-green-800 dark:text-green-300">ลบอัลบั้มแล้ว</p>}
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="mb-3 font-semibold">สร้างอัลบั้มใหม่</h2>
@@ -66,7 +66,7 @@ async function GalleryAdmin({ params, searchParams }: PageProps<"/[schoolCode]/m
                       {a.eventDate && <span>{thaiEventDate.format(a.eventDate)}</span>}
                       <span>{a._count.photos} รูป</span>
                       {a.driveFolderId && <span className="inline-flex items-center gap-0.5"><AppIcon name="folder" className="h-3 w-3" /> Drive</span>}
-                      <span className={`ml-auto rounded-full px-2 py-0.5 ${a.status === "PUBLISHED" ? "bg-green-100 text-green-800" : "bg-zinc-100 text-zinc-600"}`}>
+                      <span className={`ml-auto rounded-full px-2 py-0.5 ${a.status === "PUBLISHED" ? "bg-green-100 text-green-800 dark:text-green-300" : "bg-zinc-100 text-zinc-600"}`}>
                         {a.status === "PUBLISHED" ? "เผยแพร่" : "ร่าง"}
                       </span>
                     </p>

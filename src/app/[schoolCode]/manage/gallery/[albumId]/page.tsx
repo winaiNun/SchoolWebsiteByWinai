@@ -34,11 +34,11 @@ async function AlbumEdit({ params }: { params: Params }) {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={`/${schoolCode}/manage/gallery`} className="inline-flex items-center gap-1 text-sm text-blue-700 underline">
+        <Link href={`/${schoolCode}/manage/gallery`} className="inline-flex items-center gap-1 text-sm text-blue-700 dark:text-blue-400 underline">
           <AppIcon name="back" className="h-4 w-4" /> แกลเลอรี
         </Link>
         {album.status === "PUBLISHED" && (
-          <Link href={`/${schoolCode}/gallery/${album.id}`} className="inline-flex items-center gap-1 text-sm text-blue-700 underline">
+          <Link href={`/${schoolCode}/gallery/${album.id}`} className="inline-flex items-center gap-1 text-sm text-blue-700 dark:text-blue-400 underline">
             <AppIcon name="external" className="h-4 w-4" /> ดูบนเว็บไซต์
           </Link>
         )}
@@ -104,7 +104,7 @@ async function AlbumEdit({ params }: { params: Params }) {
       <form action={deleteAlbum} className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <input type="hidden" name="schoolCode" value={schoolCode} />
         <input type="hidden" name="albumId" value={album.id} />
-        <ConfirmButton message="ลบอัลบั้มนี้และรูปทั้งหมดถาวร? กู้คืนไม่ได้" className="text-sm text-red-700 underline">
+        <ConfirmButton message="ลบอัลบั้มนี้และรูปทั้งหมดถาวร? กู้คืนไม่ได้" className="text-sm text-red-700 dark:text-red-400 underline">
           ลบอัลบั้มนี้
         </ConfirmButton>
       </form>

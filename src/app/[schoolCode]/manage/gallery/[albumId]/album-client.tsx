@@ -39,8 +39,8 @@ export function AlbumForm({ schoolCode, album, isAdmin }: { schoolCode: string; 
         <button disabled={pending} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
           {pending ? "กำลังบันทึก…" : "บันทึก"}
         </button>
-        {state.error && <span className="text-sm text-red-600">{state.error}</span>}
-        {state.ok && <span className="text-sm text-green-700">{state.ok}</span>}
+        {state.error && <span className="text-sm text-red-600 dark:text-red-400">{state.error}</span>}
+        {state.ok && <span className="text-sm text-green-700 dark:text-green-400">{state.ok}</span>}
       </div>
     </form>
   );
@@ -105,7 +105,7 @@ export function MultiPhotoUploader({ schoolCode, albumId }: { schoolCode: string
         </div>
       )}
       {progress && !busy && (
-        <p className="text-sm text-green-700">
+        <p className="text-sm text-green-700 dark:text-green-400">
           ✓ เพิ่ม {progress.saved} รูป · รวม {formatBytes(progress.savedBytes)}
           {progress.originalBytes > progress.savedBytes && ` (จากไฟล์เดิม ${formatBytes(progress.originalBytes)})`}
         </p>
@@ -163,11 +163,11 @@ export function DrivePanel({ schoolCode, albumId, folderId, syncedAt, hasKey }: 
           </button>
         )}
       </form>
-      {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state.ok && <p className="text-sm text-green-700">{state.ok}</p>}
-      {syncMsg?.error && <p className="text-sm text-red-600">{syncMsg.error}</p>}
-      {syncMsg?.ok && <p className="text-sm text-green-700">✓ {syncMsg.ok}</p>}
-      {!hasKey && <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">แพลตฟอร์มยังไม่ได้ตั้ง GOOGLE_API_KEY จึงยังซิงก์จาก Drive ไม่ได้ (ติดต่อแอดมินใหญ่)</p>}
+      {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+      {state.ok && <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>}
+      {syncMsg?.error && <p className="text-sm text-red-600 dark:text-red-400">{syncMsg.error}</p>}
+      {syncMsg?.ok && <p className="text-sm text-green-700 dark:text-green-400">✓ {syncMsg.ok}</p>}
+      {!hasKey && <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800 dark:text-amber-300">แพลตฟอร์มยังไม่ได้ตั้ง GOOGLE_API_KEY จึงยังซิงก์จาก Drive ไม่ได้ (ติดต่อแอดมินใหญ่)</p>}
       <ol className="list-decimal space-y-0.5 pl-5 text-xs text-zinc-500">
         <li>ใน Google Drive คลิกขวาที่โฟลเดอร์ → แชร์ → การเข้าถึงทั่วไป: &quot;ทุกคนที่มีลิงก์&quot; (ผู้มีสิทธิ์อ่าน)</li>
         <li>คัดลอกลิงก์โฟลเดอร์มาวาง แล้วกด &quot;ซิงก์จาก Drive&quot; — ระบบคัดลอกรูปที่ย่อแล้วมาเก็บ เพิ่มรูปใน Drive แล้วกดซิงก์ใหม่ได้</li>

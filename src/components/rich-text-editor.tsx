@@ -114,8 +114,8 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
           if (f) void attachFile(f);
         }}
       />
-      {fileError && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{fileError}</p>}
-      {upload.error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{upload.error}</p>}
+      {fileError && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:text-red-400">{fileError}</p>}
+      {upload.error && <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:text-red-400">{upload.error}</p>}
       {upload.notice && !upload.error && <p className="border-b border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200">✓ แทรกรูปแล้ว {upload.notice}</p>}
       {upload.ui}
       <EditorContent editor={editor} />
@@ -553,7 +553,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl }: { editor: Edito
             </>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="mt-1 flex justify-end gap-2">
             <button type="button" onClick={() => ref.current?.close()} className="rounded-md px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
               ยกเลิก

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { CreateSchoolForm } from "./create-school-form";
 
 const STATUS_LABEL = { ACTIVE: "ใช้งาน", GRACE: "ผ่อนผัน", SUSPENDED: "ระงับ" } as const;
@@ -31,6 +32,7 @@ async function AdminContent() {
         </div>
         <div className="flex items-center gap-3">
           <Link href="/admin/icons" className="text-sm text-blue-700 underline dark:text-blue-400">คลังไอคอน</Link>
+          <ThemeToggle texts={{ title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" }} />
           <SignOutButton redirectTo="/admin/login" />
         </div>
       </header>

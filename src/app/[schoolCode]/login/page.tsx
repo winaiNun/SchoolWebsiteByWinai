@@ -67,7 +67,7 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
       <section className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-sm">
           <div className="mb-6">
-            <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand)]">
+            <span aria-hidden className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand)_14%,transparent)] text-[var(--brand-text,var(--brand))]">
               <AppIcon name="lock" className="h-6 w-6" />
             </span>
             <h2 className="text-2xl font-bold">เข้าสู่ระบบ</h2>

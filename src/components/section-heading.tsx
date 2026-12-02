@@ -24,7 +24,7 @@ export function SectionHeading({ icon, image, children, as: Tag = "h2", classNam
 export function InfoRow({ icon, label, children }: { icon: IconName; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3 py-1.5">
-      <AppIcon name={icon} className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand)]" />
+      <AppIcon name={icon} className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-text,var(--brand))]" />
       <div className="min-w-0">
         <div className="text-xs opacity-60">{label}</div>
         <div className="break-words">{children}</div>

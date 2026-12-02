@@ -47,7 +47,7 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
         <p className="inline-flex items-center gap-1 text-xs opacity-60">
           <AppIcon name="calendar" className="h-3.5 w-3.5" /> {thaiDate(post.publishedAt)}
         </p>
-        <h3 className={`mt-1.5 line-clamp-2 font-semibold leading-snug transition-colors group-hover:text-[var(--brand)] ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
+        <h3 className={`mt-1.5 line-clamp-2 font-semibold leading-snug transition-colors group-hover:text-[var(--brand-text,var(--brand))] ${compact ? "text-[0.95rem]" : ""}`}>{post.title}</h3>
         {post.body && <p className={`mt-1 line-clamp-2 opacity-75 ${compact ? "text-[0.8125rem]" : "text-sm"}`}>{excerpt(post.body, 120)}</p>}
         <p className="mt-auto flex gap-3 pt-3 text-xs opacity-60">
           <span className="inline-flex items-center gap-1" title={external ? labels.clicks : labels.views}>

@@ -154,8 +154,8 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
         <button disabled={pending} className="rounded-md bg-blue-700 px-5 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
           {pending ? "กำลังบันทึก…" : "บันทึกการตั้งค่า"}
         </button>
-        {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-        {state.ok && <p className="text-sm text-green-700">{state.ok}</p>}
+        {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+        {state.ok && <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>}
       </div>
     </form>
   );
@@ -221,7 +221,7 @@ function FooterLinksEditor({ initial }: { initial: FooterLink[] }) {
         <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <input value={l.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="ชื่อ เช่น สพฐ." maxLength={60} className={`${field} w-full sm:w-48`} aria-label="ชื่อหน่วยงาน" />
           <input value={l.url} onChange={(e) => update(i, { url: e.target.value })} placeholder="https://" type="url" className={`${field} min-w-0 flex-1`} aria-label="ลิงก์" />
-          <button type="button" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="rounded-md px-2 py-2 text-sm text-red-700 hover:bg-red-50 dark:hover:bg-red-950">
+          <button type="button" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="rounded-md px-2 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950">
             ลบ
           </button>
         </div>

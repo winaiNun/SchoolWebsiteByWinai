@@ -7,7 +7,8 @@ import { contrastText } from "@/core/site/themes";
 import { SchoolLogo } from "@/components/school-logo";
 import { FacebookIcon } from "@/components/icons/brand-icons";
 import { PwaSupport } from "@/components/pwa-support";
-import { label } from "@/core/site/label";
+import { label, themeTexts } from "@/core/site/label";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { SiteNav, type NavItem } from "@/components/site-nav";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { AppIcon } from "@/components/icons/registry";
@@ -71,7 +72,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
               {settings.motto && <span className="block truncate text-xs opacity-75 sm:text-sm">{settings.motto}</span>}
             </span>
           </Link>
-          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} />
+          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
         </div>
       </header>
 
@@ -88,7 +89,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
         // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
         <Link
           href={`/${school.code}/manage`}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-full bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-amber-600"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-full bg-amber-700 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-amber-800"
         >
           <AppIcon name="settings" className="h-4 w-4" /> ทดสอบ: เข้าหลังบ้าน
         </Link>
@@ -119,6 +120,7 @@ function TopBar({ site }: { site: Site }) {
             <FacebookIcon className="h-4 w-4" />
           </a>
         )}
+        <ThemeToggle texts={themeTexts(site)} tone="onDark" />
         <Link href={`/${school.code}/login`} className="inline-flex items-center gap-1.5 hover:underline">
           <AppIcon name="login" className="h-3.5 w-3.5" /> {label(site, "footer.login")}
         </Link>

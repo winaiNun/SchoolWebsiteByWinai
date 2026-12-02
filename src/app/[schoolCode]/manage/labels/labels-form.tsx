@@ -98,7 +98,7 @@ export function LabelsForm({
         <ColorPalette value={allColor} onChange={(c) => set(ALL_HEADINGS_COLOR, c)} fallbackLabel="สีธีม" fallbackColor={brandColor} />
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="text-xs text-zinc-500">ตัวอย่าง:</span>
-          <span className="flex items-center gap-2 text-lg font-bold" style={{ color: allColor || brandColor }}>
+          <span className="preview-color flex items-center gap-2 text-lg font-bold" style={{ "--c": allColor || brandColor } as React.CSSProperties}>
             <span className="flex h-8 w-8 items-center justify-center rounded-md" style={{ background: `color-mix(in srgb, ${allColor || brandColor} 14%, transparent)` }}>
               <AppIcon name="news" className="h-4 w-4" />
             </span>
@@ -220,8 +220,8 @@ export function LabelsForm({
         <button disabled={pending} className="rounded-md bg-blue-700 px-5 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
           {pending ? "กำลังบันทึก…" : "บันทึกข้อความ"}
         </button>
-        {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-        {state.ok && <p className="text-sm text-green-700">{state.ok}</p>}
+        {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+        {state.ok && <p className="text-sm text-green-700 dark:text-green-400">{state.ok}</p>}
       </div>
     </form>
   );
@@ -309,8 +309,8 @@ function HeadingCard({
               aria-label="เปลี่ยนไอคอนหัวข้อ"
               aria-expanded={iconOpen}
               title="เปลี่ยนไอคอน"
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border ${values[`${k}@icon`] ? "border-blue-600" : "border-zinc-300 dark:border-zinc-700"}`}
-              style={{ color, background: `color-mix(in srgb, ${color} 12%, transparent)` }}
+              className={`preview-color flex h-10 w-10 shrink-0 items-center justify-center rounded-md border ${values[`${k}@icon`] ? "border-blue-600" : "border-zinc-300 dark:border-zinc-700"}`}
+              style={{ "--c": color, background: `color-mix(in srgb, ${color} 12%, transparent)` } as React.CSSProperties}
             >
               <AppIcon name={icon} className="h-5 w-5" />
             </button>
@@ -405,7 +405,7 @@ function HeadingCard({
           </div>
         ) : (
           <div>
-            <span className="flex items-center gap-2.5 text-xl font-bold" style={{ color }}>
+            <span className="preview-color flex items-center gap-2.5 text-xl font-bold" style={{ "--c": color } as React.CSSProperties}>
               {style === "image" && image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- our own media
                 <img src={mediaUrl(schoolCode, image)} alt="" className="h-10 w-10 rounded-md object-contain" />

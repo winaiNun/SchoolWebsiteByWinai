@@ -70,7 +70,7 @@ async function EditPost({ params }: { params: Params }) {
         <form action={deletePost} className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
           <input type="hidden" name="schoolCode" value={schoolCode} />
           <input type="hidden" name="postId" value={post.id} />
-          <ConfirmButton message="ลบข่าวนี้ถาวร? กู้คืนไม่ได้" className="text-sm text-red-700 underline">ลบข่าวนี้</ConfirmButton>
+          <ConfirmButton message="ลบข่าวนี้ถาวร? กู้คืนไม่ได้" className="text-sm text-red-700 dark:text-red-400 underline">ลบข่าวนี้</ConfirmButton>
         </form>
       )}
     </div>

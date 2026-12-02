@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { AppIcon, type IconName } from "@/components/icons/registry";
 
@@ -45,6 +46,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
             <Link href={`/${school.code}`} className="text-sm text-blue-700 underline dark:text-blue-400">
               ดูเว็บไซต์
             </Link>
+            <ThemeToggle texts={{ title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" }} className="hidden sm:inline-flex" />
             <SignOutButton redirectTo={`/${school.code}/login`} />
           </div>
         </div>

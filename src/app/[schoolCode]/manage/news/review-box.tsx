@@ -14,7 +14,7 @@ export function ReviewBox({ schoolCode, postId }: { schoolCode: string; postId: 
         หมายเหตุถึงผู้เขียน (จำเป็นเมื่อส่งกลับแก้ไข)
         <textarea name="note" rows={2} className="rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
       </label>
-      {state.error && <p className="text-sm text-red-700">{state.error}</p>}
+      {state.error && <p className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
       <div className="flex gap-2">
         <button name="decision" value="approve" disabled={pending} className="rounded-md bg-green-700 px-4 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60">
           อนุมัติและเผยแพร่

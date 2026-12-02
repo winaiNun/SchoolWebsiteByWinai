@@ -22,7 +22,7 @@ export function CreateAlbumForm({ schoolCode }: { schoolCode: string }) {
       <button disabled={pending} className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
         {pending ? "กำลังสร้าง…" : "สร้างอัลบั้ม"}
       </button>
-      {state.error && <p className="w-full text-sm text-red-600">{state.error}</p>}
+      {state.error && <p className="w-full text-sm text-red-600 dark:text-red-400">{state.error}</p>}
     </form>
   );
 }

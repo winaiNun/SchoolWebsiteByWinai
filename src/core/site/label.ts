@@ -50,3 +50,13 @@ export function commonTexts(site: Site) {
   };
 }
 export type CommonTexts = ReturnType<typeof commonTexts>;
+
+/** Texts for the light / dark / follow-device switch. */
+export function themeTexts(site: Site) {
+  return {
+    title: label(site, "theme.title"),
+    light: label(site, "theme.light"),
+    dark: label(site, "theme.dark"),
+    system: label(site, "theme.system"),
+  };
+}

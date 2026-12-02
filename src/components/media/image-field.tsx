@@ -55,13 +55,13 @@ export function ImageField({
           {busy ? "กำลังประมวลผล…" : value ? "เปลี่ยนรูป" : "เลือกรูป"}
         </button>
         {value && !busy && (
-          <button type="button" onClick={() => setValue(null)} className="rounded-md px-3 py-1.5 text-red-700 hover:bg-red-50 dark:hover:bg-red-950">
+          <button type="button" onClick={() => setValue(null)} className="rounded-md px-3 py-1.5 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950">
             ลบรูป
           </button>
         )}
         {notice && <span className="text-xs text-green-700 dark:text-green-400">✓ {notice}</span>}
       </div>
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
       {hint && <p className="text-xs text-zinc-500">{hint}</p>}
       {ui}
     </div>

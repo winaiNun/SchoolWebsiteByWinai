@@ -89,7 +89,7 @@ async function NewsAdmin({ params, searchParams }: PageProps<"/[schoolCode]/mana
                   <p className="truncate font-medium">{p.title}</p>
                   <p className="text-xs text-zinc-500">
                     {p.author.name} · {p.publishedAt ? `ประกาศ ${formatThaiDate(p.publishedAt, { short: true, time: true })}` : `แก้ไข ${thaiDate(p.updatedAt)}`}
-                    {p.externalUrl && <span className="ml-1 inline-flex items-center gap-0.5 text-blue-700"><AppIcon name="external" className="h-3 w-3" /> ลิงก์ภายนอก</span>}
+                    {p.externalUrl && <span className="ml-1 inline-flex items-center gap-0.5 text-blue-700 dark:text-blue-400"><AppIcon name="external" className="h-3 w-3" /> ลิงก์ภายนอก</span>}
                   </p>
                 </div>
                 {p.status === "PUBLISHED" && p.publishedAt && p.publishedAt > now ? (

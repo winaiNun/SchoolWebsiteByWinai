@@ -150,7 +150,7 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
                 type="button"
                 onClick={() => pickDay(d)}
                 aria-pressed={!!isSel(d)}
-                className={`h-9 rounded-md transition-colors ${isSel(d) ? "bg-blue-700 font-semibold text-white" : isToday(d) ? "font-semibold text-blue-700 ring-1 ring-blue-300" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
+                className={`h-9 rounded-md transition-colors ${isSel(d) ? "bg-blue-700 font-semibold text-white" : isToday(d) ? "font-semibold text-blue-700 dark:text-blue-400 ring-1 ring-blue-300" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"}`}
               >
                 {d}
               </button>
@@ -180,7 +180,7 @@ export function ThaiDatePicker({ name, value, withTime = false, placeholder = "�
                 goTo(n.year, n.month);
                 commit({ ...n, minute: withTime ? Math.floor(n.minute / 5) * 5 : 0, hour: withTime ? n.hour : 0 });
               }}
-              className="rounded-md px-2 py-1 text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950"
+              className="rounded-md px-2 py-1 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950"
             >
               {withTime ? "ตอนนี้" : "วันนี้"}
             </button>

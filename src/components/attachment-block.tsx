@@ -12,7 +12,7 @@ export function AttachmentBlock({ schoolCode, fileKey, name, title, size, ext, t
   const downloadName = title ? cleanFileName(`${title}.${ext}`) : name;
   return (
     <div className="card not-prose flex items-center gap-3 p-3 sm:p-4">
-      <span aria-hidden className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-[var(--brand)]">
+      <span aria-hidden className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-[var(--brand-text,var(--brand))]">
         <AppIcon name={t.icon} className="h-5 w-5" />
         <span className="text-[10px] font-bold uppercase leading-none">{ext}</span>
       </span>

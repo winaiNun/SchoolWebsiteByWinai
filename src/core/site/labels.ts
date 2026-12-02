@@ -93,6 +93,10 @@ export const LABELS = {
   // ปุ่มและการนำทางทั่วไป
   "nav.description": { group: "common", default: "เว็บไซต์{school}", where: "คำอธิบายเว็บใน Google / ตอนแชร์ลิงก์ (ใช้เมื่อยังไม่ได้กรอกคำขวัญ)", max: 160 },
   "footer.phone": { group: "common", default: "โทร {phone}", where: "เบอร์โทรท้ายเว็บ ({phone})", max: 40 },
+  "theme.title": { group: "common", default: "โหมดการแสดงผล", where: "ปุ่มสลับสว่าง/มืด (แถบบน + เมนูมือถือ)", max: 40 },
+  "theme.light": { group: "common", default: "โหมดสว่าง", where: "ปุ่มสลับสว่าง/มืด", max: 30 },
+  "theme.dark": { group: "common", default: "โหมดมืด", where: "ปุ่มสลับสว่าง/มืด", max: 30 },
+  "theme.system": { group: "common", default: "ตามการตั้งค่าเครื่อง", where: "ปุ่มสลับสว่าง/มืด", max: 40 },
   "common.prev": { group: "common", default: "ก่อนหน้า", where: "ปุ่มเปลี่ยนหน้า", max: 20 },
   "common.next": { group: "common", default: "ถัดไป", where: "ปุ่มเปลี่ยนหน้า", max: 20 },
   "common.pageOf": { group: "common", default: "หน้า {page} / {pages}", where: "เลขหน้าบนมือถือ ({page} {pages})", max: 30 },

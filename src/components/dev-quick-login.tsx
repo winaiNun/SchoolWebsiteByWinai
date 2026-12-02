@@ -31,13 +31,13 @@ export function DevQuickLogin({ buttons }: { buttons: { label: string; target: D
                 router.refresh();
               })
             }
-            className="rounded-md bg-amber-500 px-3 py-1.5 font-medium text-white hover:bg-amber-600 disabled:opacity-60"
+            className="rounded-md bg-amber-700 px-3 py-1.5 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
           >
             {b.label}
           </button>
         ))}
       </div>
-      {error && <p className="mt-2 text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-red-700 dark:text-red-400">{error}</p>}
       <p className="mt-2 text-xs text-amber-800/80 dark:text-amber-300/80">แสดงเฉพาะตอนรัน npm run dev และตั้ง DEV_QUICK_LOGIN=1 — ไม่มีผลบนเซิร์ฟเวอร์จริง</p>
     </div>
   );

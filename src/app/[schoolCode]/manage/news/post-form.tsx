@@ -55,7 +55,7 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
         initial={post?.cover ?? null}
       />
 
-      {state.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
+      {state.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:text-red-400">{state.error}</p>}
 
       <div className="flex flex-wrap gap-2">
         <button name="intent" value="draft" disabled={pending} className="rounded-md border border-zinc-300 px-4 py-2 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-800">

@@ -154,7 +154,7 @@ function AboutPreview({ site }: { site: Site }) {
       <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-[var(--brand)]" />
       <LabelHeading site={site} labelKey="home.about.title" />
       <p className="mt-3 max-w-3xl leading-relaxed opacity-80">{excerpt(first ?? "", 320)}</p>
-      <Link href={`/${site.school.code}/about`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand)] hover:underline">
+      <Link href={`/${site.school.code}/about`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand-text,var(--brand))] hover:underline">
         {label(site, "home.readMore")} <AppIcon name="next" className="h-4 w-4" />
       </Link>
     </section>
