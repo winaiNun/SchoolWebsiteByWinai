@@ -1,2 +1,5 @@
 # Shell scripts run inside Linux containers: keep LF
 *.sh text eol=lf
+# Shell scripts must keep LF endings (CRLF breaks #!/bin/sh)
+.githooks/* text eol=lf
+*.sh text eol=lf
