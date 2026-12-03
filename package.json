@@ -18,6 +18,7 @@
     "postinstall": "prisma generate",
     "db:rls-check": "tsx scripts/rls-check.ts",
     "db:seed:news": "tsx scripts/seed-demo-news.ts",
+    "db:seed:geo": "tsx scripts/seed-geo.ts",
     "storage:cleanup": "tsx scripts/storage-cleanup.ts",
     "labels:check": "tsx scripts/labels-check.ts"
   },

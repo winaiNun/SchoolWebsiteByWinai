@@ -30,6 +30,30 @@ model School {
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
 
+  // --- Location / affiliation (PLAN §18.2) — all optional, filled by the super admin ---
+  affiliation     SchoolAffiliation?
+  /// house no., village, road (free text); the rest comes from the subdistrict
+  addressLine     String?            @map("address_line")
+  subdistrictCode Int?               @map("subdistrict_code")
+  /// copied from the subdistrict on save, for fast province filters
+  provinceCode    Int?               @map("province_code")
+  postcode        String?            @db.VarChar(5)
+  educationAreaId String?            @map("education_area_id") @db.Uuid
+  /// e.g. ["kindergarten","primary","lowerSecondary","upperSecondary"]
+  levels          String[]           @default([])
+  size            SchoolSize?
+  latitude        Decimal?           @db.Decimal(9, 6)
+  longitude       Decimal?           @db.Decimal(9, 6)
+  coordinatorName  String?           @map("coordinator_name")
+  coordinatorPhone String?           @map("coordinator_phone")
+  coordinatorEmail String?           @map("coordinator_email")
+  /// display-only extras that don't need their own column
+  extra           Json?
+
+  subdistrict   Subdistrict?   @relation(fields: [subdistrictCode], references: [code])
+  province      Province?      @relation(fields: [provinceCode], references: [code])
+  educationArea EducationArea? @relation(fields: [educationAreaId], references: [id], onDelete: SetNull)
+
   memberships Membership[]
   domains     Domain[]
   modules     SchoolModule[]
@@ -38,6 +62,8 @@ model School {
   albums      Album[]
   slideshows  Slideshow[]
 
+  @@index([provinceCode])
+  @@index([educationAreaId])
   @@map("schools")
 }
 
@@ -364,4 +390,79 @@ model Slide {
   @@index([slideshowId, sortOrder])
   @@index([schoolId])
   @@map("slides")
+}
+
+enum SchoolAffiliation {
+  OBEC      // สพฐ.
+  LOCAL_GOV // อปท.
+  PRIVATE   // เอกชน (สช.)
+  BPP       // ตชด.
+  OTHER
+}
+
+enum SchoolSize {
+  SMALL
+  MEDIUM
+  LARGE
+  XLARGE
+}
+
+enum EducationAreaKind {
+  PRIMARY   // สพป.
+  SECONDARY // สพม.
+  OTHER
+}
+
+/// Thai provinces (DOPA code). Platform reference data — read-only for the app.
+model Province {
+  code   Int    @id
+  nameTh String @map("name_th")
+  nameEn String @map("name_en")
+
+  districts      District[]
+  schools        School[]
+  educationAreas EducationArea[]
+
+  @@map("provinces")
+}
+
+model District {
+  code         Int    @id
+  provinceCode Int    @map("province_code")
+  nameTh       String @map("name_th")
+  nameEn       String @map("name_en")
+
+  province     Province      @relation(fields: [provinceCode], references: [code])
+  subdistricts Subdistrict[]
+
+  @@index([provinceCode])
+  @@map("districts")
+}
+
+model Subdistrict {
+  code         Int     @id
+  districtCode Int     @map("district_code")
+  nameTh       String  @map("name_th")
+  nameEn       String  @map("name_en")
+  postcode     String? @db.VarChar(5)
+
+  district District @relation(fields: [districtCode], references: [code])
+  schools  School[]
+
+  @@index([districtCode])
+  @@map("subdistricts")
+}
+
+/// สพป./สพม. — maintained by the super admin (no complete open list exists)
+model EducationArea {
+  id           String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind         EducationAreaKind
+  name         String            @unique
+  provinceCode Int?              @map("province_code")
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  province Province? @relation(fields: [provinceCode], references: [code])
+  schools  School[]
+
+  @@map("education_areas")
 }

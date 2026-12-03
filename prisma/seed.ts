@@ -3,6 +3,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { createCredentialUser, schoolUsername } from "../src/core/auth/users";
+import { seedGeo } from "../scripts/seed-geo";
 
 // Seed runs as the table owner (bypasses RLS)
 const prisma = new PrismaClient({
@@ -12,6 +13,9 @@ const prisma = new PrismaClient({
 const DEMO_CODE = "1000000001";
 
 async function main() {
+  const geo = await seedGeo(prisma);
+  console.log(`geo: ${geo.provinces} provinces, ${geo.subdistricts} subdistricts`);
+
   const school = await prisma.school.upsert({
     where: { code: DEMO_CODE },
     update: {},
