@@ -21,7 +21,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
   const site = await getSite(schoolCode);
   if (!site) notFound();
-  const { logoKey, heroImageKey, ...rest } = site.settings;
+  const { logoKey, heroImageKey, heroVideoKey, ...rest } = site.settings;
   const slideshows = await tenantDb(site.school.id).slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
 
   return (
@@ -42,6 +42,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
           ...rest,
           logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null,
           hero: heroImageKey ? { key: heroImageKey, url: mediaUrl(schoolCode, heroImageKey) } : null,
+          heroVideo: heroVideoKey ? { key: heroVideoKey, url: mediaUrl(schoolCode, heroVideoKey) } : null,
         }} />
     </div>
   );

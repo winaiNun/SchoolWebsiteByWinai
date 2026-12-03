@@ -7,7 +7,8 @@ import { NewsCard, NewsGrid } from "@/components/news-card";
 import { InfoRow } from "@/components/section-heading";
 import { LabelHeading } from "@/components/label-heading";
 import { AppIcon } from "@/components/icons/registry";
-import { label, newsStatLabels } from "@/core/site/label";
+import { label, newsStatLabels, videoTexts } from "@/core/site/label";
+import { BannerMedia } from "@/components/banner-media";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 import { SchoolLogo } from "@/components/school-logo";
@@ -54,43 +55,66 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
 }
 
 /**
- * School banner. Phones: the photo keeps its own shape on top (focal point kept in frame)
- * and the text sits in a brand panel below; larger screens: text over the photo.
+ * School banner: picture, animated picture or short muted video, with any part hidable.
+ * Phones: the media keeps its own shape on top and the text sits in a brand panel below;
+ * larger screens: text over the media. With every part hidden it is a pure media banner.
  */
 function Hero({ site, fullBleed }: { site: Site; fullBleed: boolean }) {
   const { school, settings, modules } = site;
+  const h = settings.layout.hero;
   const photo = settings.heroImageKey ? mediaUrl(school.code, settings.heroImageKey) : null;
+  const video = settings.heroVideoKey ? mediaUrl(school.code, settings.heroVideoKey) : null;
+  const hasMedia = Boolean(photo || video);
+  const buttons = h.showButtons && (modules.news || modules.contact);
+  const hasText = h.showWelcome || h.showName || (h.showMotto && settings.motto);
+  const contentless = !h.showLogo && !hasText && !buttons;
+  const focus = focusPosition(settings.layout.heroFocus);
+  const media = <BannerMedia image={photo} video={video} focus={focus} videoOnPhone={h.videoOnPhone} texts={videoTexts(site)} priority />;
+
+  // Everything hidden: the banner is just the picture/video (the name stays for screen readers)
+  if (contentless) {
+    if (!hasMedia) return <h1 className="sr-only">{school.name}</h1>;
+    return (
+      <section className={`site-hero has-photo relative isolate overflow-hidden ${fullBleed ? "full-bleed" : ""}`}>
+        <h1 className="sr-only">{school.name}</h1>
+        <div className="relative aspect-video max-h-[75vh] w-full sm:aspect-[21/9]">{media}</div>
+      </section>
+    );
+  }
+
   return (
-    <section className={`site-hero relative isolate overflow-hidden ${photo ? "has-photo" : ""} ${fullBleed ? "full-bleed" : ""}`}>
-      {photo && (
+    <section className={`site-hero relative isolate overflow-hidden ${hasMedia ? "has-photo" : ""} ${fullBleed ? "full-bleed" : ""}`}>
+      {hasMedia && (
         <>
-          <div className="relative aspect-video sm:absolute sm:inset-0 sm:-z-20 sm:aspect-auto">
-            {/* eslint-disable-next-line @next/next/no-img-element -- our resized media; LCP image */}
-            <img
-              src={photo}
-              alt=""
-              fetchPriority="high"
-              className="absolute inset-0 h-full w-full object-cover"
-              style={{ objectPosition: focusPosition(settings.layout.heroFocus) }}
-            />
-          </div>
-          <div aria-hidden className="site-hero-shade absolute inset-0 -z-10 hidden sm:block" />
+          <div className="relative aspect-video sm:absolute sm:inset-0 sm:-z-20 sm:aspect-auto">{media}</div>
+          <div aria-hidden className="site-hero-shade pointer-events-none absolute inset-0 -z-10 hidden sm:block" />
         </>
       )}
+      {!h.showName && <h1 className="sr-only">{school.name}</h1>}
       <div className={`hero-body ${fullBleed ? "mx-auto max-w-[var(--site-max)] sm:px-6" : "sm:px-10"} px-5 py-6 sm:py-16 lg:py-20`}>
-        <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-5 sm:gap-x-8">
-          <span className="rounded-full bg-white p-1 shadow-lg ring-4 ring-white/25 sm:row-span-2 sm:p-1.5">
-            <SchoolLogo site={site} className="h-14 w-14 text-2xl sm:h-28 sm:w-28 sm:text-4xl" />
-          </span>
-          <div className="min-w-0">
-            <p className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium tracking-wide backdrop-blur-sm sm:px-3 sm:py-1 sm:text-sm">
-              {label(site, "home.hero.welcome")}
-            </p>
-            <h1 className="mt-1.5 text-2xl font-bold leading-tight drop-shadow-sm sm:mt-3 sm:text-5xl">{school.name}</h1>
-            {settings.motto && <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm opacity-90 sm:mt-3 sm:line-clamp-none sm:text-xl">{settings.motto}</p>}
-          </div>
-          {(modules.news || modules.contact) && (
-            <div className="col-span-2 flex gap-2 sm:col-span-1 sm:col-start-2 sm:gap-3">
+        <div className={`grid items-center gap-x-4 gap-y-5 sm:gap-x-8 ${h.showLogo ? "grid-cols-[auto_1fr]" : "grid-cols-1"}`}>
+          {h.showLogo && (
+            <span
+              className={`sm:row-span-2 ${
+                h.logoFrame === "circle" ? "rounded-full bg-white p-1 shadow-lg ring-4 ring-white/25 sm:p-1.5" : "drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+              }`}
+            >
+              <SchoolLogo site={site} className={h.logoFrame === "circle" ? "h-14 w-14 text-2xl sm:h-28 sm:w-28 sm:text-4xl" : "h-16 w-16 text-2xl sm:h-32 sm:w-32 sm:text-4xl"} />
+            </span>
+          )}
+          {hasText && (
+            <div className="min-w-0">
+              {h.showWelcome && (
+                <p className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium tracking-wide backdrop-blur-sm sm:px-3 sm:py-1 sm:text-sm">
+                  {label(site, "home.hero.welcome")}
+                </p>
+              )}
+              {h.showName && <h1 className="mt-1.5 text-2xl font-bold leading-tight drop-shadow-sm sm:mt-3 sm:text-5xl">{school.name}</h1>}
+              {h.showMotto && settings.motto && <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm opacity-90 sm:mt-3 sm:line-clamp-none sm:text-xl">{settings.motto}</p>}
+            </div>
+          )}
+          {buttons && (
+            <div className={`flex gap-2 sm:gap-3 ${h.showLogo ? "col-span-2 sm:col-span-1 sm:col-start-2" : ""}`}>
               {modules.news && (
                 <Link
                   href={`/${school.code}/news`}

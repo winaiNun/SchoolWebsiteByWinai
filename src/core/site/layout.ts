@@ -6,7 +6,43 @@ export type GridCols = 2 | 3 | 4 | 5 | 6;
 export type GridSize = { cols: GridCols; rows: number };
 export type SiteWidth = "standard" | "wide" | "full";
 export type FocalPoint = { x: number; y: number };
-export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint };
+/** What the school banner shows (hide any part; the name stays readable for screen readers/Google). */
+export type HeroOptions = {
+  showLogo: boolean;
+  showWelcome: boolean;
+  showName: boolean;
+  showMotto: boolean;
+  showButtons: boolean;
+  /** white circle behind the logo, or none (transparent PNG floats on the banner) */
+  logoFrame: "circle" | "none";
+  /** play the banner video on phones too (default: poster only, saves mobile data) */
+  videoOnPhone: boolean;
+};
+export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint; hero: HeroOptions };
+
+export const HERO_DEFAULTS: HeroOptions = {
+  showLogo: true,
+  showWelcome: true,
+  showName: true,
+  showMotto: true,
+  showButtons: true,
+  logoFrame: "circle",
+  videoOnPhone: false,
+};
+
+export function normalizeHero(v: unknown): HeroOptions {
+  const o = (v ?? {}) as Partial<Record<keyof HeroOptions, unknown>>;
+  const flag = (k: keyof HeroOptions) => (typeof o[k] === "boolean" ? (o[k] as boolean) : (HERO_DEFAULTS[k] as boolean));
+  return {
+    showLogo: flag("showLogo"),
+    showWelcome: flag("showWelcome"),
+    showName: flag("showName"),
+    showMotto: flag("showMotto"),
+    showButtons: flag("showButtons"),
+    logoFrame: o.logoFrame === "none" ? "none" : "circle",
+    videoOnPhone: flag("videoOnPhone"),
+  };
+}
 
 export const SITE_WIDTHS: Record<SiteWidth, { label: string; hint: string }> = {
   standard: { label: "มาตรฐาน", hint: "กว้างสุดประมาณ 1150px · อ่านสบายที่สุด" },
@@ -19,6 +55,7 @@ export const LAYOUT_DEFAULTS: SiteLayout = {
   homeNews: { cols: 4, rows: 2 },
   newsArchive: { cols: 4, rows: 4 },
   heroFocus: { x: 50, y: 50 },
+  hero: HERO_DEFAULTS,
 };
 
 export const COL_OPTIONS: GridCols[] = [2, 3, 4, 5, 6];
@@ -45,6 +82,7 @@ export function normalizeLayout(v: unknown): SiteLayout {
     homeNews: grid(o.homeNews, LAYOUT_DEFAULTS.homeNews, ROW_OPTIONS.homeNews),
     newsArchive: grid(o.newsArchive, LAYOUT_DEFAULTS.newsArchive, ROW_OPTIONS.newsArchive),
     heroFocus: normalizeFocus(o.heroFocus),
+    hero: normalizeHero(o.hero),
   };
 }
 

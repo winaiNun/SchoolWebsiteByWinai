@@ -86,6 +86,8 @@ model SchoolSettings {
   logoKey      String?  @map("logo_key")
   /// Object-storage key of the home banner photo (preset "hero")
   heroImageKey String?  @map("hero_image_key")
+  /// Optional short banner video (videos/…); heroImageKey is its poster
+  heroVideoKey String?  @map("hero_video_key")
   /// Footer links to related offices: [{ "label": "สพฐ.", "url": "https://..." }] (src/core/site/footer-links.ts)
   footerLinks  Json?    @map("footer_links")
   /// PWA short name (<= 12 chars shows best on home screens)
@@ -339,6 +341,12 @@ model Slide {
   title          String?
   caption        String?
   linkUrl        String?   @map("link_url")
+  /// External links open in a new tab unless turned off (internal links always same tab)
+  linkNewTab     Boolean   @default(true) @map("link_new_tab")
+  /// Video slide (videos/…); imageKey is its poster. The slideshow waits for it to finish.
+  videoKey       String?   @map("video_key")
+  /// Play the video on phones too (default: show the poster to save mobile data)
+  videoOnPhone   Boolean   @default(false) @map("video_on_phone")
   buttonText     String?   @map("button_text")
   startsAt       DateTime? @map("starts_at")
   endsAt         DateTime? @map("ends_at")

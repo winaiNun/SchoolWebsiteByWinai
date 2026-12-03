@@ -12,7 +12,7 @@ import { Client } from "pg";
 import { createS3Client } from "../src/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
-const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/", "slides/"];
+const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/", "slides/", "videos/"];
 const ageArg = process.argv.find((a) => a.startsWith("--min-age-hours="));
 const MIN_AGE_MS = (ageArg ? Number(ageArg.split("=")[1]) : 24) * 60 * 60 * 1000;
 
@@ -69,13 +69,13 @@ async function referencedKeys(pg: Client, schoolId: string) {
     "SELECT cover_key, content::text AS content FROM posts WHERE school_id = $1",
     [schoolId],
   );
-  const settings = await pg.query<{ logo_key: string | null; hero_image_key: string | null; labels: string | null }>(
-    "SELECT logo_key, hero_image_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
+  const settings = await pg.query<{ logo_key: string | null; hero_image_key: string | null; hero_video_key: string | null; labels: string | null }>(
+    "SELECT logo_key, hero_image_key, hero_video_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
-  const slides = await pg.query<{ image_key: string; mobile_image_key: string | null }>(
-    "SELECT image_key, mobile_image_key FROM slides WHERE school_id = $1",
+  const slides = await pg.query<{ image_key: string; mobile_image_key: string | null; video_key: string | null }>(
+    "SELECT image_key, mobile_image_key, video_key FROM slides WHERE school_id = $1",
     [schoolId],
   );
   const albums = await pg.query<{ cover_key: string | null }>("SELECT cover_key FROM albums WHERE school_id = $1", [schoolId]);
@@ -85,11 +85,13 @@ async function referencedKeys(pg: Client, schoolId: string) {
   for (const r of slides.rows) {
     exact.add(r.image_key);
     if (r.mobile_image_key) exact.add(r.mobile_image_key);
+    if (r.video_key) exact.add(r.video_key);
   }
   for (const r of albums.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of settings.rows) {
     if (r.logo_key) exact.add(r.logo_key);
     if (r.hero_image_key) exact.add(r.hero_image_key);
+    if (r.hero_video_key) exact.add(r.hero_video_key);
   }
   // heading pictures/banners are stored inside the labels JSON
   const contentText = [...posts.rows.map((r) => r.content ?? ""), ...settings.rows.map((r) => r.labels ?? "")].join("\n");

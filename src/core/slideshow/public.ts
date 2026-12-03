@@ -36,7 +36,10 @@ export async function getLiveSlideshow(schoolId: string, schoolCode: string, sli
     title: s.title,
     caption: s.caption,
     linkUrl: s.linkUrl,
+    linkNewTab: s.linkNewTab,
     buttonText: s.buttonText,
+    video: s.videoKey ? mediaUrl(schoolCode, s.videoKey) : null,
+    videoOnPhone: s.videoOnPhone,
   }));
   return {
     aspect: (isSlideAspect(show.aspect) ? show.aspect : "16/9") as SlideAspect,

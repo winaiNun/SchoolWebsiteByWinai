@@ -9,6 +9,7 @@ import { toBangkokLocal } from "@/core/thai-date";
 import { slideshowTexts } from "@/core/site/label";
 import { isSlideAspect } from "@/core/slideshow/meta";
 import { contrastText } from "@/core/site/themes";
+import { getLinkTargets, isInternalLinkBroken } from "@/core/site/link-targets";
 import { SlideshowEditor, type EditorSlide } from "./editor";
 
 export default function SlideshowPage({ params }: PageProps<"/[schoolCode]/manage/slideshows/[slideshowId]">) {
@@ -30,7 +31,8 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
   });
   if (!site || !show) notFound();
 
-  const slides: EditorSlide[] = show.slides.map((s) => ({
+  const [targets, broken] = await Promise.all([getLinkTargets(site), Promise.all(show.slides.map((s) => isInternalLinkBroken(site, s.linkUrl)))]);
+  const slides: EditorSlide[] = show.slides.map((s, i) => ({
     id: s.id,
     imageKey: s.imageKey,
     image: mediaUrl(schoolCode, s.imageKey),
@@ -41,7 +43,12 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
     title: s.title,
     caption: s.caption,
     linkUrl: s.linkUrl,
+    linkNewTab: s.linkNewTab,
+    linkBroken: broken[i],
     buttonText: s.buttonText,
+    videoKey: s.videoKey,
+    video: s.videoKey ? mediaUrl(schoolCode, s.videoKey) : null,
+    videoOnPhone: s.videoOnPhone,
     startsAt: s.startsAt ? toBangkokLocal(s.startsAt) : null,
     endsAt: s.endsAt ? toBangkokLocal(s.endsAt) : null,
     startsAtMs: s.startsAt?.getTime() ?? null,
@@ -65,6 +72,7 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
           showDots: show.showDots,
         }}
         slides={slides}
+        linkTargets={targets}
         texts={slideshowTexts(site)}
         brandColor={site.settings.primaryColor}
         brandFg={contrastText(site.settings.primaryColor)}

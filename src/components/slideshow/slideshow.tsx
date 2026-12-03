@@ -39,6 +39,9 @@ export function Slideshow({
   const [hold, setHold] = useState(false); // hover / focus inside
   const [reduced, setReduced] = useState(false);
   const [phoneScreen, setPhone] = useState(false);
+  const [saveData, setSaveData] = useState(false);
+  const videos = useRef<(HTMLVideoElement | null)[]>([]);
+  const [videoFailed, setVideoFailed] = useState<Record<string, boolean>>({});
   const phone = forcePhone ?? phoneScreen;
   const count = slides.length;
 
@@ -48,6 +51,7 @@ export function Slideshow({
     const sync = () => {
       setReduced(mq.matches);
       setPhone(mp.matches);
+      setSaveData((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true);
     };
     sync();
     mq.addEventListener("change", sync);
@@ -74,13 +78,34 @@ export function Slideshow({
     if (el && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
   };
 
+  /** this slide shows its video (not on phones unless allowed, never with reduce-motion/data saver) */
+  const playsVideo = useCallback(
+    (s: SlideView) => Boolean(s.video) && !reduced && !saveData && (s.videoOnPhone || !phone) && !videoFailed[s.id],
+    [reduced, saveData, phone, videoFailed],
+  );
+  const currentIsVideo = count > 0 && playsVideo(slides[Math.min(index, count - 1)]);
+
+  // Only the visible slide's video plays, from the start; the others are paused
+  useEffect(() => {
+    videos.current.forEach((v, i) => {
+      if (!v) return;
+      if (i === index && playing) {
+        if (v.ended || v.currentTime > 0.1) v.currentTime = 0;
+        v.play().catch(() => setVideoFailed((f) => ({ ...f, [slides[i].id]: true })));
+      } else v.pause();
+    });
+  }, [index, playing, slides, currentIsVideo]);
+
+  // Picture slides advance on the timer; a video slide advances when its video ends
+  // (with a safety net in case it stalls)
   useEffect(() => {
     if (count < 2 || !playing || hold || reduced) return;
-    const t = setInterval(() => {
+    const ms = currentIsVideo ? 65_000 : Math.max(3, intervalSec) * 1000;
+    const t = setTimeout(() => {
       if (document.visibilityState === "visible") goTo(index + 1);
-    }, Math.max(3, intervalSec) * 1000);
-    return () => clearInterval(t);
-  }, [count, playing, hold, reduced, intervalSec, index, goTo]);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [count, playing, hold, reduced, intervalSec, index, goTo, currentIsVideo]);
 
   if (count === 0) return null;
   const ratio = SLIDE_ASPECTS[aspect].css;
@@ -119,6 +144,7 @@ export function Slideshow({
             const pos = `${s.focusX}% ${s.focusY}%`;
             const label = fillLabel(texts.of, { n: i + 1, total: count });
             const external = s.linkUrl ? /^https?:\/\//i.test(s.linkUrl) : false;
+            const video = playsVideo(s);
             return (
               <div
                 key={s.id}
@@ -149,6 +175,25 @@ export function Slideshow({
                       style={{ objectPosition: pos }}
                     />
                   </picture>
+                  {video && (
+                    <video
+                      ref={(el) => {
+                        videos.current[i] = el;
+                      }}
+                      src={s.video!}
+                      poster={s.image}
+                      muted
+                      playsInline
+                      preload={i === 0 ? "auto" : "metadata"}
+                      loop={count === 1}
+                      onEnded={() => {
+                        if (count > 1 && playing && !hold) goTo(i + 1);
+                      }}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      style={{ objectPosition: pos }}
+                      aria-hidden
+                    />
+                  )}
                   {(s.title || s.caption || s.linkUrl) && (
                     <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/70 via-black/20 to-transparent @2xl:block" />
                   )}
@@ -162,7 +207,7 @@ export function Slideshow({
                         <a
                           href={s.linkUrl}
                           tabIndex={i === index ? 0 : -1}
-                          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                          {...(external && s.linkNewTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                           className="btn-brand mt-3 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold @2xl:bg-white @2xl:text-zinc-900"
                         >
                           {s.buttonText || texts.more} <span aria-hidden>→</span>
@@ -177,9 +222,9 @@ export function Slideshow({
         </div>
       </div>
 
-      {count > 1 && (
+      {(count > 1 || currentIsVideo) && (
         <>
-          {showArrows && (
+          {showArrows && count > 1 && (
             <>
               <button type="button" onClick={() => goTo(index - 1)} aria-label={texts.prev} className={`${roundBtn} slide-arrow absolute left-3 hidden @md:flex`}>
                 ‹
@@ -191,6 +236,7 @@ export function Slideshow({
           )}
           <div className="slide-controls absolute inset-x-0 flex items-center justify-center gap-2">
             {showDots &&
+              count > 1 &&
               slides.map((s, i) => (
                 <button
                   key={s.id}
@@ -201,7 +247,7 @@ export function Slideshow({
                   className={`h-2.5 rounded-full shadow transition-all ${i === index ? "w-6 bg-white" : "w-2.5 bg-white/60 hover:bg-white/90"}`}
                 />
               ))}
-            {!reduced && (
+            {(!reduced || currentIsVideo) && (
               <button
                 type="button"
                 onClick={() => setPlaying((p) => !p)}

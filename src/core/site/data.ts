@@ -35,6 +35,7 @@ export const getSite = cache(async (code: string) => {
       mapUrl: settings?.mapUrl ?? null,
       logoKey: settings?.logoKey ?? null,
       heroImageKey: settings?.heroImageKey ?? null,
+      heroVideoKey: settings?.heroVideoKey ?? null,
       footerLinks: normalizeFooterLinks(settings?.footerLinks),
       appShortName: settings?.appShortName ?? null,
       pageSections: normalizePageSections(settings?.pageSections, settings?.homeSections),

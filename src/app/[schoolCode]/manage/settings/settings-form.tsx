@@ -6,6 +6,8 @@ import { THEMES, type ThemeKey } from "@/core/site/themes";
 import type { PageSections } from "@/core/site/sections";
 import { PageSectionsEditor } from "./page-sections-editor";
 import { FocalPointPicker } from "@/components/media/focal-point-picker";
+import { VideoField } from "@/components/media/video-field";
+import type { HeroOptions } from "@/core/site/layout";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 import { ImageField } from "@/components/media/image-field";
 import { COL_OPTIONS, ROW_OPTIONS, SITE_WIDTHS, type GridSize, type SiteLayout, type SiteWidth } from "@/core/site/layout";
@@ -29,6 +31,7 @@ type Values = {
   layout: SiteLayout;
   logo: { key: string; url: string } | null;
   hero: { key: string; url: string } | null;
+  heroVideo: { key: string; url: string } | null;
   footerLinks: FooterLink[];
 };
 
@@ -46,13 +49,20 @@ export function SettingsForm({
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
   const [color, setColor] = useState(values.primaryColor);
   const [hero, setHero] = useState(values.hero);
+  const [heroVideo, setHeroVideo] = useState(values.heroVideo);
+  const [heroKind, setHeroKind] = useState<"image" | "video">(values.heroVideo ? "video" : "image");
+  const [heroOpts, setHeroOpts] = useState<HeroOptions>(values.layout.hero);
   const [focus, setFocus] = useState(values.layout.heroFocus);
+  const opt = (k: keyof HeroOptions, v: boolean | string) => setHeroOpts({ ...heroOpts, [k]: v });
 
   return (
     <form action={action} className="flex flex-col gap-6">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       <input type="hidden" name="heroFocusX" value={focus.x} />
       <input type="hidden" name="heroFocusY" value={focus.y} />
+      <input type="hidden" name="heroImageKey" value={hero?.key ?? ""} />
+      <input type="hidden" name="heroVideoKey" value={heroKind === "video" ? (heroVideo?.key ?? "") : ""} />
+      <input type="hidden" name="heroOptions" value={JSON.stringify(heroOpts)} />
 
       <Section title="หน้าตาเว็บไซต์">
         <div className="grid gap-2 sm:grid-cols-3">
@@ -109,21 +119,97 @@ export function SettingsForm({
           previewClassName="h-24 w-24 object-contain"
         />
         <Text name="motto" label="คำขวัญ / ปรัชญา" value={values.motto} />
-        <ImageField
-          name="heroImageKey"
-          label="ภาพปกหน้าแรก (ไม่บังคับ)"
-          hint="ภาพแนวนอน เช่น อาคารเรียนหรือกิจกรรม · ระบบใส่สีประจำโรงเรียนไล่ระดับทับให้ตัวอักษรอ่านง่าย · ไม่ใส่ = ใช้พื้นสีประจำโรงเรียน"
-          uploadUrl={`/${schoolCode}/manage/upload`}
-          preset="hero"
-          initial={values.hero}
-          value={hero}
-          onChange={(v) => {
-            setHero(v);
-            setFocus({ x: 50, y: 50 });
-          }}
-          previewClassName="aspect-[3/1] w-full max-w-md object-cover"
-        />
-        {hero && <FocalPointPicker src={hero.url} value={focus} onChange={setFocus} />}
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+          <legend className="px-1 text-sm font-medium">แบนเนอร์หัวเว็บ (หน้าแรก)</legend>
+          <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="ชนิดสื่อของแบนเนอร์">
+            {(
+              [
+                ["image", "ภาพ / ภาพเคลื่อนไหว (GIF)"],
+                ["video", "วิดีโอสั้น"],
+              ] as const
+            ).map(([k, t]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={heroKind === k}
+                onClick={() => setHeroKind(k)}
+                className={`rounded-md border px-3 py-1.5 ${heroKind === k ? "border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200" : "border-zinc-300 dark:border-zinc-700"}`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {heroKind === "image" ? (
+            <ImageField
+              name=""
+              label="ภาพปก (ไม่บังคับ)"
+              hint="ภาพแนวนอน หรือ GIF (เคลื่อนไหวได้ ระบบแปลงเป็น WebP ให้) · ระบบใส่สีประจำโรงเรียนไล่ระดับทับให้ตัวอักษรอ่านง่าย · ไม่ใส่ = ใช้พื้นสีประจำโรงเรียน"
+              uploadUrl={`/${schoolCode}/manage/upload`}
+              preset="hero"
+              initial={hero}
+              value={hero}
+              onChange={(v) => {
+                setHero(v);
+                setFocus({ x: 50, y: 50 });
+              }}
+              previewClassName="aspect-[3/1] w-full max-w-md object-cover"
+            />
+          ) : (
+            <>
+              <VideoField
+                schoolCode={schoolCode}
+                label="วิดีโอแบนเนอร์"
+                posterPreset="hero"
+                value={heroVideo && hero ? { videoKey: heroVideo.key, videoUrl: heroVideo.url, posterKey: hero.key, posterUrl: hero.url } : null}
+                onChange={(v) => {
+                  setHeroVideo(v ? { key: v.videoKey, url: v.videoUrl } : null);
+                  setHero(v ? { key: v.posterKey, url: v.posterUrl } : null);
+                  setFocus({ x: 50, y: 50 });
+                }}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={heroOpts.videoOnPhone} onChange={(e) => opt("videoOnPhone", e.target.checked)} />
+                เล่นวิดีโอบนมือถือด้วย (ค่าเริ่มต้น: มือถือแสดงภาพปก เพื่อประหยัดเน็ตของผู้ชม)
+              </label>
+            </>
+          )}
+          {hero && <FocalPointPicker src={hero.url} value={focus} onChange={setFocus} />}
+          <div className="flex flex-col gap-2 text-sm">
+            <span>แสดงบนแบนเนอร์</span>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {(
+                [
+                  ["showLogo", "โลโก้"],
+                  ["showWelcome", "ข้อความต้อนรับ"],
+                  ["showName", "ชื่อโรงเรียน"],
+                  ["showMotto", "คำขวัญ"],
+                  ["showButtons", "ปุ่มข่าวสาร/ติดต่อ"],
+                ] as const
+              ).map(([k, t]) => (
+                <label key={k} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={heroOpts[k]} onChange={(e) => opt(k, e.target.checked)} /> {t}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">ปิดทั้งหมด = แบนเนอร์เป็นภาพ/วิดีโออย่างเดียว (ชื่อโรงเรียนยังอยู่สำหรับโปรแกรมอ่านหน้าจอและ Google) · จะซ่อนแบนเนอร์ทั้งก้อนหรือใช้สไลด์โชว์แทน ให้ปิดที่ “ส่วนต่าง ๆ ของแต่ละหน้า” ด้านล่าง</p>
+          </div>
+          {heroOpts.showLogo && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span>กรอบโลโก้</span>
+              {(
+                [
+                  ["circle", "วงกลมพื้นขาว"],
+                  ["none", "ไม่มีกรอบ (โลโก้พื้นโปร่งใสลอยบนแบนเนอร์)"],
+                ] as const
+              ).map(([k, t]) => (
+                <label key={k} className="flex items-center gap-1.5">
+                  <input type="radio" name="heroLogoFrame" checked={heroOpts.logoFrame === k} onChange={() => opt("logoFrame", k)} /> {t}
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
       </Section>
 
       <Section title="การแสดงผลข่าว (คอลัมน์ × แถว)">

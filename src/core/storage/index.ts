@@ -21,6 +21,16 @@ export async function getObject(key: string) {
   return { body: Buffer.from(await res.Body!.transformToByteArray()), contentType: res.ContentType ?? "application/octet-stream" };
 }
 
+/** Part of an object (HTTP Range "bytes=a-b"), for video streaming. */
+export async function getObjectRange(key: string, range: string) {
+  const res = await s3.send(new GetObjectCommand({ Bucket, Key: key, Range: range }));
+  return {
+    body: Buffer.from(await res.Body!.transformToByteArray()),
+    contentType: res.ContentType ?? "application/octet-stream",
+    contentRange: res.ContentRange ?? null,
+  };
+}
+
 export async function deleteObject(key: string) {
   await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
 }

@@ -43,5 +43,9 @@ export type SlideView = {
   title: string | null;
   caption: string | null;
   linkUrl: string | null;
+  linkNewTab: boolean;
   buttonText: string | null;
+  /** short muted video (the slideshow waits for it to end); `image` is its poster */
+  video: string | null;
+  videoOnPhone: boolean;
 };

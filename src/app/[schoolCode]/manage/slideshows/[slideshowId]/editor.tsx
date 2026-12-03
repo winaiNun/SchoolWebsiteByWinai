@@ -10,6 +10,9 @@ import { ImageField } from "@/components/media/image-field";
 import { FocalPointPicker } from "@/components/media/focal-point-picker";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { AppIcon } from "@/components/icons/registry";
+import { VideoField } from "@/components/media/video-field";
+import { LinkPicker } from "./link-picker";
+import type { LinkTargetGroup } from "@/core/site/link-targets";
 import { deleteSlide, deleteSlideshow, reorderSlides, saveSlide, saveSlideshow, toggleSlide, type SlideshowState } from "../actions";
 
 export type EditorSlide = {
@@ -23,7 +26,12 @@ export type EditorSlide = {
   title: string | null;
   caption: string | null;
   linkUrl: string | null;
+  linkNewTab: boolean;
+  linkBroken: boolean;
   buttonText: string | null;
+  videoKey: string | null;
+  video: string | null;
+  videoOnPhone: boolean;
   /** Bangkok local "YYYY-MM-DDTHH:mm" for the date pickers */
   startsAt: string | null;
   endsAt: string | null;
@@ -50,10 +58,12 @@ export function SlideshowEditor({
   texts,
   brandColor,
   brandFg,
+  linkTargets,
 }: {
   schoolCode: string;
   show: Show;
   slides: EditorSlide[];
+  linkTargets: LinkTargetGroup[];
   texts: SlideshowTexts;
   brandColor: string;
   brandFg: string;
@@ -76,7 +86,10 @@ export function SlideshowEditor({
     title: s.title,
     caption: s.caption,
     linkUrl: s.linkUrl,
+    linkNewTab: s.linkNewTab,
     buttonText: s.buttonText,
+    video: s.video,
+    videoOnPhone: s.videoOnPhone,
   }));
   const move = (i: number, d: -1 | 1) => {
     const ids = slides.map((s) => s.id);
@@ -193,7 +206,7 @@ export function SlideshowEditor({
           )}
         </div>
 
-        {editing === "new" && <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} onDone={() => setEditing(null)} />}
+        {editing === "new" && <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} linkTargets={linkTargets} onDone={() => setEditing(null)} />}
 
         <ol className={`flex flex-col gap-2 ${pending ? "opacity-60" : ""}`}>
           {slides.map((s, i) => {
@@ -208,8 +221,10 @@ export function SlideshowEditor({
                     <p className="truncate font-medium">{s.title || <span className="text-zinc-400">(ไม่มีหัวข้อ)</span>}</p>
                     <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                       <span className={`rounded-full px-2 py-0.5 ${st.cls}`}>{st.text}</span>
+                      {s.video && <span>วิดีโอ</span>}
                       {s.mobileImage && <span>มีภาพมือถือ</span>}
-                      {s.linkUrl && <span>มีลิงก์</span>}
+                      {s.linkUrl && !s.linkBroken && <span>มีลิงก์</span>}
+                      {s.linkBroken && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-800 dark:bg-red-950 dark:text-red-200">ลิงก์เสีย — ปลายทางถูกลบหรือยังไม่เผยแพร่</span>}
                       {(s.startsAt || s.endsAt) && <span>ตั้งช่วงวันแสดง</span>}
                     </p>
                   </div>
@@ -255,7 +270,7 @@ export function SlideshowEditor({
                 </div>
                 {editing === s.id && (
                   <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-                    <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} slide={s} onDone={() => setEditing(null)} />
+                    <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} slide={s} linkTargets={linkTargets} onDone={() => setEditing(null)} />
                   </div>
                 )}
               </li>
@@ -280,13 +295,29 @@ export function SlideshowEditor({
   );
 }
 
-function SlideForm({ schoolCode, showId, aspect, slide, onDone }: { schoolCode: string; showId: string; aspect: SlideAspect; slide?: EditorSlide; onDone: () => void }) {
+function SlideForm({
+  schoolCode,
+  showId,
+  aspect,
+  slide,
+  linkTargets,
+  onDone,
+}: {
+  schoolCode: string;
+  showId: string;
+  aspect: SlideAspect;
+  slide?: EditorSlide;
+  linkTargets: LinkTargetGroup[];
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [state, action, pending] = useActionState<SlideshowState, FormData>(saveSlide, {});
   const [image, setImage] = useState(slide ? { key: slide.imageKey, url: slide.image } : null);
   const [mobile, setMobile] = useState(slide?.mobileImageKey ? { key: slide.mobileImageKey, url: mediaUrl(schoolCode, slide.mobileImageKey) } : null);
   const [focus, setFocus] = useState({ x: slide?.focusX ?? 50, y: slide?.focusY ?? 50 });
   const [link, setLink] = useState(slide?.linkUrl ?? "");
+  const [kind, setKind] = useState<"image" | "video">(slide?.videoKey ? "video" : "image");
+  const [video, setVideo] = useState(slide?.videoKey && slide.video ? { key: slide.videoKey, url: slide.video } : null);
 
   useEffect(() => {
     if (state.ok) {
@@ -304,23 +335,62 @@ function SlideForm({ schoolCode, showId, aspect, slide, onDone }: { schoolCode: 
       <input type="hidden" name="mobileImageKey" value={mobile?.key ?? ""} />
       <input type="hidden" name="focusX" value={focus.x} />
       <input type="hidden" name="focusY" value={focus.y} />
+      <input type="hidden" name="videoKey" value={kind === "video" ? (video?.key ?? "") : ""} />
 
       <p className="text-sm font-semibold">{slide ? "แก้ไขสไลด์" : "เพิ่มสไลด์ใหม่"}</p>
-      <ImageField
-        name=""
-        label={`ภาพสไลด์ (${SLIDE_ASPECTS[aspect].label})`}
-        hint="ระบบครอปตามสัดส่วนของชุดนี้ · ย่อเป็น WebP อัตโนมัติ · ถ้ามีภาพนักเรียน ควรได้รับความยินยอมก่อนเผยแพร่ (PDPA)"
-        uploadUrl={`/${schoolCode}/manage/upload`}
-        preset="slide"
-        aspects={[aspect]}
-        initial={image}
-        value={image}
-        onChange={(v) => {
-          setImage(v);
-          setFocus({ x: 50, y: 50 });
-        }}
-        previewClassName="w-full max-w-md object-cover"
-      />
+      <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="ชนิดสไลด์">
+        {(
+          [
+            ["image", "ภาพ / ภาพเคลื่อนไหว (GIF)"],
+            ["video", "วิดีโอสั้น"],
+          ] as const
+        ).map(([k, t]) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            onClick={() => setKind(k)}
+            className={`rounded-md border px-3 py-1.5 ${kind === k ? "border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200" : "border-zinc-300 dark:border-zinc-700"}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      {kind === "image" ? (
+        <ImageField
+          name=""
+          label={`ภาพสไลด์ (${SLIDE_ASPECTS[aspect].label})`}
+          hint="ระบบครอปตามสัดส่วนของชุดนี้ · GIF เคลื่อนไหวได้ (ครอปไม่ได้ ระบบตัดตามจุดสำคัญแทน) · ถ้ามีภาพนักเรียน ควรได้รับความยินยอมก่อนเผยแพร่ (PDPA)"
+          uploadUrl={`/${schoolCode}/manage/upload`}
+          preset="slide"
+          aspects={[aspect]}
+          initial={image}
+          value={image}
+          onChange={(v) => {
+            setImage(v);
+            setFocus({ x: 50, y: 50 });
+          }}
+          previewClassName="w-full max-w-md object-cover"
+        />
+      ) : (
+        <>
+          <VideoField
+            schoolCode={schoolCode}
+            label="วิดีโอสไลด์ (สไลด์นี้จะรอวิดีโอเล่นจบก่อนเปลี่ยน)"
+            posterPreset="slide"
+            value={video && image ? { videoKey: video.key, videoUrl: video.url, posterKey: image.key, posterUrl: image.url } : null}
+            onChange={(v) => {
+              setVideo(v ? { key: v.videoKey, url: v.videoUrl } : null);
+              setImage(v ? { key: v.posterKey, url: v.posterUrl } : null);
+              setFocus({ x: 50, y: 50 });
+            }}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="videoOnPhone" defaultChecked={slide?.videoOnPhone ?? false} /> เล่นวิดีโอบนมือถือด้วย (ค่าเริ่มต้น: มือถือแสดงภาพปก)
+          </label>
+        </>
+      )}
       {image && <FocalPointPicker src={image.url} value={focus} onChange={setFocus} wideAspect={SLIDE_ASPECTS[aspect].css} />}
       <ImageField
         name=""
@@ -343,10 +413,9 @@ function SlideForm({ schoolCode, showId, aspect, slide, onDone }: { schoolCode: 
           คำบรรยาย (ไม่บังคับ)
           <input name="caption" defaultValue={slide?.caption ?? ""} maxLength={SLIDE_TEXT_MAX.caption} className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          ลิงก์เมื่อกดปุ่ม (ไม่บังคับ)
-          <input name="linkUrl" value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://… หรือ /${schoolCode}/news`} className={field} />
-        </label>
+        <div className="sm:col-span-2">
+          <LinkPicker targets={linkTargets} value={link} onChange={setLink} newTab={slide?.linkNewTab ?? true} broken={slide?.linkBroken ?? false} />
+        </div>
         <label className="flex flex-col gap-1 text-sm">
           ข้อความปุ่ม
           <input name="buttonText" defaultValue={slide?.buttonText ?? ""} maxLength={SLIDE_TEXT_MAX.buttonText} disabled={!link.trim()} placeholder="ดูรายละเอียด" className={`${field} disabled:opacity-50`} />

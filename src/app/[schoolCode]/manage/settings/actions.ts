@@ -5,7 +5,8 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
-import { normalizeLayout } from "@/core/site/layout";
+import { normalizeHero, normalizeLayout } from "@/core/site/layout";
+import { VIDEO_KEY } from "@/core/media/video";
 import { normalizePageSections, referencedSlideshowIds } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
@@ -62,6 +63,17 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     if (!MEDIA_KEY.test(heroImageKey) || !heroImageKey.startsWith("branding/hero/")) return { error: "ภาพปกไม่ถูกต้อง" };
     if (!(await objectExists(schoolKeyPrefix(school.id) + heroImageKey))) return { error: "ไม่พบไฟล์ภาพปก กรุณาอัปโหลดใหม่" };
   }
+  const heroVideoKey = String(form.get("heroVideoKey") ?? "").trim() || null;
+  if (heroVideoKey && heroVideoKey !== current?.heroVideoKey) {
+    if (!VIDEO_KEY.test(heroVideoKey)) return { error: "วิดีโอแบนเนอร์ไม่ถูกต้อง" };
+    if (!(await objectExists(schoolKeyPrefix(school.id) + heroVideoKey))) return { error: "ไม่พบไฟล์วิดีโอ กรุณาอัปโหลดใหม่" };
+  }
+  let heroOptions;
+  try {
+    heroOptions = normalizeHero(JSON.parse(String(form.get("heroOptions") ?? "{}")));
+  } catch {
+    heroOptions = normalizeHero({});
+  }
   let footerLinks;
   try {
     footerLinks = normalizeFooterLinks(JSON.parse(String(form.get("footerLinks") ?? "[]")));
@@ -87,13 +99,16 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       homeNews: { cols: Number(form.get("homeNewsCols")), rows: Number(form.get("homeNewsRows")) },
       newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
       heroFocus: { x: Number(form.get("heroFocusX") ?? 50), y: Number(form.get("heroFocusY") ?? 50) },
+      hero: heroOptions,
     }),
     logoKey,
     heroImageKey,
+    heroVideoKey,
     footerLinks,
   };
   await tdb.schoolSettings.upsert({ where: { schoolId: school.id }, update: data, create: { ...data, schoolId: school.id } });
   if (current?.logoKey && current.logoKey !== logoKey) await deleteObject(schoolKeyPrefix(school.id) + current.logoKey).catch(() => {});
+  if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroVideoKey).catch(() => {});
   if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroImageKey).catch(() => {});
 
   revalidatePath(`/${schoolCode}`, "layout");

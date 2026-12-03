@@ -7,6 +7,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { deleteObject, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { parseBangkokLocal } from "@/core/thai-date";
 import { normalizeFocus } from "@/core/site/layout";
+import { VIDEO_KEY } from "@/core/media/video";
 import { isSlideAspect, MAX_SLIDES, normalizeSlideLink, SLIDE_INTERVALS, SLIDE_KEY, SLIDE_MOBILE_KEY, SLIDE_TEXT_MAX } from "@/core/slideshow/meta";
 
 export type SlideshowState = { ok?: string; error?: string };
@@ -60,11 +61,12 @@ export async function saveSlideshow(_prev: SlideshowState, form: FormData): Prom
 
 export async function deleteSlideshow(schoolCode: string, id: string) {
   const { db, prefix } = await admin(schoolCode);
-  const slides = await db.slide.findMany({ where: { slideshowId: id }, select: { imageKey: true, mobileImageKey: true } });
+  const slides = await db.slide.findMany({ where: { slideshowId: id }, select: { imageKey: true, mobileImageKey: true, videoKey: true } });
   await db.slideshow.deleteMany({ where: { id } });
   for (const s of slides) {
     await deleteObject(prefix + s.imageKey).catch(() => {});
     if (s.mobileImageKey) await deleteObject(prefix + s.mobileImageKey).catch(() => {});
+    if (s.videoKey) await deleteObject(prefix + s.videoKey).catch(() => {});
   }
   refresh(schoolCode);
   redirect(`/${schoolCode}/manage/slideshows`);
@@ -87,8 +89,11 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
   const mobileImageKey = String(form.get("mobileImageKey") ?? "").trim() || null;
   if (!SLIDE_KEY.test(imageKey)) return { error: "กรุณาอัปโหลดภาพสไลด์" };
   if (mobileImageKey && !SLIDE_MOBILE_KEY.test(mobileImageKey)) return { error: "ภาพสำหรับมือถือไม่ถูกต้อง" };
-  for (const key of [imageKey, mobileImageKey]) {
-    if (key && key !== current?.imageKey && key !== current?.mobileImageKey && !(await objectExists(prefix + key))) {
+  const videoKey = String(form.get("videoKey") ?? "").trim() || null;
+  if (videoKey && !VIDEO_KEY.test(videoKey)) return { error: "วิดีโอไม่ถูกต้อง" };
+  const owned = [current?.imageKey, current?.mobileImageKey, current?.videoKey];
+  for (const key of [imageKey, mobileImageKey, videoKey]) {
+    if (key && !owned.includes(key) && !(await objectExists(prefix + key))) {
       return { error: "ไม่พบไฟล์ภาพที่อัปโหลด กรุณาอัปโหลดใหม่" };
     }
   }
@@ -109,7 +114,10 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
     title: text(form, "title", SLIDE_TEXT_MAX.title),
     caption: text(form, "caption", SLIDE_TEXT_MAX.caption),
     linkUrl,
+    linkNewTab: form.get("linkNewTab") !== "off",
     buttonText: linkUrl ? text(form, "buttonText", SLIDE_TEXT_MAX.buttonText) : null,
+    videoKey,
+    videoOnPhone: Boolean(videoKey) && form.get("videoOnPhone") === "on",
     startsAt,
     endsAt,
     enabled: form.get("enabled") === "on",
@@ -117,8 +125,8 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
 
   if (current) {
     await db.slide.update({ where: { id: current.id }, data });
-    for (const old of [current.imageKey, current.mobileImageKey]) {
-      if (old && old !== imageKey && old !== mobileImageKey) await deleteObject(prefix + old).catch(() => {});
+    for (const old of [current.imageKey, current.mobileImageKey, current.videoKey]) {
+      if (old && old !== imageKey && old !== mobileImageKey && old !== videoKey) await deleteObject(prefix + old).catch(() => {});
     }
   } else {
     const last = await db.slide.findFirst({ where: { slideshowId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
@@ -135,6 +143,7 @@ export async function deleteSlide(schoolCode: string, slideId: string) {
   await db.slide.delete({ where: { id: slide.id } });
   await deleteObject(prefix + slide.imageKey).catch(() => {});
   if (slide.mobileImageKey) await deleteObject(prefix + slide.mobileImageKey).catch(() => {});
+  if (slide.videoKey) await deleteObject(prefix + slide.videoKey).catch(() => {});
   refresh(schoolCode, slide.slideshowId);
 }
 

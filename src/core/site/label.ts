@@ -71,6 +71,18 @@ export function slideshowTexts(site: Site) {
     play: label(site, "common.slidePlay"),
     of: label(site, "common.slideOf"),
     more: label(site, "common.slideMore"),
+    video: videoTexts(site),
   };
 }
 export type SlideshowTexts = ReturnType<typeof slideshowTexts>;
+
+/** Texts for banner/slide video controls. */
+export function videoTexts(site: Site) {
+  return {
+    pause: label(site, "common.videoPause"),
+    play: label(site, "common.videoPlay"),
+    unmute: label(site, "common.videoUnmute"),
+    mute: label(site, "common.videoMute"),
+  };
+}
+export type VideoTexts = ReturnType<typeof videoTexts>;
