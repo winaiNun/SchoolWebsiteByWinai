@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
@@ -34,9 +34,7 @@ async function Content({ params, searchParams }: PageProps<"/admin/announcements
   const linkKind = !a.link ? "none" : a.link.startsWith("manage:") ? "manage" : "external";
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 p-6">
-      <Link href="/admin/announcements" className="text-sm text-blue-700 underline dark:text-blue-400">
-        ← ประกาศถึงโรงเรียน
-      </Link>
+      <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
       <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">แก้ไขประกาศ</h1>

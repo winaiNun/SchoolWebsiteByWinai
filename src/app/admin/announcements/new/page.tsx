@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { AnnouncementForm, type AnnouncementValues } from "../announcement-form";
 import { loadTargetChoices } from "../form-data";
@@ -38,9 +38,7 @@ async function Content() {
   const choices = await loadTargetChoices();
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 p-6">
-      <Link href="/admin/announcements" className="text-sm text-blue-700 underline dark:text-blue-400">
-        ← ประกาศถึงโรงเรียน
-      </Link>
+      <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
       <h1 className="mb-4 mt-2 text-xl font-bold">สร้างประกาศ</h1>
       <AnnouncementForm values={EMPTY} {...choices} />
     </main>

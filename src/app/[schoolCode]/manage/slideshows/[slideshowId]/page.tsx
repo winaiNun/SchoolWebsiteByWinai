@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -58,9 +58,7 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <Link href={`/${schoolCode}/manage/slideshows`} className="text-sm text-blue-700 hover:underline dark:text-blue-400">
-        ← ชุดสไลด์ทั้งหมด
-      </Link>
+      <BackLink href={`/${schoolCode}/manage/slideshows`}>ชุดสไลด์ทั้งหมด</BackLink>
       <SlideshowEditor
         schoolCode={schoolCode}
         show={{

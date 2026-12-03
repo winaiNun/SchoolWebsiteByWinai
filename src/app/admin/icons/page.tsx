@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { AppIcon, ICON_GROUPS, ICONS, type IconGroup, type IconName } from "@/components/icons/registry";
 import { FacebookIcon, LineIcon, YoutubeIcon } from "@/components/icons/brand-icons";
@@ -20,9 +20,7 @@ async function Icons() {
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 p-6">
-      <Link href="/admin" className="inline-flex items-center gap-1 text-sm text-blue-700 underline dark:text-blue-400">
-        <AppIcon name="back" className="h-4 w-4" /> แอดมินใหญ่
-      </Link>
+      <BackLink href="/admin">แอดมินใหญ่</BackLink>
       <h1 className="mt-2 text-2xl font-bold">คลังไอคอน</h1>
       <p className="mt-1 text-sm text-zinc-500">
         ไอคอนเส้นแบบคลีน (Lucide, ใบอนุญาต ISC) {entries.length} แบบ คัดสำหรับระบบโรงเรียน — ใช้ด้วย <code>{'<AppIcon name="key" />'}</code> หรือให้ผู้ใช้เลือกด้วย{" "}

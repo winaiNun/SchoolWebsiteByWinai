@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { ViewSiteLink } from "@/components/view-site-link";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -47,9 +47,9 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Link href={`/${school.code}`} className="text-sm text-blue-700 underline dark:text-blue-400">
+            <ViewSiteLink href={`/${school.code}`} compact>
               ดูเว็บไซต์
-            </Link>
+            </ViewSiteLink>
             <span className="hidden sm:inline-flex">
               <ThemeToggle texts={THEME_TEXTS} />
             </span>

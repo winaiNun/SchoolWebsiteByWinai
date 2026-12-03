@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/core/auth/session";
@@ -29,9 +30,7 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 p-6">
-      <Link href="/admin" className="text-sm text-blue-700 underline dark:text-blue-400">
-        ← โรงเรียนทั้งหมด
-      </Link>
+      <BackLink href="/admin">โรงเรียนทั้งหมด</BackLink>
       <h1 className="mt-2 text-xl font-bold">{school.name}</h1>
       <p className="text-sm text-zinc-500">
         รหัส <span className="font-mono">{school.code}</span>

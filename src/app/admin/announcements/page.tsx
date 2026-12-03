@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireSuperAdmin } from "@/core/auth/session";
@@ -40,9 +41,7 @@ async function Content() {
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 p-6">
-      <Link href="/admin" className="text-sm text-blue-700 underline dark:text-blue-400">
-        ← แอดมินใหญ่
-      </Link>
+      <BackLink href="/admin">แอดมินใหญ่</BackLink>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">ประกาศถึงโรงเรียน ({list.length})</h1>

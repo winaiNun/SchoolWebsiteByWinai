@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -57,9 +57,9 @@ async function PostContent({ params }: { params: Params }) {
   return (
     <LightboxGroup images={gallery}>
       <article className="mx-auto max-w-3xl">
-        <Link href={`/${schoolCode}/news`} className="text-sm underline">
-          ← {label(found.site, "news.back")}
-        </Link>
+        <BackLink href={`/${schoolCode}/news`} tone="site">
+          {label(found.site, "news.back")}
+        </BackLink>
         <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{post.title}</h1>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm opacity-60">{thaiDate(post.publishedAt)}</p>

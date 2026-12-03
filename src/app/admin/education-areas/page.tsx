@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
 import { listProvinces } from "@/core/school-info/geo";
@@ -27,9 +27,7 @@ async function Content() {
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 p-6">
-      <Link href="/admin" className="text-sm text-blue-700 underline dark:text-blue-400">
-        ← แอดมินใหญ่
-      </Link>
+      <BackLink href="/admin">แอดมินใหญ่</BackLink>
       <h1 className="mt-2 text-xl font-bold">เขตพื้นที่การศึกษา ({areas.length})</h1>
       <p className="text-sm text-zinc-500">ยังไม่มีรายชื่อทางการแบบเปิดให้ดึงอัตโนมัติ — เพิ่มเฉพาะเขตที่มีโรงเรียนใช้งาน (สพป. 183 เขต, สพม. 62 เขต)</p>
 

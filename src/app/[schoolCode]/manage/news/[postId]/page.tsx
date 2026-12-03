@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { ViewSiteLink } from "@/components/view-site-link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -37,14 +38,13 @@ async function EditPost({ params }: { params: Params }) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
+      <BackLink href={`/${schoolCode}/manage/news`}>ข่าวทั้งหมด</BackLink>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">แก้ไขข่าว</h1>
         <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_LABEL[post.status].cls}`}>{STATUS_LABEL[post.status].text}</span>
         <span className="text-sm text-zinc-500">โดย {post.author.name}</span>
         {post.status === "PUBLISHED" && (
-          <Link href={`/${schoolCode}/news/${post.id}`} className="text-sm text-blue-700 underline dark:text-blue-400">
-            ดูบนเว็บไซต์
-          </Link>
+          <ViewSiteLink href={`/${schoolCode}/news/${post.id}`}>ดูบนเว็บไซต์</ViewSiteLink>
         )}
       </div>
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { ViewSiteLink } from "@/components/view-site-link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -34,13 +35,9 @@ async function AlbumEdit({ params }: { params: Params }) {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={`/${schoolCode}/manage/gallery`} className="inline-flex items-center gap-1 text-sm text-blue-700 dark:text-blue-400 underline">
-          <AppIcon name="back" className="h-4 w-4" /> แกลเลอรี
-        </Link>
+        <BackLink href={`/${schoolCode}/manage/gallery`}>แกลเลอรี</BackLink>
         {album.status === "PUBLISHED" && (
-          <Link href={`/${schoolCode}/gallery/${album.id}`} className="inline-flex items-center gap-1 text-sm text-blue-700 dark:text-blue-400 underline">
-            <AppIcon name="external" className="h-4 w-4" /> ดูบนเว็บไซต์
-          </Link>
+          <ViewSiteLink href={`/${schoolCode}/gallery/${album.id}`}>ดูบนเว็บไซต์</ViewSiteLink>
         )}
       </div>
 

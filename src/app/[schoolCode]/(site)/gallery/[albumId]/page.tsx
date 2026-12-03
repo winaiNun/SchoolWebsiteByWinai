@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -44,9 +44,9 @@ async function Album({ params }: { params: Params }) {
 
   return (
     <LightboxGroup images={images}>
-      <Link href={`/${schoolCode}/gallery`} className="inline-flex items-center gap-1 text-sm underline">
-        <AppIcon name="back" className="h-4 w-4" /> {label(found.site, "gallery.back")}
-      </Link>
+      <BackLink href={`/${schoolCode}/gallery`} tone="site">
+        {label(found.site, "gallery.back")}
+      </BackLink>
       <h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{album.title}</h1>
       <p className="mt-1 flex flex-wrap items-center gap-3 text-sm opacity-70">
         {album.eventDate && (
