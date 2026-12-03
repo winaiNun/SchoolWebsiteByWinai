@@ -24,6 +24,7 @@ export const LABEL_GROUPS = {
   gallery: "แกลเลอรี",
   about: "เกี่ยวกับโรงเรียน",
   contact: "ติดต่อ",
+  studentStats: "สารสนเทศนักเรียน",
   common: "ปุ่มและการนำทางทั่วไป",
 } as const;
 export type LabelGroup = keyof typeof LABEL_GROUPS;
@@ -43,6 +44,17 @@ export const LABELS = {
   "footer.map": { group: "nav", default: "ดูแผนที่", where: "ลิงก์แผนที่ ท้ายเว็บ", max: 30 },
   "footer.copyright": { group: "nav", default: "© {year} {school}", where: "บรรทัดล่างสุด ({year} = ปี พ.ศ.)", max: 120 },
   "pwa.install": { group: "nav", default: "ติดตั้งแอป", where: "ปุ่มท้ายเว็บ (มือถือ)", max: 30 },
+  // สารสนเทศนักเรียน (PLAN §19.5)
+  "studentStats.title": { group: "studentStats", default: "สารสนเทศนักเรียน", where: "หัวข้อกล่องจำนวนนักเรียน (หน้าแรก/เกี่ยวกับ)", max: 60, icon: "student" },
+  "studentStats.asOf": { group: "studentStats", default: "ข้อมูล ณ {date}", where: "วันที่ของข้อมูลข้างหัวข้อ ({date})", max: 60 },
+  "studentStats.total": { group: "studentStats", default: "นักเรียนทั้งหมด", where: "ตัวเลขใหญ่ช่องแรก", max: 40 },
+  "studentStats.male": { group: "studentStats", default: "ชาย", where: "ช่องจำนวนนักเรียนชาย และหัวตาราง", max: 20 },
+  "studentStats.female": { group: "studentStats", default: "หญิง", where: "ช่องจำนวนนักเรียนหญิง และหัวตาราง", max: 20 },
+  "studentStats.rooms": { group: "studentStats", default: "ห้องเรียน", where: "ช่องจำนวนห้องเรียน", max: 30 },
+  "studentStats.unit": { group: "studentStats", default: "คน", where: "หน่วยต่อท้ายตัวเลขนักเรียน", max: 10 },
+  "studentStats.grade": { group: "studentStats", default: "ชั้น", where: "หัวคอลัมน์ชั้นในตาราง", max: 20 },
+  "studentStats.sum": { group: "studentStats", default: "รวม", where: "หัวคอลัมน์และแถวรวมในตาราง", max: 20 },
+  "studentStats.roomCount": { group: "studentStats", default: "ห้อง", where: "หัวคอลัมน์จำนวนห้องในตาราง", max: 20 },
   // หน้าแรก
   "home.hero.welcome": { group: "home", default: "ยินดีต้อนรับสู่", where: "แบนเนอร์บนสุด เหนือชื่อโรงเรียน", max: 60 },
   "home.hero.newsButton": { group: "home", default: "ข่าวสารล่าสุด", where: "ปุ่มบนแบนเนอร์บนสุด", max: 30 },

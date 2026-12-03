@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StudentStatsSection } from "@/components/student-stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
@@ -44,6 +45,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
             return <LatestAlbums site={site} />;
           case "about":
             return <AboutPreview site={site} />;
+          case "studentStats":
+            return <StudentStatsSection site={site} />;
           case "contact":
             return <ContactPreview site={site} />;
           default:

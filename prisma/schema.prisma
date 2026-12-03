@@ -49,6 +49,8 @@ model School {
   coordinatorEmail String?           @map("coordinator_email")
   /// display-only extras that don't need their own column
   extra           Json?
+  /// school code inside DMC files (8 digits) — set on the first confirmed import; later files must match
+  dmcCode         String?            @map("dmc_code") @db.VarChar(10)
 
   subdistrict   Subdistrict?   @relation(fields: [subdistrictCode], references: [code])
   province      Province?      @relation(fields: [provinceCode], references: [code])
@@ -62,6 +64,16 @@ model School {
   albums      Album[]
   slideshows  Slideshow[]
   announcementEvents AnnouncementEvent[]
+  academicYears      AcademicYear[]
+  classrooms         Classroom[]
+  people             Person[]
+  students           Student[]
+  enrollments        StudentEnrollment[]
+  studentEvents      StudentEvent[]
+  studentContacts    StudentContact[]
+  dmcImports         DmcImport[]
+  studentSnapshots   StudentSnapshot[]
+  auditLogs          AuditLog[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -131,6 +143,8 @@ model SchoolSettings {
   layout       Json?
   /// Renamed visitor-facing text + heading icons (src/core/site/labels.ts)
   labels       Json?
+  /// Student field groups teachers may export (PLAN §19.6): general | private | sensitive
+  studentExportGroups String[] @default(["general"]) @map("student_export_groups")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -532,4 +546,280 @@ model AnnouncementEvent {
   @@unique([announcementId, userId, kind])
   @@index([schoolId])
   @@map("announcement_events")
+}
+
+// --- Students & DMC import (PLAN §18.5 core + §19). Every table: school_id + RLS FORCE ---
+
+/// ปีการศึกษา (พ.ศ.). The newest imported year becomes current.
+model AcademicYear {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  /// Buddhist year, e.g. 2569
+  year      Int
+  isCurrent Boolean  @default(false) @map("is_current")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classrooms  Classroom[]
+  enrollments StudentEnrollment[]
+  imports     DmcImport[]
+
+  @@unique([schoolId, year])
+  @@map("academic_years")
+}
+
+/// One room of one grade in one year (created by the DMC import). grade = key of GRADE_LEVELS (src/core/students/grades.ts)
+model Classroom {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  yearId    String   @map("year_id") @db.Uuid
+  grade     String   @db.VarChar(4)
+  room      Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year        AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  enrollments StudentEnrollment[]
+
+  @@unique([yearId, grade, room])
+  @@index([schoolId])
+  @@map("classrooms")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+/// Anyone the school keeps a record of — students now, staff/applicants later (PLAN §18.5).
+model Person {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  prefix      String?
+  firstName   String    @map("first_name")
+  lastName    String    @map("last_name")
+  gender      Gender?
+  birthDate   DateTime? @map("birth_date") @db.Date
+  nationality String?
+  ethnicity   String?
+  religion    String?
+  bloodGroup  String?   @map("blood_group") @db.VarChar(3)
+  /// AES-GCM ciphertext of the 13-digit ID / G-code (src/core/students/pii.ts) — never stored in clear
+  nationalIdEnc  String? @map("national_id_enc")
+  /// HMAC blind index for matching; unique per school
+  nationalIdHash String? @map("national_id_hash") @db.VarChar(64)
+  /// last 4 characters, for masked display without decrypting
+  nationalIdLast4 String? @map("national_id_last4") @db.VarChar(4)
+  houseNo     String?   @map("house_no")
+  moo         String?
+  road        String?
+  subdistrict String?
+  district    String?
+  province    String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  school  School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student?
+
+  @@unique([schoolId, nationalIdHash])
+  @@map("people")
+}
+
+enum StudentStatus {
+  ACTIVE
+  TRANSFERRED_OUT
+  DROPPED_OUT
+  SUSPENDED
+  GRADUATED
+  DISCHARGED
+  DECEASED
+}
+
+model Student {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String        @map("school_id") @db.Uuid
+  personId    String        @unique @map("person_id") @db.Uuid
+  /// เลขประจำตัวนักเรียน (school's own number)
+  studentCode String        @map("student_code") @db.VarChar(20)
+  status      StudentStatus @default(ACTIVE)
+  /// ด้อยโอกาส flags from the latest import, e.g. ["เด็กยากจน"]
+  disadvantages String[]    @default([])
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  person      Person              @relation(fields: [personId], references: [id], onDelete: Cascade)
+  enrollments StudentEnrollment[]
+  events      StudentEvent[]
+  contacts    StudentContact[]
+  snapshots   StudentSnapshot[]
+
+  @@unique([schoolId, studentCode])
+  @@index([schoolId, status])
+  @@map("students")
+}
+
+/// Student × year × classroom (history kept every year).
+model StudentEnrollment {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  yearId      String   @map("year_id") @db.Uuid
+  classroomId String   @map("classroom_id") @db.Uuid
+  /// เลขที่ in the room
+  number      Int?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school    School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  year      AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  classroom Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, yearId])
+  @@index([schoolId])
+  @@index([classroomId])
+  @@map("student_enrollments")
+}
+
+enum StudentEventKind {
+  ENROLLED
+  TRANSFERRED_IN
+  TRANSFERRED_OUT
+  DROPPED_OUT
+  RETURNED
+  SUSPENDED
+  REPEATED
+  CLASS_CHANGED
+  NAME_CHANGED
+  GRADUATED
+  DISCHARGED
+  DECEASED
+}
+
+/// Timeline of a student's school life; the current status follows the latest status-changing event.
+model StudentEvent {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String           @map("school_id") @db.Uuid
+  studentId   String           @map("student_id") @db.Uuid
+  kind        StudentEventKind
+  date        DateTime         @db.Date
+  note        String?
+  /// เลขที่หนังสือ / reference
+  reference   String?
+  importId    String?          @map("import_id") @db.Uuid
+  createdById String?          @map("created_by_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  school  School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  import  DmcImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([studentId, date])
+  @@map("student_events")
+}
+
+enum ContactRole {
+  GUARDIAN
+  FATHER
+  MOTHER
+}
+
+model StudentContact {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId   String      @map("school_id") @db.Uuid
+  studentId  String      @map("student_id") @db.Uuid
+  role       ContactRole
+  firstName  String?     @map("first_name")
+  lastName   String?     @map("last_name")
+  occupation String?
+  /// guardian's relation to the student (มารดา, ยาย, …)
+  relation   String?
+  phone      String?
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, role])
+  @@index([schoolId])
+  @@map("student_contacts")
+}
+
+enum DmcImportStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+/// One uploaded DMC file. DRAFT keeps the parsed rows (IDs already encrypted) until confirmed.
+model DmcImport {
+  id          String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String          @map("school_id") @db.Uuid
+  yearId      String?         @map("year_id") @db.Uuid
+  /// Buddhist year + round (1 = 10 มิ.ย., 2 = 10 พ.ย., 3 = end of year)
+  year        Int
+  round       Int
+  /// "ข้อมูล ณ วันที่" for reports
+  dataDate    DateTime        @map("data_date") @db.Date
+  fileName    String          @map("file_name")
+  status      DmcImportStatus @default(DRAFT)
+  /// parsed rows (draft only; cleared on confirm/cancel)
+  rows        Json?
+  /// rows that could not be read: [{ row, reason }]
+  errors      Json?
+  /// { new, transferIn, returned, changed, repeated, unchanged, missing, errors }
+  summary     Json?
+  createdById String?         @map("created_by_id")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  confirmedAt DateTime?       @map("confirmed_at")
+
+  school    School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear?  @relation(fields: [yearId], references: [id], onDelete: SetNull)
+  events    StudentEvent[]
+  snapshots StudentSnapshot[]
+
+  @@index([schoolId, status])
+  @@map("dmc_imports")
+}
+
+/// Frozen facts per student per confirmed import — "ข้อมูล ณ 10 มิ.ย." statistics read from here.
+model StudentSnapshot {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  importId      String   @map("import_id") @db.Uuid
+  studentId     String   @map("student_id") @db.Uuid
+  grade         String   @db.VarChar(4)
+  room          Int
+  gender        Gender?
+  ageYears      Int?     @map("age_years")
+  weightKg      Decimal? @map("weight_kg") @db.Decimal(5, 1)
+  heightCm      Decimal? @map("height_cm") @db.Decimal(5, 1)
+  disadvantaged Boolean  @default(false)
+  subdistrict   String?
+  district      String?
+
+  school  School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  import  DmcImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  student Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([importId, studentId])
+  @@index([schoolId])
+  @@map("student_snapshots")
+}
+
+/// Who did what with personal data (exports, imports, status changes). Append-only for the app.
+model AuditLog {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  userId    String?  @map("user_id")
+  action    String
+  detail    Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, createdAt])
+  @@map("audit_logs")
 }

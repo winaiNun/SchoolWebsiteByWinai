@@ -5,6 +5,7 @@ export const MODULES = {
   about: { label: "เกี่ยวกับโรงเรียน", default: true },
   contact: { label: "ติดต่อเรา", default: true },
   pwa: { label: "ติดตั้งเป็นแอปบนมือถือ (PWA)", default: true },
+  students: { label: "นักเรียน (ทะเบียน นำเข้า DMC และสารสนเทศนักเรียน)", default: false },
 } as const;
 
 export type ModuleKey = keyof typeof MODULES;

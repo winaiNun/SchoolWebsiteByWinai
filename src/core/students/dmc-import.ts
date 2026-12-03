@@ -1,0 +1,271 @@
+import "server-only";
+import { tenantDb, tenantTx } from "@/core/tenant/db";
+import { Prisma, type StudentEventKind, type StudentStatus } from "@/generated/prisma/client";
+import type { DmcRow } from "./dmc-parse";
+import { ENTRY_GRADES, GRADE_LEVELS, type GradeKey } from "./grades";
+
+/**
+ * Compare a parsed DMC file with the school's students (PLAN §19.3 steps 3–5).
+ * classify() is pure reading — used for the preview and again (fresh) at confirm.
+ */
+
+import { MISSING_ACTIONS, ROW_KIND, type MissingAction, type RowKind } from "./dmc-import-meta";
+
+export { MISSING_ACTIONS, ROW_KIND, type MissingAction, type RowKind };
+
+export type Planned = { row: DmcRow; kind: RowKind; studentId?: string; personId?: string; matchedByCode?: boolean; changes: string[] };
+export type Missing = { studentId: string; name: string; code: string; grade: string | null; room: number | null; year: number | null; finalGrade: boolean };
+export type Classified = { planned: Planned[]; missing: Missing[]; counts: Record<RowKind, number> };
+
+const FINAL_GRADES: GradeKey[] = ["K3", "P6", "M3", "M6"];
+
+async function loadExisting(schoolId: string) {
+  return tenantDb(schoolId).student.findMany({
+    select: {
+      id: true,
+      studentCode: true,
+      status: true,
+      person: { select: { id: true, firstName: true, lastName: true, prefix: true, birthDate: true, nationalIdHash: true } },
+      enrollments: { orderBy: { year: { year: "desc" } }, take: 1, select: { year: { select: { year: true } }, classroom: { select: { grade: true, room: true } } } },
+    },
+  });
+}
+
+export async function classify(schoolId: string, rows: DmcRow[], year: number): Promise<Classified> {
+  const existing = await loadExisting(schoolId);
+  const byHash = new Map(existing.filter((s) => s.person.nationalIdHash).map((s) => [s.person.nationalIdHash!, s]));
+  const byCode = new Map(existing.map((s) => [s.studentCode, s]));
+  const seen = new Set<string>();
+  const counts = Object.fromEntries(Object.keys(ROW_KIND).map((k) => [k, 0])) as Record<RowKind, number>;
+
+  const planned = rows.map((row): Planned => {
+    let s = byHash.get(row.idHash);
+    let matchedByCode = false;
+    if (!s) {
+      // ID changed (e.g. G-code → real ID): same student number + first name + birth date
+      const c = byCode.get(row.studentCode);
+      if (c && c.person.firstName === row.firstName && (!row.birthDate || c.person.birthDate?.toISOString().slice(0, 10) === row.birthDate)) {
+        s = c;
+        matchedByCode = true;
+      }
+    }
+    let kind: RowKind;
+    const changes: string[] = [];
+    if (!s) {
+      kind = existing.length === 0 ? "INITIAL" : ENTRY_GRADES.includes(row.grade) ? "NEW" : "TRANSFER_IN";
+    } else {
+      seen.add(s.id);
+      const last = s.enrollments[0];
+      if (matchedByCode) changes.push("เลขประจำตัวประชาชนเปลี่ยน");
+      if (s.person.firstName !== row.firstName || s.person.lastName !== row.lastName) changes.push(`ชื่อ-สกุล: ${s.person.firstName} ${s.person.lastName} → ${row.firstName} ${row.lastName}`);
+      if (s.studentCode !== row.studentCode) changes.push(`เลขประจำตัว: ${s.studentCode} → ${row.studentCode}`);
+      if (s.status === "GRADUATED") kind = "CONTINUE";
+      else if (s.status !== "ACTIVE") kind = "RETURNED";
+      else if (last && last.year.year < year && last.classroom.grade === row.grade) kind = "REPEATED";
+      else {
+        if (last && (last.classroom.grade !== row.grade || last.classroom.room !== row.room)) {
+          changes.push(`ชั้น/ห้อง: ${GRADE_LEVELS[last.classroom.grade as GradeKey]?.label ?? last.classroom.grade}/${last.classroom.room} → ${GRADE_LEVELS[row.grade].label}/${row.room}`);
+        }
+        // finished a stage last year and stays here for the next one (ม.3 → ม.4)
+        const nextStage = last && last.year.year < year && FINAL_GRADES.includes(last.classroom.grade as GradeKey) && ENTRY_GRADES.includes(row.grade);
+        kind = nextStage ? "CONTINUE" : changes.length ? "CHANGED" : "UNCHANGED";
+      }
+    }
+    counts[kind]++;
+    return { row, kind, studentId: s?.id, personId: s?.person.id, matchedByCode, changes };
+  });
+
+  const missing = existing
+    .filter((s) => s.status === "ACTIVE" && !seen.has(s.id))
+    .map((s) => {
+      const last = s.enrollments[0];
+      const grade = last?.classroom.grade ?? null;
+      return {
+        studentId: s.id,
+        name: `${s.person.prefix ?? ""}${s.person.firstName} ${s.person.lastName}`,
+        code: s.studentCode,
+        grade,
+        room: last?.classroom.room ?? null,
+        year: last?.year.year ?? null,
+        // last seen in a final grade of an EARLIER year → most likely graduated
+        finalGrade: Boolean(grade && FINAL_GRADES.includes(grade as GradeKey) && last && last.year.year < year),
+      };
+    });
+
+  return { planned, missing, counts };
+}
+
+/** "ข้อมูล ณ วันที่" for a year/round (round 3 = end of the school year). */
+export function roundDate(year: number, round: number, reportDate?: string | null) {
+  const ce = year - 543;
+  if (round === 1) return new Date(Date.UTC(ce, 5, 10));
+  if (round === 2) return new Date(Date.UTC(ce, 10, 10));
+  return reportDate ? new Date(`${reportDate}T00:00:00Z`) : new Date(Date.UTC(ce + 1, 2, 31));
+}
+
+const EVENT_FOR: Partial<Record<RowKind, StudentEventKind>> = {
+  NEW: "ENROLLED",
+  TRANSFER_IN: "TRANSFERRED_IN",
+  RETURNED: "RETURNED",
+  CONTINUE: "ENROLLED",
+  REPEATED: "REPEATED",
+};
+
+type ConfirmInput = {
+  schoolId: string;
+  importId: string;
+  userId: string;
+  year: number;
+  round: number;
+  dataDate: Date;
+  rows: DmcRow[];
+  /** action for missing students who finished a final grade last year, and for everyone else */
+  missingFinal: MissingAction;
+  missingOther: MissingAction;
+  fileSchoolCode: string | null;
+};
+
+/** Apply a draft import in one transaction. Returns the counts that were written. */
+export async function confirmImport(input: ConfirmInput) {
+  const { schoolId, importId, userId, year, dataDate, rows } = input;
+  const { planned, missing, counts } = await classify(schoolId, rows, year);
+
+  return tenantTx(
+    schoolId,
+    async (tx) => {
+      // 1. year (newest = current) + classrooms
+      const ay = await tx.academicYear.upsert({ where: { schoolId_year: { schoolId, year } }, create: { schoolId, year }, update: {}, select: { id: true } });
+      const newest = await tx.academicYear.findFirst({ orderBy: { year: "desc" }, select: { id: true } });
+      await tx.academicYear.updateMany({ data: { isCurrent: false } });
+      await tx.academicYear.update({ where: { id: newest!.id }, data: { isCurrent: true } });
+
+      const roomKeys = [...new Set(rows.map((r) => `${r.grade}|${r.room}`))];
+      await tx.classroom.createMany({
+        data: roomKeys.map((k) => ({ schoolId, yearId: ay.id, grade: k.split("|")[0], room: Number(k.split("|")[1]) })),
+        skipDuplicates: true,
+      });
+      const classrooms = await tx.classroom.findMany({ where: { yearId: ay.id }, select: { id: true, grade: true, room: true } });
+      const classroomId = (g: string, r: number) => classrooms.find((c) => c.grade === g && c.room === r)!.id;
+
+      // 2. people + students
+      const personData = (r: DmcRow) => ({
+        prefix: r.prefix,
+        firstName: r.firstName,
+        lastName: r.lastName,
+        gender: r.gender,
+        birthDate: r.birthDate ? new Date(`${r.birthDate}T00:00:00Z`) : null,
+        nationality: r.nationality,
+        ethnicity: r.ethnicity,
+        religion: r.religion,
+        bloodGroup: r.bloodGroup,
+        nationalIdEnc: r.idEnc,
+        nationalIdHash: r.idHash,
+        nationalIdLast4: r.idLast4,
+        houseNo: r.houseNo,
+        moo: r.moo,
+        road: r.road,
+        subdistrict: r.subdistrict,
+        district: r.district,
+        province: r.province,
+      });
+
+      const fresh = planned.filter((p) => !p.studentId);
+      if (fresh.length) {
+        const people = await tx.person.createManyAndReturn({ data: fresh.map((p) => ({ schoolId, ...personData(p.row) })), select: { id: true, nationalIdHash: true } });
+        const pid = new Map(people.map((x) => [x.nationalIdHash, x.id]));
+        const students = await tx.student.createManyAndReturn({
+          data: fresh.map((p) => ({ schoolId, personId: pid.get(p.row.idHash)!, studentCode: p.row.studentCode, disadvantages: p.row.disadvantages })),
+          select: { id: true, personId: true },
+        });
+        const sid = new Map(students.map((x) => [x.personId, x.id]));
+        for (const p of fresh) {
+          p.personId = pid.get(p.row.idHash)!;
+          p.studentId = sid.get(p.personId)!;
+        }
+      }
+      const freshSet = new Set(fresh);
+      for (const p of planned.filter((x) => !freshSet.has(x))) {
+        await tx.person.update({ where: { id: p.personId! }, data: personData(p.row) });
+        await tx.student.update({
+          where: { id: p.studentId! },
+          data: { studentCode: p.row.studentCode, disadvantages: p.row.disadvantages, ...(p.kind === "RETURNED" || p.kind === "CONTINUE" ? { status: "ACTIVE" as StudentStatus } : {}) },
+        });
+      }
+
+      // 3. contacts: replaced with the file's version
+      const ids = planned.map((p) => p.studentId!);
+      await tx.studentContact.deleteMany({ where: { studentId: { in: ids } } });
+      const contacts: Prisma.StudentContactCreateManyInput[] = [];
+      for (const p of planned) {
+        const { guardian: g, father: f, mother: m } = p.row;
+        if (g.firstName || g.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "GUARDIAN", firstName: g.firstName, lastName: g.lastName, occupation: g.occupation, relation: g.relation });
+        if (f.firstName || f.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "FATHER", firstName: f.firstName, lastName: f.lastName, occupation: f.occupation });
+        if (m.firstName || m.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "MOTHER", firstName: m.firstName, lastName: m.lastName, occupation: m.occupation });
+      }
+      if (contacts.length) await tx.studentContact.createMany({ data: contacts });
+
+      // 4. enrollments for this year (keep เลขที่ when the room is unchanged; new numbers after the last one)
+      const current = await tx.studentEnrollment.findMany({ where: { yearId: ay.id }, select: { id: true, studentId: true, classroomId: true, number: true } });
+      const cur = new Map(current.map((e) => [e.studentId, e]));
+      const nextNo = new Map<string, number>();
+      for (const e of current) nextNo.set(e.classroomId, Math.max(nextNo.get(e.classroomId) ?? 0, e.number ?? 0));
+      const ordered = [...planned].sort(
+        (a, b) => (a.row.gender === b.row.gender ? 0 : a.row.gender === "MALE" ? -1 : 1) || a.row.studentCode.localeCompare(b.row.studentCode, undefined, { numeric: true }),
+      );
+      const creates: Prisma.StudentEnrollmentCreateManyInput[] = [];
+      for (const p of ordered) {
+        const cid = classroomId(p.row.grade, p.row.room);
+        const e = cur.get(p.studentId!);
+        if (e && e.classroomId === cid) continue;
+        const no = (nextNo.get(cid) ?? 0) + 1;
+        nextNo.set(cid, no);
+        if (e) await tx.studentEnrollment.update({ where: { id: e.id }, data: { classroomId: cid, number: no } });
+        else creates.push({ schoolId, studentId: p.studentId!, yearId: ay.id, classroomId: cid, number: no });
+      }
+      if (creates.length) await tx.studentEnrollment.createMany({ data: creates });
+
+      // 5. events (the file's facts) + missing students
+      const events: Prisma.StudentEventCreateManyInput[] = [];
+      for (const p of planned) {
+        const kind = EVENT_FOR[p.kind];
+        if (kind) events.push({ schoolId, studentId: p.studentId!, kind, date: dataDate, importId, createdById: userId });
+        if (p.changes.some((c) => c.startsWith("ชื่อ-สกุล"))) events.push({ schoolId, studentId: p.studentId!, kind: "NAME_CHANGED", date: dataDate, importId, createdById: userId, note: p.changes.find((c) => c.startsWith("ชื่อ-สกุล")) });
+      }
+      const left: Record<string, string[]> = {};
+      for (const m of missing) {
+        const action = m.finalGrade ? input.missingFinal : input.missingOther;
+        if (action === "KEEP") continue;
+        (left[action] ??= []).push(m.studentId);
+        events.push({ schoolId, studentId: m.studentId, kind: action, date: dataDate, importId, createdById: userId, note: "ไม่มีชื่อในไฟล์ DMC" });
+      }
+      for (const [status, sids] of Object.entries(left)) await tx.student.updateMany({ where: { id: { in: sids } }, data: { status: status as StudentStatus } });
+      if (events.length) await tx.studentEvent.createMany({ data: events });
+
+      // 6. frozen snapshot for statistics "ณ วันที่"
+      await tx.studentSnapshot.createMany({
+        data: planned.map((p) => ({
+          schoolId,
+          importId,
+          studentId: p.studentId!,
+          grade: p.row.grade,
+          room: p.row.room,
+          gender: p.row.gender,
+          ageYears: p.row.age,
+          weightKg: p.row.weight,
+          heightCm: p.row.height,
+          disadvantaged: p.row.disadvantages.length > 0,
+          subdistrict: p.row.subdistrict,
+          district: p.row.district,
+        })),
+      });
+
+      const left_ = Object.values(left).reduce((n, a) => n + a.length, 0);
+      const summary = { ...counts, missing: missing.length, missingClosed: left_ };
+      await tx.dmcImport.update({ where: { id: importId }, data: { status: "CONFIRMED", rows: Prisma.DbNull, yearId: ay.id, confirmedAt: new Date(), summary } });
+      if (input.fileSchoolCode) await tx.school.updateMany({ where: { id: schoolId, dmcCode: null }, data: { dmcCode: input.fileSchoolCode } });
+      await tx.auditLog.create({ data: { schoolId, userId, action: "dmc.import.confirm", detail: { importId, year, round: input.round, rows: rows.length, ...summary } } });
+      return summary;
+    },
+    { timeoutMs: 120_000 },
+  );
+}

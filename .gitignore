@@ -44,3 +44,6 @@ Thumbs.db
 # --- Office temp files ---
 ~$*
 src/generated/
+
+# generated fake DMC files (scripts/make-fake-dmc.ts)
+/data/samples/

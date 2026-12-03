@@ -26,11 +26,14 @@ export function platformDb() {
  * atomic, and one round trip for the context instead of one per query.
  * The only sanctioned way to run interactive transactions on school data.
  */
-export function tenantTx<T>(schoolId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.school_id', ${schoolId}, TRUE)`;
-    return fn(tx);
-  });
+export function tenantTx<T>(schoolId: string, fn: (tx: Tx) => Promise<T>, opts?: { timeoutMs?: number }): Promise<T> {
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.school_id', ${schoolId}, TRUE)`;
+      return fn(tx);
+    },
+    opts?.timeoutMs ? { timeout: opts.timeoutMs, maxWait: 10_000 } : undefined,
+  );
 }
 
 /** Interactive transaction that bypasses tenant RLS (super-admin work, e.g. creating a school). */

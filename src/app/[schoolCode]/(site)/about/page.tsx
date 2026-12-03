@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StudentStatsSection } from "@/components/student-stats";
 import { PageSections } from "@/components/page-sections";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -39,5 +40,5 @@ async function About({ params }: { params: PageProps<"/[schoolCode]/about">["par
       )}
     </article>
   );
-  return <PageSections site={site} page="about" render={(s) => (s.type === "main" ? main : null)} />;
+  return <PageSections site={site} page="about" render={(s) => (s.type === "main" ? main : s.type === "studentStats" ? <StudentStatsSection site={site} /> : null)} />;
 }
