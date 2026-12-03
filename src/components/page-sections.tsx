@@ -15,7 +15,7 @@ export function PageSections({ site, page, render }: { site: Site; page: PageKey
     return s.enabled && (mod === null || site.modules[mod]);
   });
   return (
-    <div className={`page-sections flex flex-col ${page === "home" ? "gap-12 sm:gap-14" : "gap-8 sm:gap-10"}`}>
+    <div className={`page-sections flex flex-col ${page === "home" ? "sec-home" : "sec-page"}`}>
       {visible.map((s) =>
         s.type === "slideshow" ? <SlideshowSection key={s.id} site={site} section={s} /> : <Fragment key={s.id}>{render(s)}</Fragment>,
       )}

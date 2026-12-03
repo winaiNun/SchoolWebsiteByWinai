@@ -1,5 +1,6 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ACCEPT_IMAGES, MAX_IMAGE_BYTES } from "@/core/media/presets";
@@ -13,7 +14,7 @@ const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-
 export function AlbumForm({ schoolCode, album, isAdmin }: { schoolCode: string; isAdmin: boolean; album: { id: string; title: string; description: string | null; eventDate: string; published: boolean } }) {
   const [state, action, pending] = useActionState<GalleryState, FormData>(saveAlbum, {});
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+    <form onSubmit={submitWithoutReset(action)} className="grid gap-3 sm:grid-cols-[1fr_12rem]">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       <input type="hidden" name="albumId" value={album.id} />
       <label className="flex flex-col gap-1 text-sm">
@@ -142,7 +143,7 @@ export function DrivePanel({ schoolCode, albumId, folderId, syncedAt, hasKey }: 
 
   return (
     <div className="flex flex-col gap-3">
-      <form action={action} className="flex flex-wrap items-end gap-2">
+      <form onSubmit={submitWithoutReset(action)} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="schoolCode" value={schoolCode} />
         <input type="hidden" name="albumId" value={albumId} />
         <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">

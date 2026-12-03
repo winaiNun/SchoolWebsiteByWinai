@@ -1,5 +1,6 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState } from "react";
 import { savePost, type PostFormState } from "./actions";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -19,7 +20,7 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
   const [state, action, pending] = useActionState<PostFormState, FormData>(savePost, {});
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       {post && <input type="hidden" name="postId" value={post.id} />}
 

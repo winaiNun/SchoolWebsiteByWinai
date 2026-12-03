@@ -1,5 +1,6 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_SLIDES, SLIDE_ASPECTS, SLIDE_INTERVALS, SLIDE_TEXT_MAX, type SlideAspect, type SlideView } from "@/core/slideshow/meta";
@@ -103,7 +104,7 @@ export function SlideshowEditor({
   return (
     <div className="flex flex-col gap-5">
       {/* Settings */}
-      <form action={saveSettings} className={`${card} flex flex-col gap-4`}>
+      <form onSubmit={submitWithoutReset(saveSettings)} className={`${card} flex flex-col gap-4`}>
         <input type="hidden" name="schoolCode" value={schoolCode} />
         <input type="hidden" name="slideshowId" value={show.id} />
         <div className="flex flex-wrap items-end gap-3">
@@ -327,7 +328,7 @@ function SlideForm({
   }, [state, onDone, router]);
 
   return (
-    <form action={action} className="mb-3 flex flex-col gap-4 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950">
+    <form onSubmit={submitWithoutReset(action)} className="mb-3 flex flex-col gap-4 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       <input type="hidden" name="slideshowId" value={showId} />
       {slide && <input type="hidden" name="slideId" value={slide.id} />}

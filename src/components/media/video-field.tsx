@@ -20,8 +20,20 @@ async function inspect(file: File): Promise<{ duration: number; poster: File }> 
       v.onloadedmetadata = () => ok();
       v.onerror = () => fail(new Error("เปิดวิดีโอนี้ไม่ได้ — ใช้ไฟล์ MP4 (H.264) หรือ WebM"));
     });
-    const duration = v.duration;
-    v.currentTime = Math.min(0.5, Number.isFinite(duration) ? duration / 2 : 0.5);
+    let duration = v.duration;
+    // Streamed recordings (browser/phone WebM) report Infinity until seeked to the end
+    if (!Number.isFinite(duration)) {
+      v.currentTime = 1e9;
+      await new Promise<void>((ok) => {
+        const done = () => Number.isFinite(v.duration) && ok();
+        v.ondurationchange = done;
+        v.ontimeupdate = done;
+        setTimeout(ok, 5000);
+      });
+      duration = Number.isFinite(v.duration) ? v.duration : 0;
+      v.ondurationchange = v.ontimeupdate = null;
+    }
+    v.currentTime = Math.min(0.5, duration > 0 ? duration / 2 : 0);
     await new Promise<void>((ok) => {
       v.onseeked = () => ok();
       setTimeout(ok, 3000);

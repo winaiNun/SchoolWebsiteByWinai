@@ -1,5 +1,6 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useMemo, useState } from "react";
 import {
   ALL_HEADINGS_COLOR,
@@ -81,7 +82,7 @@ export function LabelsForm({
   const groups = Object.keys(LABEL_GROUPS) as LabelGroup[];
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       {/* Every property is submitted; empty = default */}
       {LABEL_KEYS.flatMap((k) =>

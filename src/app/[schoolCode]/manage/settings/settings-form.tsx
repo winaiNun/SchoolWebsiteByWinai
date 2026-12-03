@@ -1,5 +1,6 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useState } from "react";
 import { saveSettings, type SettingsState } from "./actions";
 import { THEMES, type ThemeKey } from "@/core/site/themes";
@@ -56,7 +57,7 @@ export function SettingsForm({
   const opt = (k: keyof HeroOptions, v: boolean | string) => setHeroOpts({ ...heroOpts, [k]: v });
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-6">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       <input type="hidden" name="heroFocusX" value={focus.x} />
       <input type="hidden" name="heroFocusY" value={focus.y} />

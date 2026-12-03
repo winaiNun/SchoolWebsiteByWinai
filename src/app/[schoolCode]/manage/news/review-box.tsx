@@ -1,12 +1,13 @@
 "use client";
 
+import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState } from "react";
 import { reviewPost, type PostFormState } from "./actions";
 
 export function ReviewBox({ schoolCode, postId }: { schoolCode: string; postId: string }) {
   const [state, action, pending] = useActionState<PostFormState, FormData>(reviewPost, {});
   return (
-    <form action={action} className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950">
+    <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950">
       <input type="hidden" name="schoolCode" value={schoolCode} />
       <input type="hidden" name="postId" value={postId} />
       <p className="font-semibold">ข่าวนี้รออนุมัติ</p>
