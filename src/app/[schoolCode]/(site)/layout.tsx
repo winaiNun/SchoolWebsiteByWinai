@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { getSite, type Site } from "@/core/site/data";
 import { contrastText } from "@/core/site/themes";
 import { SchoolLogo } from "@/components/school-logo";
+import { FitText } from "@/components/fit-text";
 import { FacebookIcon } from "@/components/icons/brand-icons";
 import { PwaSupport } from "@/components/pwa-support";
 import { label, themeTexts } from "@/core/site/label";
@@ -67,9 +68,11 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
         <div className="mx-auto flex w-full max-w-[var(--site-max)] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <Link href={`/${school.code}`} className="flex min-w-0 flex-1 items-center gap-3">
             <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
-            <span className="min-w-0">
-              <span className="block truncate text-base font-bold leading-tight sm:text-xl">{school.name}</span>
-              {settings.motto && <span className="block truncate text-xs opacity-75 sm:text-sm">{settings.motto}</span>}
+            <span className="min-w-0 flex-1">
+              <FitText className="text-base font-bold sm:text-xl" min={12}>
+                {school.name}
+              </FitText>
+              {settings.motto && <span className="-mt-0.5 block truncate pb-0.5 text-xs leading-normal opacity-75 sm:text-sm">{settings.motto}</span>}
             </span>
           </Link>
           <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
