@@ -1,0 +1,52 @@
+# Every push / pull request: types, lint, labels, and RLS on a fresh database built from the migrations.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: school
+          POSTGRES_PASSWORD: ci_owner_pw
+          POSTGRES_DB: school_platform
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U school" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # throwaway credentials for this CI database only
+      DATABASE_URL: postgresql://app_user:ci_app_pw@localhost:5432/school_platform?schema=public
+      MIGRATE_DATABASE_URL: postgresql://school:ci_owner_pw@localhost:5432/school_platform?schema=public
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+      BETTER_AUTH_URL: http://localhost:3000
+      SEED_SCHOOL_ADMIN_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create the app role (same as docker/postgres/init/01-app-role.sh)
+        env:
+          PGPASSWORD: ci_owner_pw
+          APP_DB_PASSWORD: ci_app_pw
+          POSTGRES_USER: school
+          POSTGRES_DB: school_platform
+        run: |
+          sed 's/psql -v ON_ERROR_STOP=1/psql -h localhost -v ON_ERROR_STOP=1/' docker/postgres/init/01-app-role.sh > /tmp/app-role.sh
+          sh /tmp/app-role.sh
+      - run: npx prisma migrate deploy
+      - run: npx prisma db seed
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run labels:check
+      - run: npm run rls:check-tables
+      - run: npm run db:rls-check

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { db } from "@/lib/db";
-import { tenantDb } from "@/core/tenant/db";
+import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
 import { publicPostWhere } from "@/core/site/posts";
 
@@ -76,8 +75,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const visitor = vid;
 
   // Toggle atomically inside this school's RLS context
-  const result = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.school_id', ${school.id}, TRUE)`;
+  const result = await tenantTx(school.id, async (tx) => {
     const key = { postId_visitorId: { postId: post.id, visitorId: visitor } };
     const existing = await tx.postLike.findUnique({ where: key });
     if (existing) {

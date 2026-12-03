@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "@/lib/db";
+import { tenantTx } from "@/core/tenant/db";
 import { deleteObject, schoolKeyPrefix } from "@/core/storage";
 
 /**
@@ -10,8 +10,7 @@ import { deleteObject, schoolKeyPrefix } from "@/core/storage";
 export async function deleteUnreferencedInline(schoolId: string, keys: string[]) {
   if (keys.length === 0) return;
   const unique = [...new Set(keys)];
-  const stillUsed = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.school_id', ${schoolId}, TRUE)`;
+  const stillUsed = await tenantTx(schoolId, async (tx) => {
     const used = new Set<string>();
     for (const key of unique) {
       const rows = await tx.$queryRaw<{ n: bigint }[]>`

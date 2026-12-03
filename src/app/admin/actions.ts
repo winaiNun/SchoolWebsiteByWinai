@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db";
+import { platformDb, platformTx } from "@/core/tenant/db";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { createCredentialUser, LOCAL_ID_PATTERN, schoolUsername } from "@/core/auth/users";
 import { SCHOOL_CODE_PATTERN } from "@/core/tenant/school";
@@ -22,11 +22,10 @@ export async function createSchool(_prev: CreateSchoolState, form: FormData): Pr
   if (!LOCAL_ID_PATTERN.test(adminId)) return { error: "ชื่อผู้ใช้แอดมินใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่เกิน 40 ตัว)" };
   if (password.length < 8) return { error: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" };
 
-  if (await db.school.findUnique({ where: { code } })) return { error: `มีโรงเรียนรหัส ${code} อยู่แล้ว` };
+  if (await platformDb().school.findUnique({ where: { code } })) return { error: `มีโรงเรียนรหัส ${code} อยู่แล้ว` };
 
   // One transaction: school + admin user + membership (membership needs RLS bypass)
-  await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', TRUE)`;
+  await platformTx(async (tx) => {
     const school = await tx.school.create({ data: { code, name } });
     const user = await createCredentialUser(tx, {
       name: adminName,

@@ -1,5 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+
+export type Tx = Prisma.TransactionClient;
 
 /**
  * Prisma client scoped to one school. Every operation runs in a transaction
@@ -16,6 +19,26 @@ export function tenantDb(schoolId: string) {
  */
 export function platformDb() {
   return withSetting("app.bypass_rls", "on");
+}
+
+/**
+ * Several queries/writes in ONE transaction inside one school's RLS context —
+ * atomic, and one round trip for the context instead of one per query.
+ * The only sanctioned way to run interactive transactions on school data.
+ */
+export function tenantTx<T>(schoolId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.school_id', ${schoolId}, TRUE)`;
+    return fn(tx);
+  });
+}
+
+/** Interactive transaction that bypasses tenant RLS (super-admin work, e.g. creating a school). */
+export function platformTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.bypass_rls', 'on', TRUE)`;
+    return fn(tx);
+  });
 }
 
 function withSetting(name: string, value: string) {

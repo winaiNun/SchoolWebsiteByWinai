@@ -29,6 +29,12 @@
 - ข้อความสีเข้ม (`text-blue-700`, `text-red-600` ฯลฯ) ต้องมีคู่ `dark:text-…-400` เสมอ; สีประจำโรงเรียนที่เป็นตัวอักษรใช้ `text-[var(--brand-text,var(--brand))]`
 - ถ้าแก้ CSS แล้วหน้าเว็บไม่เปลี่ยน: Turbopack dev cache ค้าง → หยุด dev server, ลบ `.next/dev`, เปิดใหม่ · อย่าแก้ไฟล์ด้วย `sed -i` (สร้างไฟล์ใหม่ทับ ตัวเฝ้าไฟล์ของ dev server มองไม่เห็น) ให้เขียนทับเนื้อหาเดิมแทน
 
+## ข้อมูลของโรงเรียน (RLS, PLAN §18.4)
+
+- เข้าถึงข้อมูลผ่าน `tenantDb(schoolId)` / `tenantTx(schoolId, fn)` (หลาย query/เขียนพร้อมกัน) / `platformDb()` / `platformTx(fn)` (แอดมินใหญ่) จาก `src/core/tenant/db.ts` เท่านั้น — ห้าม import `@/lib/db` หรือตั้ง `app.school_id`/`app.bypass_rls` เอง (ESLint บล็อก)
+- ตารางใหม่ที่เป็นข้อมูลของโรงเรียน: มี `school_id NOT NULL` + migration เปิด RLS + FORCE + policy `tenant_isolation` (ดู migration `rls_*` เดิมเป็นแบบ) · ตารางระดับแพลตฟอร์ม: เพิ่มชื่อใน `PLATFORM_TABLES` ของ `scripts/rls-check-tables.ts` พร้อมเหตุผล
+- ก่อน commit: `npm run check` (pre-commit hook รันส่วนเร็วให้อัตโนมัติ, GitHub Actions รันครบทุก push)
+
 ## ฟอร์มหลังบ้าน
 
 - ฟอร์มที่บันทึกแล้ว **อยู่หน้าเดิม** (หรืออาจแสดงข้อผิดพลาด) ต้องใช้ `<form onSubmit={submitWithoutReset(action)}>` (`src/lib/form-submit.ts`) ห้ามใช้ `<form action={action}>` — React 19 รีเซ็ตฟอร์มกลับค่าเริ่มต้นหลังบันทึก ทำให้หน้าจอแสดงค่าเก่าและการบันทึกครั้งถัดไปเขียนค่าเก่าทับ · ฟอร์ม "สร้างใหม่" ที่ควรล้างหลังบันทึกใช้ `action` ได้

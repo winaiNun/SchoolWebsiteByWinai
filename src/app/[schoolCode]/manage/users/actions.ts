@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db";
+import { tenantTx } from "@/core/tenant/db";
 import { requireSchoolMember } from "@/core/auth/session";
 import { createCredentialUser, LOCAL_ID_PATTERN, schoolUsername } from "@/core/auth/users";
 
@@ -24,14 +24,14 @@ export async function addUser(_prev: AddUserState, form: FormData): Promise<AddU
   if (password.length < 8) return { error: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" };
 
   const username = schoolUsername(school.code, localId);
-  if (await db.user.findUnique({ where: { username } })) return { error: `มีชื่อผู้ใช้ "${localId}" ในโรงเรียนนี้แล้ว` };
-
   // Membership is written under this school's RLS context only (no bypass)
-  await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.school_id', ${school.id}, TRUE)`;
+  const taken = await tenantTx(school.id, async (tx) => {
+    if (await tx.user.findUnique({ where: { username } })) return true;
     const user = await createCredentialUser(tx, { name, username, password });
     await tx.membership.create({ data: { userId: user.id, schoolId: school.id, role: role as (typeof ROLES)[number] } });
+    return false;
   });
+  if (taken) return { error: `มีชื่อผู้ใช้ "${localId}" ในโรงเรียนนี้แล้ว` };
 
   revalidatePath(`/${schoolCode}/manage/users`);
   return { ok: `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วยชื่อผู้ใช้ "${localId}"` };

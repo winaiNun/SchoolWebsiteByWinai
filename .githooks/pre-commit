@@ -1,0 +1,21 @@
+#!/bin/sh
+# Fast checks before every commit (full set runs in GitHub Actions: .github/workflows/check.yml).
+# Installed by `npm install` (prepare → git config core.hooksPath .githooks).
+
+# 1. lint only the staged TypeScript files (includes the "no raw db / no manual RLS" rules)
+files=$(git diff --cached --name-only --diff-filter=ACMR -- 'src/*.ts' 'src/*.tsx' 'scripts/*.ts')
+if [ -n "$files" ]; then
+  npx eslint $files || { echo "✗ lint ไม่ผ่าน — แก้ก่อน commit"; exit 1; }
+fi
+
+# 2. every visitor-facing text key exists and is used (CLAUDE.md)
+npm run -s labels:check || exit 1
+
+# 3. every table with school_id has RLS + FORCE + tenant_isolation (PLAN §18.4)
+npm run -s rls:check-tables
+code=$?
+if [ $code -eq 3 ]; then
+  echo "! ข้ามการตรวจ RLS เพราะฐานข้อมูลไม่ได้เปิด — GitHub Actions จะตรวจให้ตอน push"
+elif [ $code -ne 0 ]; then
+  exit 1
+fi
