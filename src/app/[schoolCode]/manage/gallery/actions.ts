@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshSite } from "@/core/tenant/cache";
 import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -20,8 +21,8 @@ async function editableAlbum(schoolCode: string, albumId: string) {
   return { ...ctx, album };
 }
 
-function done(schoolCode: string, albumId?: string) {
-  revalidatePath(`/${schoolCode}`, "layout");
+async function done(schoolCode: string, albumId?: string) {
+  await refreshSite(schoolCode);
   if (albumId) revalidatePath(`/${schoolCode}/manage/gallery/${albumId}`);
 }
 
@@ -62,7 +63,7 @@ export async function saveAlbum(_prev: GalleryState, form: FormData): Promise<Ga
         status,
       },
     });
-    done(schoolCode, albumId);
+    await done(schoolCode, albumId);
     return { ok: status === "PUBLISHED" ? "บันทึกแล้ว — อัลบั้มแสดงบนเว็บไซต์" : "บันทึกแล้ว (ยังไม่เผยแพร่)" };
   } catch (e) {
     return { error: (e as Error).message };
@@ -87,7 +88,7 @@ export async function addPhoto(schoolCode: string, albumId: string, photo: { key
         sortOrder: (last?.sortOrder ?? -1) + 1,
       },
     });
-    done(schoolCode, albumId);
+    await done(schoolCode, albumId);
     return { ok: "เพิ่มรูปแล้ว" };
   } catch (e) {
     return { error: (e as Error).message };
@@ -108,7 +109,7 @@ export async function photoAction(form: FormData) {
     await tdb.album.updateMany({ where: { id: albumId, coverKey: photo.key }, data: { coverKey: null } });
     await deleteAlbumFiles(school.id, [photo.key]);
   }
-  done(schoolCode, albumId);
+  await done(schoolCode, albumId);
 }
 
 export async function setDriveFolder(_prev: GalleryState, form: FormData): Promise<GalleryState> {
@@ -120,7 +121,7 @@ export async function setDriveFolder(_prev: GalleryState, form: FormData): Promi
     const folderId = raw ? parseDriveFolder(raw) : null;
     if (raw && !folderId) return { error: "ลิงก์ไม่ใช่โฟลเดอร์ Google Drive (ต้องเป็นลิงก์แบบ drive.google.com/drive/folders/…)" };
     await tenantDb(school.id).album.update({ where: { id: albumId }, data: { driveFolderId: folderId } });
-    done(schoolCode, albumId);
+    await done(schoolCode, albumId);
     return { ok: folderId ? "เชื่อมโฟลเดอร์แล้ว — กด \"ซิงก์จาก Drive\" เพื่อดึงรูป" : "ยกเลิกการเชื่อมโฟลเดอร์แล้ว (รูปที่ดึงมาแล้วยังอยู่)" };
   } catch (e) {
     return { error: (e as Error).message };
@@ -131,7 +132,7 @@ export async function syncDrive(schoolCode: string, albumId: string): Promise<{ 
   try {
     const { school } = await editableAlbum(schoolCode, albumId);
     const result = await syncAlbumFromDrive(school.id, albumId);
-    done(schoolCode, albumId);
+    await done(schoolCode, albumId);
     return { result };
   } catch (e) {
     return { error: e instanceof DriveError || e instanceof Error ? e.message : "ซิงก์ไม่สำเร็จ" };
@@ -146,6 +147,6 @@ export async function deleteAlbum(form: FormData) {
   const photos = await tdb.albumPhoto.findMany({ where: { albumId }, select: { key: true } });
   await tdb.album.delete({ where: { id: albumId } });
   await deleteAlbumFiles(school.id, photos.map((p) => p.key));
-  done(schoolCode);
+  await done(schoolCode);
   redirect(`/${schoolCode}/manage/gallery?deleted=1`);
 }

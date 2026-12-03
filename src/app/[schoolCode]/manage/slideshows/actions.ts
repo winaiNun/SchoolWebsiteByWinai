@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshSite } from "@/core/tenant/cache";
 import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -18,8 +19,8 @@ async function admin(schoolCode: string) {
   return { ...ctx, db: tenantDb(ctx.school.id), prefix: schoolKeyPrefix(ctx.school.id) };
 }
 
-function refresh(schoolCode: string, slideshowId?: string) {
-  revalidatePath(`/${schoolCode}`, "layout");
+async function refresh(schoolCode: string, slideshowId?: string) {
+  await refreshSite(schoolCode);
   revalidatePath(`/${schoolCode}/manage/slideshows`);
   if (slideshowId) revalidatePath(`/${schoolCode}/manage/slideshows/${slideshowId}`);
 }
@@ -32,7 +33,7 @@ export async function createSlideshow(_prev: SlideshowState, form: FormData): Pr
   const name = text(form, "name", 80);
   if (!name) return { error: "กรุณาตั้งชื่อชุดสไลด์" };
   const show = await db.slideshow.create({ data: { schoolId: school.id, name } });
-  refresh(schoolCode);
+  await refresh(schoolCode);
   redirect(`/${schoolCode}/manage/slideshows/${show.id}`);
 }
 
@@ -55,7 +56,7 @@ export async function saveSlideshow(_prev: SlideshowState, form: FormData): Prom
     },
   });
   if (updated.count === 0) return { error: "ไม่พบชุดสไลด์" };
-  refresh(schoolCode, id);
+  await refresh(schoolCode, id);
   return { ok: "บันทึกการตั้งค่าชุดสไลด์แล้ว" };
 }
 
@@ -68,7 +69,7 @@ export async function deleteSlideshow(schoolCode: string, id: string) {
     if (s.mobileImageKey) await deleteObject(prefix + s.mobileImageKey).catch(() => {});
     if (s.videoKey) await deleteObject(prefix + s.videoKey).catch(() => {});
   }
-  refresh(schoolCode);
+  await refresh(schoolCode);
   redirect(`/${schoolCode}/manage/slideshows`);
 }
 
@@ -132,7 +133,7 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
     const last = await db.slide.findFirst({ where: { slideshowId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     await db.slide.create({ data: { ...data, schoolId: school.id, slideshowId, sortOrder: (last?.sortOrder ?? -1) + 1 } });
   }
-  refresh(schoolCode, slideshowId);
+  await refresh(schoolCode, slideshowId);
   return { ok: current ? "บันทึกสไลด์แล้ว" : "เพิ่มสไลด์แล้ว" };
 }
 
@@ -144,7 +145,7 @@ export async function deleteSlide(schoolCode: string, slideId: string) {
   await deleteObject(prefix + slide.imageKey).catch(() => {});
   if (slide.mobileImageKey) await deleteObject(prefix + slide.mobileImageKey).catch(() => {});
   if (slide.videoKey) await deleteObject(prefix + slide.videoKey).catch(() => {});
-  refresh(schoolCode, slide.slideshowId);
+  await refresh(schoolCode, slide.slideshowId);
 }
 
 export async function toggleSlide(schoolCode: string, slideId: string, enabled: boolean) {
@@ -152,7 +153,7 @@ export async function toggleSlide(schoolCode: string, slideId: string, enabled: 
   const slide = await db.slide.findFirst({ where: { id: slideId }, select: { slideshowId: true } });
   if (!slide) return;
   await db.slide.update({ where: { id: slideId }, data: { enabled } });
-  refresh(schoolCode, slide.slideshowId);
+  await refresh(schoolCode, slide.slideshowId);
 }
 
 /** Save a new order (all slide ids of one slideshow, first to last). */
@@ -162,5 +163,5 @@ export async function reorderSlides(schoolCode: string, slideshowId: string, ids
   const known = new Set(own.map((s) => s.id));
   if (ids.length !== known.size || !ids.every((id) => known.has(id))) return;
   for (const [i, id] of ids.entries()) await db.slide.update({ where: { id }, data: { sortOrder: i } });
-  refresh(schoolCode, slideshowId);
+  await refresh(schoolCode, slideshowId);
 }

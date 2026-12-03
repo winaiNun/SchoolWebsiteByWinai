@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { schoolCodeTag } from "@/core/tenant/cache";
 import { platformDb, platformTx } from "@/core/tenant/db";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { createCredentialUser, LOCAL_ID_PATTERN, schoolUsername } from "@/core/auth/users";
@@ -35,6 +36,7 @@ export async function createSchool(_prev: CreateSchoolState, form: FormData): Pr
     await tx.membership.create({ data: { userId: user.id, schoolId: school.id, role: "SCHOOL_ADMIN" } });
   });
 
+  updateTag(schoolCodeTag(code)); // a cached "no such school" for this code must go
   revalidatePath("/admin");
   return { ok: `เพิ่ม ${name} แล้ว — แอดมินเข้าสู่ระบบที่ /${code}/login ด้วยชื่อผู้ใช้ "${adminId}"` };
 }

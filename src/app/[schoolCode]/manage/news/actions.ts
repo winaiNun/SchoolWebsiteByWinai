@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { refreshSite } from "@/core/tenant/cache";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
@@ -92,7 +92,7 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     await deleteUnreferencedInline(school.id, before.filter((k) => !after.has(k)));
   }
 
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/news?saved=${status}`);
 }
 
@@ -117,7 +117,7 @@ export async function reviewPost(_prev: PostFormState, form: FormData): Promise<
         : { status: "REJECTED", reviewNote: note },
   });
 
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/news?saved=${decision === "approve" ? "PUBLISHED" : "REJECTED"}`);
 }
 
@@ -133,6 +133,6 @@ export async function deletePost(form: FormData) {
   await tdb.post.delete({ where: { id: post.id } });
   if (post.coverKey) await deleteObject(schoolKeyPrefix(school.id) + post.coverKey).catch(() => {});
   if (post.content) await deleteUnreferencedInline(school.id, inlineMediaKeys(sanitizeDoc(post.content, schoolCode), schoolCode));
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/news?saved=deleted`);
 }

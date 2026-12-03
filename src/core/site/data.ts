@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { tenantDb } from "@/core/tenant/db";
+import { cacheForSchool } from "@/core/tenant/cache";
 import { getSchoolByCode } from "@/core/tenant/school";
 import { resolveModules } from "./modules";
 import { normalizePageSections } from "./sections";
@@ -11,10 +12,16 @@ import { normalizeLabels } from "./labels";
 import { normalizeFooterLinks } from "./footer-links";
 import { isIconName } from "@/components/icons/registry";
 
-/** Everything the public site and PWA need for one school, per request. */
+/** Everything the public site and PWA need for one school (cached per school, see core/tenant/cache). */
 export const getSite = cache(async (code: string) => {
   const school = await getSchoolByCode(code);
   if (!school) return null;
+  return loadSite(school);
+});
+
+async function loadSite(school: { id: string; code: string; name: string; status: "ACTIVE" | "GRACE" | "SUSPENDED" }) {
+  "use cache";
+  cacheForSchool(school.id);
   const tdb = tenantDb(school.id);
   const [settings, moduleRows] = await Promise.all([
     tdb.schoolSettings.findUnique({ where: { schoolId: school.id } }),
@@ -46,6 +53,6 @@ export const getSite = cache(async (code: string) => {
     },
     modules: resolveModules(moduleRows),
   };
-});
+}
 
 export type Site = NonNullable<Awaited<ReturnType<typeof getSite>>>;

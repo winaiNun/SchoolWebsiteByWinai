@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { tenantDb } from "@/core/tenant/db";
-import { excerpt, paragraphs, publicPostWhere, thaiDate } from "@/core/site/posts";
+import { excerpt, getPublicPost, paragraphs, thaiDate } from "@/core/site/posts";
 import { mediaUrl } from "@/core/site/urls";
 import { LightboxGroup, ZoomImage } from "@/components/lightbox";
 import { RichContent } from "@/components/rich-content";
@@ -19,7 +18,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 async function getPost(schoolCode: string, postId: string) {
   const site = await getSite(schoolCode);
   if (!site || !site.modules.news || !UUID.test(postId)) return null;
-  const post = await tenantDb(site.school.id).post.findFirst({ where: { id: postId, ...publicPostWhere() } });
+  const post = /^[0-9a-f-]{36}$/i.test(postId) ? await getPublicPost(site.school.id, postId) : null;
   return post ? { site, post } : null;
 }
 

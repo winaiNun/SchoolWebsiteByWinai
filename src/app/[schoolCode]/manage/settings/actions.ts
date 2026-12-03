@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireSchoolMember } from "@/core/auth/session";
+import { refreshSite } from "@/core/tenant/cache";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
@@ -127,6 +127,6 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroVideoKey).catch(() => {});
   if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroImageKey).catch(() => {});
 
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   return { ok: "บันทึกแล้ว" };
 }

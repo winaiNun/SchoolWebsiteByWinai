@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { refreshSite } from "@/core/tenant/cache";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
@@ -19,7 +19,7 @@ async function saveModules(form: FormData) {
       create: { schoolId: school.id, module: key, enabled },
     });
   }
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/modules?saved=1`);
 }
 

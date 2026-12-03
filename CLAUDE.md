@@ -33,6 +33,7 @@
 
 - เข้าถึงข้อมูลผ่าน `tenantDb(schoolId)` / `tenantTx(schoolId, fn)` (หลาย query/เขียนพร้อมกัน) / `platformDb()` / `platformTx(fn)` (แอดมินใหญ่) จาก `src/core/tenant/db.ts` เท่านั้น — ห้าม import `@/lib/db` หรือตั้ง `app.school_id`/`app.bypass_rls` เอง (ESLint บล็อก)
 - ตารางใหม่ที่เป็นข้อมูลของโรงเรียน: มี `school_id NOT NULL` + migration เปิด RLS + FORCE + policy `tenant_isolation` (ดู migration `rls_*` เดิมเป็นแบบ) · ตารางระดับแพลตฟอร์ม: เพิ่มชื่อใน `PLATFORM_TABLES` ของ `scripts/rls-check-tables.ts` พร้อมเหตุผล
+- ข้อมูลที่ผู้เข้าชมเห็น: อ่านผ่านฟังก์ชัน `"use cache"` ที่รับ `schoolId` และเรียก `cacheForSchool(schoolId)` (`src/core/tenant/cache.ts`) · action หลังบ้านที่เปลี่ยนสิ่งที่ผู้เข้าชมเห็นต้องเรียก `await refreshSite(schoolCode)`
 - ก่อน commit: `npm run check` (pre-commit hook รันส่วนเร็วให้อัตโนมัติ, GitHub Actions รันครบทุก push)
 
 ## ฟอร์มหลังบ้าน

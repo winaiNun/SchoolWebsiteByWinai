@@ -1,7 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireSchoolMember } from "@/core/auth/session";
+import { refreshSite } from "@/core/tenant/cache";
 import { tenantDb } from "@/core/tenant/db";
 import { labelMediaKeys, normalizeLabels } from "@/core/site/labels";
 import { isIconName } from "@/components/icons/registry";
@@ -40,7 +40,7 @@ export async function saveLabels(_prev: LabelsState, form: FormData): Promise<La
   const keep = new Set(after);
   for (const key of before) if (!keep.has(key)) await deleteObject(prefix + key).catch(() => {});
 
-  revalidatePath(`/${schoolCode}`, "layout");
+  await refreshSite(schoolCode);
   const n = Object.keys(labels).length;
   return { ok: n ? `บันทึกแล้ว — กำหนดเอง ${n} รายการ` : "บันทึกแล้ว — ใช้ค่าเริ่มต้นทั้งหมด" };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { tenantDb } from "@/core/tenant/db";
+import { cacheForSchool } from "@/core/tenant/cache";
 
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -39,7 +40,20 @@ const ORDER: Record<NewsSort, Prisma.PostOrderByWithRelationInput[]> = {
   popular: [{ viewCount: "desc" }, { publishedAt: "desc" }, { id: "desc" }],
 };
 
+// Lists without a search term are cached per school ("minutes": scheduled posts appear on time);
+// searches hit the database directly (too many distinct keys to be worth caching).
 export async function getPublishedPosts(schoolId: string, take: number, skip = 0, query: NewsQuery = {}) {
+  if (!query.q?.trim()) return cachedPosts(schoolId, take, skip, query.sort ?? "new");
+  return queryPosts(schoolId, take, skip, query);
+}
+
+async function cachedPosts(schoolId: string, take: number, skip: number, sort: NewsSort) {
+  "use cache";
+  cacheForSchool(schoolId, "minutes");
+  return queryPosts(schoolId, take, skip, { sort });
+}
+
+function queryPosts(schoolId: string, take: number, skip: number, query: NewsQuery) {
   return tenantDb(schoolId).post.findMany({
     where: searchWhere(query),
     orderBy: ORDER[query.sort ?? "new"],
@@ -50,7 +64,21 @@ export async function getPublishedPosts(schoolId: string, take: number, skip = 0
 }
 
 export async function countPublishedPosts(schoolId: string, query: NewsQuery = {}) {
+  if (!query.q?.trim()) return cachedCount(schoolId);
   return tenantDb(schoolId).post.count({ where: searchWhere(query) });
+}
+
+async function cachedCount(schoolId: string) {
+  "use cache";
+  cacheForSchool(schoolId, "minutes");
+  return tenantDb(schoolId).post.count({ where: publicPostWhere() });
+}
+
+/** One visible post (news page). Cached per school; counts on the page refresh via /stats. */
+export async function getPublicPost(schoolId: string, postId: string) {
+  "use cache";
+  cacheForSchool(schoolId, "minutes");
+  return tenantDb(schoolId).post.findFirst({ where: { id: postId, ...publicPostWhere() } });
 }
 
 export function excerpt(body: string, max = 140) {

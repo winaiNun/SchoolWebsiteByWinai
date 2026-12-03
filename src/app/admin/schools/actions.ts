@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
+import { refreshSite } from "@/core/tenant/cache";
 import { getSubdistrict } from "@/core/school-info/geo";
 import { isAffiliation, isAreaKind, isSchoolLevel, isSchoolSize, parseLatLng } from "@/core/school-info/meta";
 
@@ -72,7 +73,7 @@ export async function saveSchoolInfo(_prev: InfoState, form: FormData): Promise<
   });
   revalidatePath("/admin");
   revalidatePath(`/admin/schools/${id}`);
-  revalidatePath(`/${school.code}`, "layout");
+  await refreshSite(school.code); // name/status are part of the cached school identity
   return { ok: "บันทึกแล้ว" };
 }
 

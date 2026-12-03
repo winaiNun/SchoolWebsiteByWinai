@@ -1,5 +1,6 @@
 import "server-only";
 import { tenantDb } from "@/core/tenant/db";
+import { cacheForSchool } from "@/core/tenant/cache";
 import { mediaUrl } from "@/core/site/urls";
 import { isSlideAspect, type SlideAspect, type SlideView } from "./meta";
 
@@ -8,6 +9,13 @@ const UUID = /^[0-9a-f-]{36}$/i;
 /** A slideshow with only the slides that are live right now (null when none). */
 export async function getLiveSlideshow(schoolId: string, schoolCode: string, slideshowId: string) {
   if (!UUID.test(slideshowId)) return null;
+  return cachedSlideshow(schoolId, schoolCode, slideshowId);
+}
+
+// "minutes": slides with a start/end time switch on/off within about a minute
+async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId: string) {
+  "use cache";
+  cacheForSchool(schoolId, "minutes");
   const now = new Date();
   const show = await tenantDb(schoolId).slideshow.findFirst({
     where: { id: slideshowId },
