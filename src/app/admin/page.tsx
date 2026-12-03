@@ -60,6 +60,7 @@ async function AdminContent({ searchParams }: { searchParams: PageProps<"/admin"
           <h1 className="text-xl font-bold">{session.user.name}</h1>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/admin/announcements" className="text-sm text-blue-700 underline dark:text-blue-400">ประกาศ</Link>
           <Link href="/admin/education-areas" className="text-sm text-blue-700 underline dark:text-blue-400">เขตพื้นที่</Link>
           <Link href="/admin/icons" className="text-sm text-blue-700 underline dark:text-blue-400">คลังไอคอน</Link>
           <ThemeToggle texts={{ title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" }} />

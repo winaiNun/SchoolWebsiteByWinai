@@ -10,6 +10,9 @@ import { STATUS_LABEL } from "@/core/site/post-status";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { SchoolLogo } from "@/components/school-logo";
 import { AppIcon, type IconName } from "@/components/icons/registry";
+import { AnnouncementCards } from "@/components/announcement-cards";
+import { getDashboardAnnouncements } from "@/core/announcements/service";
+import { MODULES, MODULE_KEYS } from "@/core/site/modules";
 
 const fmt = new Intl.NumberFormat("th-TH");
 
@@ -44,7 +47,7 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
   const mine = isAdmin ? {} : { authorId: session.user.id };
   const base = `/${school.code}/manage`;
 
-  const [published, pending, drafts, totals, members, albums, recent, popular] = await Promise.all([
+  const [published, pending, drafts, totals, members, albums, recent, popular, announcements] = await Promise.all([
     tdb.post.count({ where: { ...mine, status: "PUBLISHED" } }),
     tdb.post.count({ where: { ...mine, status: "PENDING" } }),
     tdb.post.count({ where: { ...mine, status: { in: ["DRAFT", "REJECTED"] } } }),
@@ -63,7 +66,10 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
       take: 3,
       select: { id: true, title: true, viewCount: true },
     }),
+    getDashboardAnnouncements({ school, userId: session.user.id, role: membership.role, modules: site.modules }),
   ]);
+  // No announcement → suggest modules this school hasn't switched on (admins only)
+  const offModules = isAdmin && announcements.length === 0 ? MODULE_KEYS.filter((k) => !site.modules[k]) : [];
   const views = totals._sum.viewCount ?? 0;
   const likes = totals._sum.likeCount ?? 0;
 
@@ -118,6 +124,22 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
           )}
         </div>
       </section>
+
+      <AnnouncementCards items={announcements} schoolCode={school.code} />
+      {offModules.length > 0 && (
+        <Link
+          href={`${base}/modules`}
+          className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-950"
+        >
+          <AppIcon name="modules" className="h-5 w-5 shrink-0" />
+          <span className="flex-1">
+            ระบบที่ยังไม่ได้เปิด: <b>{offModules.map((k) => MODULES[k].label).join(" · ")}</b>
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold">
+            เปิดระบบ <AppIcon name="next" className="h-4 w-4" />
+          </span>
+        </Link>
+      )}
 
       {/* Needs attention */}
       {isAdmin && pending > 0 && (

@@ -61,6 +61,7 @@ model School {
   posts       Post[]
   albums      Album[]
   slideshows  Slideshow[]
+  announcementEvents AnnouncementEvent[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -284,6 +285,7 @@ model User {
   accounts    Account[]
   memberships Membership[]
   posts       Post[]
+  announcementEvents AnnouncementEvent[]
 
   @@map("users")
 }
@@ -465,4 +467,69 @@ model EducationArea {
   schools  School[]
 
   @@map("education_areas")
+}
+
+// --- Announcements from the super admin to school dashboards (PLAN §18.6) ---
+
+enum AnnouncementAudience {
+  /// school admins only
+  ADMINS
+  /// everyone who can open the school's back office
+  MEMBERS
+}
+
+/// Platform-level (no school_id): written by the super admin, shown on matching schools' dashboards.
+/// Empty target arrays mean "no filter".
+model Announcement {
+  id            String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title         String
+  /// plain text (no HTML) — rendered as text, line breaks kept
+  body          String
+  /// platform media key (platform/announcements/…)
+  imageKey      String?              @map("image_key")
+  buttonText    String?              @map("button_text")
+  /// "manage:<path>" (inside the school's back office) or an https:// URL
+  link          String?
+  published     Boolean              @default(false)
+  startsAt      DateTime?            @map("starts_at")
+  endsAt        DateTime?            @map("ends_at")
+  /// higher first
+  priority      Int                  @default(0)
+  dismissible   Boolean              @default(true)
+  audience      AnnouncementAudience @default(ADMINS)
+  provinceCodes Int[]                @default([]) @map("province_codes")
+  areaIds       String[]             @default([]) @map("area_ids") @db.Uuid
+  affiliations  SchoolAffiliation[]  @default([])
+  /// only schools that have NOT switched this module on (src/core/site/modules.ts)
+  missingModule String?              @map("missing_module")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  events AnnouncementEvent[]
+
+  @@map("announcements")
+}
+
+enum AnnouncementEventKind {
+  VIEW
+  CLICK
+  DISMISS
+}
+
+/// One row per (announcement, user, kind) — first view / click / dismiss. RLS-protected.
+model AnnouncementEvent {
+  id             String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String                @map("school_id") @db.Uuid
+  announcementId String                @map("announcement_id") @db.Uuid
+  userId         String                @map("user_id")
+  kind           AnnouncementEventKind
+  createdAt      DateTime              @default(now()) @map("created_at")
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId, kind])
+  @@index([schoolId])
+  @@map("announcement_events")
 }

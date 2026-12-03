@@ -1,0 +1,19 @@
+import { getObject, MEDIA_KEY, PLATFORM_KEY_PREFIX } from "@/core/storage";
+
+// Platform images (super admin announcements): /platform-media/announcements/<uuid>.webp
+export async function GET(_req: Request, ctx: RouteContext<"/platform-media/[...key]">) {
+  const rel = (await ctx.params).key.join("/");
+  if (!MEDIA_KEY.test(rel) || !rel.startsWith("announcements/")) return new Response("Not found", { status: 404 });
+  try {
+    const obj = await getObject(PLATFORM_KEY_PREFIX + rel);
+    return new Response(new Uint8Array(obj.body), {
+      headers: {
+        "Content-Type": obj.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable", // keys are unique per upload
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+}

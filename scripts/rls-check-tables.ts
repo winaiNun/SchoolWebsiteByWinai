@@ -22,6 +22,7 @@ const PLATFORM_TABLES: Record<string, string> = {
   districts: "Thai geography reference (read-only)",
   subdistricts: "Thai geography reference (read-only)",
   education_areas: "education service areas, managed by the super admin",
+  announcements: "super admin announcements to many schools (per-school events are in announcement_events, RLS)",
 };
 
 /** Reference data: app_user may SELECT but never change it. */

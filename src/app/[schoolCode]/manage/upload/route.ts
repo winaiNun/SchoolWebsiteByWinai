@@ -31,7 +31,7 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   const file = form?.get("file");
   const presetRaw = String(form?.get("preset") ?? "content");
   if (!(file instanceof File)) return Response.json({ error: "ไม่พบไฟล์" }, { status: 400 });
-  if (!isPreset(presetRaw)) return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
+  if (!isPreset(presetRaw) || presetRaw === "announcement") return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
   const adminOnly = presetRaw === "logo" || presetRaw === "headerBrand" || presetRaw === "hero" || presetRaw === "slide" || presetRaw === "slideMobile" || presetRaw === "headingIcon" || presetRaw === "headingBanner";
   if (adminOnly && membership.role !== "SCHOOL_ADMIN") return Response.json({ error: "เฉพาะแอดมินโรงเรียน" }, { status: 403 });
 

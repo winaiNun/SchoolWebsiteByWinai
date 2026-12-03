@@ -24,6 +24,8 @@ export const IMAGE_PRESETS = {
   headingIcon: { label: "ภาพหัวข้อ", maxSide: 256, prefix: "labels/icons/", aspects: ["1/1"], square: true, png: true },
   /** Wide banner behind a heading (labels) */
   headingBanner: { label: "แบนเนอร์หัวข้อ", maxSide: 2000, prefix: "labels/banners/", aspects: ["4/1", "3/1", "16/9"] },
+  /** Super admin announcement picture (platform storage, not a school's) */
+  announcement: { label: "ภาพประกาศ", maxSide: 1200, prefix: "announcements/", aspects: ["16/9"] },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
 } as const;

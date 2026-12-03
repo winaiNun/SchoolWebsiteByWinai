@@ -11,6 +11,9 @@ export function schoolKeyPrefix(schoolId: string) {
   return `schools/${schoolId}/`;
 }
 
+/** Files that belong to the platform itself (e.g. super admin announcement pictures). */
+export const PLATFORM_KEY_PREFIX = "platform/";
+
 export async function putObject(key: string, body: Buffer, contentType: string) {
   await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }));
   return key;
