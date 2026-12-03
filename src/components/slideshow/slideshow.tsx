@@ -36,7 +36,16 @@ export function Slideshow({
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [hold, setHold] = useState(false); // hover / focus inside
+  // Autoplay pauses while a MOUSE is over the slideshow or KEYBOARD focus is inside it.
+  // Touch never "holds": after a swipe/tap the timer simply restarts (see `touched`).
+  const [hover, setHover] = useState(false);
+  const [keyFocus, setKeyFocus] = useState(false);
+  const hold = hover || keyFocus;
+  const [touched, setTouched] = useState(0); // bumps on every touch → restarts the timer
+  /** index of a video slide whose video already ended while autoplay was held */
+  const [endedAt, setEndedAt] = useState<number | null>(null);
+  const drag = useRef<{ x: number; left: number; moved: boolean; id: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [phoneScreen, setPhone] = useState(false);
   const [saveData, setSaveData] = useState(false);
@@ -75,7 +84,10 @@ export function Slideshow({
   // Current slide follows the scroll position (swipes, arrows, dots all end up here)
   const onScroll = () => {
     const el = track.current;
-    if (el && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+    if (!el || !el.clientWidth) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    setIndex(i);
+    setEndedAt((e) => (e === i ? e : null));
   };
 
   /** this slide shows its video (not on phones unless allowed, never with reduce-motion/data saver) */
@@ -99,13 +111,45 @@ export function Slideshow({
   // Picture slides advance on the timer; a video slide advances when its video ends
   // (with a safety net in case it stalls)
   useEffect(() => {
-    if (count < 2 || !playing || hold || reduced) return;
-    const ms = currentIsVideo ? 65_000 : Math.max(3, intervalSec) * 1000;
+    if (count < 2 || !playing || hold || reduced || dragging) return;
+    const videoDone = currentIsVideo && endedAt === index;
+    const ms = videoDone ? 600 : currentIsVideo ? 65_000 : Math.max(3, intervalSec) * 1000;
     const t = setTimeout(() => {
       if (document.visibilityState === "visible") goTo(index + 1);
     }, ms);
     return () => clearTimeout(t);
-  }, [count, playing, hold, reduced, intervalSec, index, goTo, currentIsVideo]);
+  }, [count, playing, hold, reduced, dragging, intervalSec, index, goTo, currentIsVideo, endedAt, touched]);
+
+  // Desktop: drag the slides with the mouse (touch/trackpad already scroll natively)
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || count < 2 || !track.current) return;
+    drag.current = { x: e.clientX, left: track.current.scrollLeft, moved: false, id: e.pointerId };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = track.current;
+    if (!d || !el) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      setDragging(true);
+      el.setPointerCapture(d.id);
+    }
+    el.scrollLeft = d.left - dx;
+  };
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = track.current;
+    drag.current = null;
+    if (!d || !el || !d.moved) return;
+    const dx = e.clientX - d.x;
+    const start = Math.round(d.left / el.clientWidth);
+    // a fifth of the width (or more) moves one slide; less springs back
+    const target = Math.abs(dx) > el.clientWidth / 5 ? start + (dx < 0 ? 1 : -1) : start;
+    setDragging(false);
+    el.scrollTo({ left: Math.max(0, Math.min(count - 1, target)) * el.clientWidth, behavior: reduced ? "auto" : "smooth" });
+  };
 
   if (count === 0) return null;
   const ratio = SLIDE_ASPECTS[aspect].css;
@@ -122,11 +166,15 @@ export function Slideshow({
       aria-label={texts.region}
       className={`slideshow @container relative ${fullBleed ? "full-bleed" : ""} ${className}`}
       style={{ "--rh": rh } as React.CSSProperties}
-      onMouseEnter={() => setHold(true)}
-      onMouseLeave={() => setHold(false)}
-      onFocus={() => setHold(true)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
+      onTouchStart={() => setTouched((n) => n + 1)}
+      onFocus={(e) => {
+        // only keyboard focus holds (a tap on a phone also focuses buttons)
+        if ((e.target as HTMLElement).matches(":focus-visible")) setKeyFocus(true);
+      }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setHold(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setKeyFocus(false);
       }}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") goTo(index + 1);
@@ -137,7 +185,18 @@ export function Slideshow({
         <div
           ref={track}
           onScroll={onScroll}
-          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onClickCapture={(e) => {
+            // a drag must not also follow the slide's link
+            if (dragging || (drag.current?.moved ?? false)) e.preventDefault();
+          }}
+          onDragStart={(e) => e.preventDefault()}
+          className={`flex overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            dragging ? "cursor-grabbing select-none snap-none" : `snap-x snap-mandatory ${count > 1 ? "cursor-grab" : ""}`
+          }`}
           aria-live={playing && !hold ? "off" : "polite"}
         >
           {slides.map((s, i) => {
@@ -188,6 +247,7 @@ export function Slideshow({
                       loop={count === 1}
                       onEnded={() => {
                         if (count > 1 && playing && !hold) goTo(i + 1);
+                        else setEndedAt(i); // held: move on as soon as the mouse/focus leaves
                       }}
                       className="absolute inset-0 h-full w-full object-cover"
                       style={{ objectPosition: pos }}
