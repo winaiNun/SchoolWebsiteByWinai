@@ -69,8 +69,15 @@ async function referencedKeys(pg: Client, schoolId: string) {
     "SELECT cover_key, content::text AS content FROM posts WHERE school_id = $1",
     [schoolId],
   );
-  const settings = await pg.query<{ logo_key: string | null; hero_image_key: string | null; hero_video_key: string | null; labels: string | null }>(
-    "SELECT logo_key, hero_image_key, hero_video_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
+  const settings = await pg.query<{
+    logo_key: string | null;
+    hero_image_key: string | null;
+    hero_video_key: string | null;
+    header_image_key: string | null;
+    header_image_dark_key: string | null;
+    labels: string | null;
+  }>(
+    "SELECT logo_key, hero_image_key, hero_video_key, header_image_key, header_image_dark_key, labels::text AS labels FROM school_settings WHERE school_id = $1",
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
@@ -92,6 +99,8 @@ async function referencedKeys(pg: Client, schoolId: string) {
     if (r.logo_key) exact.add(r.logo_key);
     if (r.hero_image_key) exact.add(r.hero_image_key);
     if (r.hero_video_key) exact.add(r.hero_video_key);
+    if (r.header_image_key) exact.add(r.header_image_key);
+    if (r.header_image_dark_key) exact.add(r.header_image_dark_key);
   }
   // heading pictures/banners are stored inside the labels JSON
   const contentText = [...posts.rows.map((r) => r.content ?? ""), ...settings.rows.map((r) => r.labels ?? "")].join("\n");

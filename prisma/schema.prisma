@@ -88,6 +88,10 @@ model SchoolSettings {
   heroImageKey String?  @map("hero_image_key")
   /// Optional short banner video (videos/…); heroImageKey is its poster
   heroVideoKey String?  @map("hero_video_key")
+  /// Optional wide picture that replaces logo + name + motto in the site header (layout.headerBrand = "image")
+  headerImageKey     String? @map("header_image_key")
+  /// Same picture for dark mode (e.g. light text); falls back to headerImageKey
+  headerImageDarkKey String? @map("header_image_dark_key")
   /// Footer links to related offices: [{ "label": "สพฐ.", "url": "https://..." }] (src/core/site/footer-links.ts)
   footerLinks  Json?    @map("footer_links")
   /// PWA short name (<= 12 chars shows best on home screens)

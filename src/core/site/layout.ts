@@ -18,7 +18,9 @@ export type HeroOptions = {
   /** play the banner video on phones too (default: poster only, saves mobile data) */
   videoOnPhone: boolean;
 };
-export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint; hero: HeroOptions };
+/** Site header: logo + name + motto, or one picture instead of all three */
+export type HeaderBrand = "logoText" | "image";
+export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint; hero: HeroOptions; headerBrand: HeaderBrand };
 
 export const HERO_DEFAULTS: HeroOptions = {
   showLogo: true,
@@ -56,6 +58,7 @@ export const LAYOUT_DEFAULTS: SiteLayout = {
   newsArchive: { cols: 4, rows: 4 },
   heroFocus: { x: 50, y: 50 },
   hero: HERO_DEFAULTS,
+  headerBrand: "logoText",
 };
 
 export const COL_OPTIONS: GridCols[] = [2, 3, 4, 5, 6];
@@ -83,6 +86,7 @@ export function normalizeLayout(v: unknown): SiteLayout {
     newsArchive: grid(o.newsArchive, LAYOUT_DEFAULTS.newsArchive, ROW_OPTIONS.newsArchive),
     heroFocus: normalizeFocus(o.heroFocus),
     hero: normalizeHero(o.hero),
+    headerBrand: o.headerBrand === "image" ? "image" : "logoText",
   };
 }
 

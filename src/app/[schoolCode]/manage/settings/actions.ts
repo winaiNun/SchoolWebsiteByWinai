@@ -68,6 +68,16 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     if (!VIDEO_KEY.test(heroVideoKey)) return { error: "วิดีโอแบนเนอร์ไม่ถูกต้อง" };
     if (!(await objectExists(schoolKeyPrefix(school.id) + heroVideoKey))) return { error: "ไม่พบไฟล์วิดีโอ กรุณาอัปโหลดใหม่" };
   }
+  // Header picture(s): must come from this school's "headerBrand" uploads
+  const headerKeys = { headerImageKey: "", headerImageDarkKey: "" } as Record<"headerImageKey" | "headerImageDarkKey", string | null>;
+  for (const k of ["headerImageKey", "headerImageDarkKey"] as const) {
+    const v = String(form.get(k) ?? "").trim() || null;
+    if (v && v !== current?.[k]) {
+      if (!MEDIA_KEY.test(v) || !v.startsWith("branding/header/")) return { error: "ภาพหัวเว็บไม่ถูกต้อง" };
+      if (!(await objectExists(schoolKeyPrefix(school.id) + v))) return { error: "ไม่พบไฟล์ภาพหัวเว็บ กรุณาอัปโหลดใหม่" };
+    }
+    headerKeys[k] = v;
+  }
   let heroOptions;
   try {
     heroOptions = normalizeHero(JSON.parse(String(form.get("heroOptions") ?? "{}")));
@@ -100,14 +110,20 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
       heroFocus: { x: Number(form.get("heroFocusX") ?? 50), y: Number(form.get("heroFocusY") ?? 50) },
       hero: heroOptions,
+      headerBrand: String(form.get("headerBrand") ?? "logoText"),
     }),
     logoKey,
     heroImageKey,
     heroVideoKey,
+    headerImageKey: headerKeys.headerImageKey,
+    headerImageDarkKey: headerKeys.headerImageDarkKey,
     footerLinks,
   };
   await tdb.schoolSettings.upsert({ where: { schoolId: school.id }, update: data, create: { ...data, schoolId: school.id } });
   if (current?.logoKey && current.logoKey !== logoKey) await deleteObject(schoolKeyPrefix(school.id) + current.logoKey).catch(() => {});
+  for (const k of ["headerImageKey", "headerImageDarkKey"] as const) {
+    if (current?.[k] && current[k] !== headerKeys[k]) await deleteObject(schoolKeyPrefix(school.id) + current[k]).catch(() => {});
+  }
   if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroVideoKey).catch(() => {});
   if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroImageKey).catch(() => {});
 

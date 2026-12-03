@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite, type Site } from "@/core/site/data";
 import { contrastText } from "@/core/site/themes";
+import { mediaUrl } from "@/core/site/urls";
 import { SchoolLogo } from "@/components/school-logo";
 import { FitText } from "@/components/fit-text";
 import { FacebookIcon } from "@/components/icons/brand-icons";
@@ -44,6 +45,9 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   if (!site) notFound();
   const { school, settings, modules } = site;
   const brandFg = contrastText(settings.primaryColor);
+  // Header picture mode falls back to logo + name when no picture was uploaded
+  const headerImage = settings.layout.headerBrand === "image" && settings.headerImageKey ? mediaUrl(school.code, settings.headerImageKey) : null;
+  const headerImageDark = headerImage && settings.headerImageDarkKey ? mediaUrl(school.code, settings.headerImageDarkKey) : null;
 
   const nav = [
     { href: `/${school.code}`, label: label(site, "nav.home"), icon: "home", on: true },
@@ -67,13 +71,27 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
       <header className={`site-header sticky top-0 z-40 ${settings.theme === "classic" ? "is-brand" : ""}`}>
         <div className="mx-auto flex w-full max-w-[var(--site-max)] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <Link href={`/${school.code}`} className="flex min-w-0 flex-1 items-center gap-3">
-            <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
-            <span className="min-w-0 flex-1">
-              <FitText className="text-base font-bold sm:text-xl" min={12}>
-                {school.name}
-              </FitText>
-              {settings.motto && <span className="-mt-0.5 block truncate pb-0.5 text-xs leading-normal opacity-75 sm:text-sm">{settings.motto}</span>}
-            </span>
+            {headerImage ? (
+              // One picture instead of logo + name + motto (header only; the alt text carries the name)
+              <span className="flex h-11 min-w-0 flex-1 items-center sm:h-14">
+                {/* eslint-disable-next-line @next/next/no-img-element -- our resized media */}
+                <img src={headerImage} alt={school.name} className={`h-full w-auto max-w-full object-contain object-left ${headerImageDark ? "header-img-light" : ""}`} />
+                {headerImageDark && (
+                  // eslint-disable-next-line @next/next/no-img-element -- our resized media
+                  <img src={headerImageDark} alt={school.name} className="header-img-dark h-full w-auto max-w-full object-contain object-left" />
+                )}
+              </span>
+            ) : (
+              <>
+                <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
+                <span className="min-w-0 flex-1">
+                  <FitText className="text-base font-bold sm:text-xl" min={12}>
+                    {school.name}
+                  </FitText>
+                  {settings.motto && <span className="-mt-0.5 block truncate pb-0.5 text-xs leading-normal opacity-75 sm:text-sm">{settings.motto}</span>}
+                </span>
+              </>
+            )}
           </Link>
           <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
         </div>

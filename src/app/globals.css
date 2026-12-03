@@ -275,3 +275,8 @@ body {
   .page-sections.sec-page { --sec-gap: 2.5rem; }
 }
 .page-sections > .full-bleed + .full-bleed { margin-top: calc(-1 * var(--sec-gap)); }
+
+/* Header picture: separate dark-mode version when the school uploads one */
+.header-img-dark { display: none; }
+[data-theme="dark"] .header-img-light { display: none; }
+[data-theme="dark"] .header-img-dark { display: block; }

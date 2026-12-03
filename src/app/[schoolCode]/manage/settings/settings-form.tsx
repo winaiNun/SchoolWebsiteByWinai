@@ -8,6 +8,7 @@ import type { PageSections } from "@/core/site/sections";
 import { PageSectionsEditor } from "./page-sections-editor";
 import { FocalPointPicker } from "@/components/media/focal-point-picker";
 import { VideoField } from "@/components/media/video-field";
+import { HeaderBrandField } from "./header-brand-field";
 import type { HeroOptions } from "@/core/site/layout";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 import { ImageField } from "@/components/media/image-field";
@@ -33,6 +34,8 @@ type Values = {
   logo: { key: string; url: string } | null;
   hero: { key: string; url: string } | null;
   heroVideo: { key: string; url: string } | null;
+  headerImage: { key: string; url: string } | null;
+  headerImageDark: { key: string; url: string } | null;
   footerLinks: FooterLink[];
 };
 
@@ -41,8 +44,10 @@ export function SettingsForm({
   values,
   slideshows,
   modules,
+  schoolName,
 }: {
   schoolCode: string;
+  schoolName: string;
   values: Values;
   slideshows: { id: string; name: string }[];
   modules: Record<string, boolean>;
@@ -120,6 +125,15 @@ export function SettingsForm({
           previewClassName="h-24 w-24 object-contain"
         />
         <Text name="motto" label="คำขวัญ / ปรัชญา" value={values.motto} />
+        <HeaderBrandField
+          schoolCode={schoolCode}
+          schoolName={schoolName}
+          initialMode={values.layout.headerBrand}
+          initialImage={values.headerImage}
+          initialDark={values.headerImageDark}
+          brandColor={color}
+          classic={values.theme === "classic"}
+        />
         <fieldset className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
           <legend className="px-1 text-sm font-medium">แบนเนอร์หัวเว็บ (หน้าแรก)</legend>
           <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="ชนิดสื่อของแบนเนอร์">

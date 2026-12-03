@@ -21,7 +21,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
   const site = await getSite(schoolCode);
   if (!site) notFound();
-  const { logoKey, heroImageKey, heroVideoKey, ...rest } = site.settings;
+  const { logoKey, heroImageKey, heroVideoKey, headerImageKey, headerImageDarkKey, ...rest } = site.settings;
   const slideshows = await tenantDb(site.school.id).slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
 
   return (
@@ -38,11 +38,13 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
         </span>
         <AppIcon name="next" className="h-5 w-5 shrink-0 opacity-60" />
       </Link>
-      <SettingsForm schoolCode={schoolCode} slideshows={slideshows} modules={site.modules} values={{
+      <SettingsForm schoolCode={schoolCode} schoolName={site.school.name} slideshows={slideshows} modules={site.modules} values={{
           ...rest,
           logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null,
           hero: heroImageKey ? { key: heroImageKey, url: mediaUrl(schoolCode, heroImageKey) } : null,
           heroVideo: heroVideoKey ? { key: heroVideoKey, url: mediaUrl(schoolCode, heroVideoKey) } : null,
+          headerImage: headerImageKey ? { key: headerImageKey, url: mediaUrl(schoolCode, headerImageKey) } : null,
+          headerImageDark: headerImageDarkKey ? { key: headerImageDarkKey, url: mediaUrl(schoolCode, headerImageDarkKey) } : null,
         }} />
     </div>
   );
