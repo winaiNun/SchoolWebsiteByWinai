@@ -1,0 +1,157 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireSchoolMember } from "@/core/auth/session";
+import { tenantDb } from "@/core/tenant/db";
+import { deleteObject, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { parseBangkokLocal } from "@/core/thai-date";
+import { normalizeFocus } from "@/core/site/layout";
+import { isSlideAspect, MAX_SLIDES, normalizeSlideLink, SLIDE_INTERVALS, SLIDE_KEY, SLIDE_MOBILE_KEY, SLIDE_TEXT_MAX } from "@/core/slideshow/meta";
+
+export type SlideshowState = { ok?: string; error?: string };
+
+/** Slideshows are managed by school admins only (they appear on the public site). */
+async function admin(schoolCode: string) {
+  const ctx = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  return { ...ctx, db: tenantDb(ctx.school.id), prefix: schoolKeyPrefix(ctx.school.id) };
+}
+
+function refresh(schoolCode: string, slideshowId?: string) {
+  revalidatePath(`/${schoolCode}`, "layout");
+  revalidatePath(`/${schoolCode}/manage/slideshows`);
+  if (slideshowId) revalidatePath(`/${schoolCode}/manage/slideshows/${slideshowId}`);
+}
+
+const text = (form: FormData, key: string, max: number) => String(form.get(key) ?? "").trim().slice(0, max) || null;
+
+export async function createSlideshow(_prev: SlideshowState, form: FormData): Promise<SlideshowState> {
+  const schoolCode = String(form.get("schoolCode"));
+  const { school, db } = await admin(schoolCode);
+  const name = text(form, "name", 80);
+  if (!name) return { error: "กรุณาตั้งชื่อชุดสไลด์" };
+  const show = await db.slideshow.create({ data: { schoolId: school.id, name } });
+  refresh(schoolCode);
+  redirect(`/${schoolCode}/manage/slideshows/${show.id}`);
+}
+
+export async function saveSlideshow(_prev: SlideshowState, form: FormData): Promise<SlideshowState> {
+  const schoolCode = String(form.get("schoolCode"));
+  const id = String(form.get("slideshowId"));
+  const { db } = await admin(schoolCode);
+  const name = text(form, "name", 80);
+  if (!name) return { error: "กรุณาตั้งชื่อชุดสไลด์" };
+  const aspect = String(form.get("aspect"));
+  const interval = Number(form.get("intervalSec"));
+  const updated = await db.slideshow.updateMany({
+    where: { id },
+    data: {
+      name,
+      aspect: isSlideAspect(aspect) ? aspect : "16/9",
+      intervalSec: (SLIDE_INTERVALS as readonly number[]).includes(interval) ? interval : 6,
+      showArrows: form.get("showArrows") === "on",
+      showDots: form.get("showDots") === "on",
+    },
+  });
+  if (updated.count === 0) return { error: "ไม่พบชุดสไลด์" };
+  refresh(schoolCode, id);
+  return { ok: "บันทึกการตั้งค่าชุดสไลด์แล้ว" };
+}
+
+export async function deleteSlideshow(schoolCode: string, id: string) {
+  const { db, prefix } = await admin(schoolCode);
+  const slides = await db.slide.findMany({ where: { slideshowId: id }, select: { imageKey: true, mobileImageKey: true } });
+  await db.slideshow.deleteMany({ where: { id } });
+  for (const s of slides) {
+    await deleteObject(prefix + s.imageKey).catch(() => {});
+    if (s.mobileImageKey) await deleteObject(prefix + s.mobileImageKey).catch(() => {});
+  }
+  refresh(schoolCode);
+  redirect(`/${schoolCode}/manage/slideshows`);
+}
+
+/** Create (no slideId) or update one slide. Replaced pictures are deleted from storage. */
+export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<SlideshowState> {
+  const schoolCode = String(form.get("schoolCode"));
+  const slideshowId = String(form.get("slideshowId"));
+  const slideId = String(form.get("slideId") ?? "") || null;
+  const { school, db, prefix } = await admin(schoolCode);
+
+  const show = await db.slideshow.findFirst({ where: { id: slideshowId }, select: { id: true, _count: { select: { slides: true } } } });
+  if (!show) return { error: "ไม่พบชุดสไลด์" };
+  const current = slideId ? await db.slide.findFirst({ where: { id: slideId, slideshowId } }) : null;
+  if (slideId && !current) return { error: "ไม่พบสไลด์" };
+  if (!current && show._count.slides >= MAX_SLIDES) return { error: `ชุดหนึ่งมีได้ไม่เกิน ${MAX_SLIDES} สไลด์` };
+
+  const imageKey = String(form.get("imageKey") ?? "").trim();
+  const mobileImageKey = String(form.get("mobileImageKey") ?? "").trim() || null;
+  if (!SLIDE_KEY.test(imageKey)) return { error: "กรุณาอัปโหลดภาพสไลด์" };
+  if (mobileImageKey && !SLIDE_MOBILE_KEY.test(mobileImageKey)) return { error: "ภาพสำหรับมือถือไม่ถูกต้อง" };
+  for (const key of [imageKey, mobileImageKey]) {
+    if (key && key !== current?.imageKey && key !== current?.mobileImageKey && !(await objectExists(prefix + key))) {
+      return { error: "ไม่พบไฟล์ภาพที่อัปโหลด กรุณาอัปโหลดใหม่" };
+    }
+  }
+
+  const linkRaw = String(form.get("linkUrl") ?? "").trim();
+  const linkUrl = normalizeSlideLink(linkRaw);
+  if (linkRaw && !linkUrl) return { error: "ลิงก์ต้องขึ้นต้นด้วย https:// หรือ / (หน้าในเว็บนี้)" };
+  const startsAt = parseBangkokLocal(String(form.get("startsAt") ?? ""));
+  const endsAt = parseBangkokLocal(String(form.get("endsAt") ?? ""));
+  if (startsAt && endsAt && endsAt <= startsAt) return { error: "วันสิ้นสุดต้องหลังวันเริ่ม" };
+  const focus = normalizeFocus({ x: form.get("focusX"), y: form.get("focusY") });
+
+  const data = {
+    imageKey,
+    mobileImageKey,
+    focusX: focus.x,
+    focusY: focus.y,
+    title: text(form, "title", SLIDE_TEXT_MAX.title),
+    caption: text(form, "caption", SLIDE_TEXT_MAX.caption),
+    linkUrl,
+    buttonText: linkUrl ? text(form, "buttonText", SLIDE_TEXT_MAX.buttonText) : null,
+    startsAt,
+    endsAt,
+    enabled: form.get("enabled") === "on",
+  };
+
+  if (current) {
+    await db.slide.update({ where: { id: current.id }, data });
+    for (const old of [current.imageKey, current.mobileImageKey]) {
+      if (old && old !== imageKey && old !== mobileImageKey) await deleteObject(prefix + old).catch(() => {});
+    }
+  } else {
+    const last = await db.slide.findFirst({ where: { slideshowId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+    await db.slide.create({ data: { ...data, schoolId: school.id, slideshowId, sortOrder: (last?.sortOrder ?? -1) + 1 } });
+  }
+  refresh(schoolCode, slideshowId);
+  return { ok: current ? "บันทึกสไลด์แล้ว" : "เพิ่มสไลด์แล้ว" };
+}
+
+export async function deleteSlide(schoolCode: string, slideId: string) {
+  const { db, prefix } = await admin(schoolCode);
+  const slide = await db.slide.findFirst({ where: { id: slideId } });
+  if (!slide) return;
+  await db.slide.delete({ where: { id: slide.id } });
+  await deleteObject(prefix + slide.imageKey).catch(() => {});
+  if (slide.mobileImageKey) await deleteObject(prefix + slide.mobileImageKey).catch(() => {});
+  refresh(schoolCode, slide.slideshowId);
+}
+
+export async function toggleSlide(schoolCode: string, slideId: string, enabled: boolean) {
+  const { db } = await admin(schoolCode);
+  const slide = await db.slide.findFirst({ where: { id: slideId }, select: { slideshowId: true } });
+  if (!slide) return;
+  await db.slide.update({ where: { id: slideId }, data: { enabled } });
+  refresh(schoolCode, slide.slideshowId);
+}
+
+/** Save a new order (all slide ids of one slideshow, first to last). */
+export async function reorderSlides(schoolCode: string, slideshowId: string, ids: string[]) {
+  const { db } = await admin(schoolCode);
+  const own = await db.slide.findMany({ where: { slideshowId }, select: { id: true } });
+  const known = new Set(own.map((s) => s.id));
+  if (ids.length !== known.size || !ids.every((id) => known.has(id))) return;
+  for (const [i, id] of ids.entries()) await db.slide.update({ where: { id }, data: { sortOrder: i } });
+  refresh(schoolCode, slideshowId);
+}

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSections } from "@/components/page-sections";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -24,7 +25,7 @@ async function About({ params }: { params: PageProps<"/[schoolCode]/about">["par
   const site = await getSite(schoolCode);
   if (!site || !site.modules.about) notFound();
 
-  return (
+  const main = (
     <article className="mx-auto max-w-3xl">
       <LabelHeading site={site} labelKey="about.title" as="h1" className="mb-4" />
       {site.settings.about ? (
@@ -38,4 +39,5 @@ async function About({ params }: { params: PageProps<"/[schoolCode]/about">["par
       )}
     </article>
   );
+  return <PageSections site={site} page="about" render={(s) => (s.type === "main" ? main : null)} />;
 }

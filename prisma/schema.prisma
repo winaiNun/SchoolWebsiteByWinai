@@ -36,6 +36,7 @@ model School {
   settings    SchoolSettings?
   posts       Post[]
   albums      Album[]
+  slideshows  Slideshow[]
 
   @@map("schools")
 }
@@ -91,6 +92,8 @@ model SchoolSettings {
   appShortName String?  @map("app_short_name")
   /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]
   homeSections Json?    @map("home_sections")
+  /// Ordered sections per page (PLAN §7.4): { home: [...], news: [...], ... } (src/core/site/sections.ts). Replaces homeSections.
+  pageSections Json?    @map("page_sections")
   /// Grid sizes: { homeNews: { cols, rows }, newsArchive: { cols, rows } } (src/core/site/layout.ts)
   layout       Json?
   /// Renamed visitor-facing text + heading icons (src/core/site/labels.ts)
@@ -300,4 +303,53 @@ model Verification {
 
   @@index([identifier])
   @@map("verifications")
+}
+
+/// Slideshow banners (PLAN §7.4 section "slideshow"). RLS-protected.
+model Slideshow {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  name        String
+  /// 16/9 | 21/9 | 3/1 (src/core/slideshow/meta.ts)
+  aspect      String   @default("16/9")
+  intervalSec Int      @default(6) @map("interval_sec")
+  showArrows  Boolean  @default(true) @map("show_arrows")
+  showDots    Boolean  @default(true) @map("show_dots")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  slides Slide[]
+
+  @@index([schoolId])
+  @@map("slideshows")
+}
+
+/// One slide. Shown when enabled and inside its optional date window. RLS-protected.
+model Slide {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slideshowId    String    @map("slideshow_id") @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  imageKey       String    @map("image_key")
+  /// Optional portrait/square picture for phones
+  mobileImageKey String?   @map("mobile_image_key")
+  /// Focal point in percent (keeps the important part in frame)
+  focusX         Int       @default(50) @map("focus_x")
+  focusY         Int       @default(50) @map("focus_y")
+  title          String?
+  caption        String?
+  linkUrl        String?   @map("link_url")
+  buttonText     String?   @map("button_text")
+  startsAt       DateTime? @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  enabled        Boolean   @default(true)
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  slideshow Slideshow @relation(fields: [slideshowId], references: [id], onDelete: Cascade)
+
+  @@index([slideshowId, sortOrder])
+  @@index([schoolId])
+  @@map("slides")
 }

@@ -56,7 +56,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
 
   return (
     <div
-      className={`site theme-${settings.theme} font-${settings.font} flex flex-1 flex-col`}
+      className={`site theme-${settings.theme} font-${settings.font} width-${settings.layout.width} flex flex-1 flex-col`}
       style={{ "--brand": settings.primaryColor, "--brand-fg": brandFg } as React.CSSProperties}
     >
       {/* React hoists this into <head>; a DB-driven generateViewport would block streaming */}
@@ -64,7 +64,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
 
       <TopBar site={site} />
       <header className={`site-header sticky top-0 z-40 ${settings.theme === "classic" ? "is-brand" : ""}`}>
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-2.5 sm:py-3">
+        <div className="mx-auto flex w-full max-w-[var(--site-max)] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <Link href={`/${school.code}`} className="flex min-w-0 flex-1 items-center gap-3">
             <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
             <span className="min-w-0">
@@ -77,11 +77,11 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
       </header>
 
       {school.status === "SUSPENDED" ? (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+        <main className="mx-auto w-full max-w-[var(--site-max)] flex-1 px-4 py-8">
           <p className="card p-4">เว็บไซต์นี้ปิดให้บริการชั่วคราว</p>
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">{children}</main>
+        <main className="site-main mx-auto w-full max-w-[var(--site-max)] flex-1 px-4 pb-6 sm:px-6 sm:pb-8">{children}</main>
       )}
 
       <SiteFooter site={site} nav={nav} />
@@ -103,7 +103,7 @@ function TopBar({ site }: { site: Site }) {
   const { school, settings } = site;
   return (
     <div className="site-topbar hidden text-[0.8125rem] md:block">
-      <div className="mx-auto flex w-full max-w-6xl items-center gap-5 px-4 py-1.5">
+      <div className="mx-auto flex w-full max-w-[var(--site-max)] items-center gap-5 px-4 py-1.5">
         {settings.phone && (
           <a href={`tel:${settings.phone}`} className="inline-flex items-center gap-1.5 hover:underline">
             <AppIcon name="phone" className="h-3.5 w-3.5" /> {settings.phone}
@@ -136,7 +136,7 @@ function SiteFooter({ site, nav }: { site: Site; nav: NavItem[] }) {
   const linkCls = "inline-flex items-center gap-2 opacity-80 transition-opacity hover:opacity-100 hover:underline";
   return (
     <footer className="site-footer mt-16">
-      <div className={`mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 ${links.length ? "lg:grid-cols-[1.4fr_1fr_0.8fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_0.8fr]"}`}>
+      <div className={`mx-auto grid w-full max-w-[var(--site-max)] gap-10 px-4 py-12 sm:grid-cols-2 ${links.length ? "lg:grid-cols-[1.4fr_1fr_0.8fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_0.8fr]"}`}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <SchoolLogo site={site} className="h-14 w-14 text-xl" onBrand />
@@ -191,7 +191,7 @@ function SiteFooter({ site, nav }: { site: Site; nav: NavItem[] }) {
         )}
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
+        <div className="mx-auto flex w-full max-w-[var(--site-max)] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
           <p className="opacity-70">{label(site, "footer.copyright", { year })}</p>
           <div className="flex items-center gap-4">
             {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} iosHint={label(site, "pwa.iosHint")} />}

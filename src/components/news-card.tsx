@@ -68,5 +68,5 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
 }
 
 export function NewsGrid({ cols = 3, children }: { cols?: GridCols; children: React.ReactNode }) {
-  return <div className={`grid gap-4 ${cols === 4 ? "lg:gap-5" : ""} ${GRID_CLASS[cols]}`}>{children}</div>;
+  return <div className={`grid gap-4 ${cols >= 4 ? "lg:gap-5" : ""} ${GRID_CLASS[cols]}`}>{children}</div>;
 }

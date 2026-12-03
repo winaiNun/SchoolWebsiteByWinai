@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
-import { SECTIONS } from "@/core/site/sections";
 import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { InfoRow } from "@/components/section-heading";
@@ -13,6 +12,8 @@ import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 import { SchoolLogo } from "@/components/school-logo";
 import { mediaUrl } from "@/core/site/urls";
+import { focusPosition } from "@/core/site/layout";
+import { PageSections } from "@/components/page-sections";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -28,65 +29,86 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
   const site = await getSite(schoolCode);
   if (!site) notFound();
 
-  const visible = site.settings.homeSections.filter((s) => {
-    const mod = SECTIONS[s.type].module;
-    return s.enabled && (mod === null || site.modules[mod]);
-  });
-
   return (
-    <div className="flex flex-col gap-12 sm:gap-14">
-      {visible.map((s) => {
+    <PageSections
+      site={site}
+      page="home"
+      render={(s) => {
         switch (s.type) {
           case "hero":
-            return <Hero key={s.type} site={site} />;
+            return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
           case "news":
-            return <LatestNews key={s.type} site={site} />;
+            return <LatestNews site={site} />;
           case "gallery":
-            return <LatestAlbums key={s.type} site={site} />;
+            return <LatestAlbums site={site} />;
           case "about":
-            return <AboutPreview key={s.type} site={site} />;
+            return <AboutPreview site={site} />;
           case "contact":
-            return <ContactPreview key={s.type} site={site} />;
+            return <ContactPreview site={site} />;
+          default:
+            return null;
         }
-      })}
-    </div>
+      }}
+    />
   );
 }
 
-function Hero({ site }: { site: Site }) {
+/**
+ * School banner. Phones: the photo keeps its own shape on top (focal point kept in frame)
+ * and the text sits in a brand panel below; larger screens: text over the photo.
+ */
+function Hero({ site, fullBleed }: { site: Site; fullBleed: boolean }) {
   const { school, settings, modules } = site;
   const photo = settings.heroImageKey ? mediaUrl(school.code, settings.heroImageKey) : null;
   return (
-    <section className={`site-hero relative isolate overflow-hidden ${photo ? "has-photo" : ""}`}>
+    <section className={`site-hero relative isolate overflow-hidden ${photo ? "has-photo" : ""} ${fullBleed ? "full-bleed" : ""}`}>
       {photo && (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- our resized media; LCP image */}
-          <img src={photo} alt="" fetchPriority="high" className="absolute inset-0 -z-20 h-full w-full object-cover" />
-          <div aria-hidden className="site-hero-shade absolute inset-0 -z-10" />
+          <div className="relative aspect-video sm:absolute sm:inset-0 sm:-z-20 sm:aspect-auto">
+            {/* eslint-disable-next-line @next/next/no-img-element -- our resized media; LCP image */}
+            <img
+              src={photo}
+              alt=""
+              fetchPriority="high"
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ objectPosition: focusPosition(settings.layout.heroFocus) }}
+            />
+          </div>
+          <div aria-hidden className="site-hero-shade absolute inset-0 -z-10 hidden sm:block" />
         </>
       )}
-      <div className="flex flex-col items-start gap-6 px-6 py-10 sm:flex-row sm:items-center sm:gap-8 sm:px-10 sm:py-16 lg:py-20">
-        <span className="rounded-full bg-white p-1.5 shadow-lg ring-4 ring-white/25">
-          <SchoolLogo site={site} className="h-20 w-20 text-3xl sm:h-28 sm:w-28 sm:text-4xl" />
-        </span>
-        <div className="min-w-0">
-          <p className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-medium tracking-wide backdrop-blur-sm sm:text-sm">
-            {label(site, "home.hero.welcome")}
-          </p>
-          <h1 className="mt-3 text-3xl font-bold leading-tight drop-shadow-sm sm:text-5xl">{school.name}</h1>
-          {settings.motto && <p className="mt-3 max-w-2xl text-base opacity-90 sm:text-xl">{settings.motto}</p>}
-          <div className="mt-6 flex flex-wrap gap-3">
-            {modules.news && (
-              <Link href={`/${school.code}/news`} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 shadow-md transition-transform hover:-translate-y-0.5">
-                <AppIcon name="news" className="h-4 w-4" /> {label(site, "home.hero.newsButton")}
-              </Link>
-            )}
-            {modules.contact && (
-              <Link href={`/${school.code}/contact`} className="inline-flex items-center gap-2 rounded-full border border-white/60 px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-white/15">
-                <AppIcon name="phone" className="h-4 w-4" /> {label(site, "home.hero.contactButton")}
-              </Link>
-            )}
+      <div className={`hero-body ${fullBleed ? "mx-auto max-w-[var(--site-max)] sm:px-6" : "sm:px-10"} px-5 py-6 sm:py-16 lg:py-20`}>
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-5 sm:gap-x-8">
+          <span className="rounded-full bg-white p-1 shadow-lg ring-4 ring-white/25 sm:row-span-2 sm:p-1.5">
+            <SchoolLogo site={site} className="h-14 w-14 text-2xl sm:h-28 sm:w-28 sm:text-4xl" />
+          </span>
+          <div className="min-w-0">
+            <p className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium tracking-wide backdrop-blur-sm sm:px-3 sm:py-1 sm:text-sm">
+              {label(site, "home.hero.welcome")}
+            </p>
+            <h1 className="mt-1.5 text-2xl font-bold leading-tight drop-shadow-sm sm:mt-3 sm:text-5xl">{school.name}</h1>
+            {settings.motto && <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm opacity-90 sm:mt-3 sm:line-clamp-none sm:text-xl">{settings.motto}</p>}
           </div>
+          {(modules.news || modules.contact) && (
+            <div className="col-span-2 flex gap-2 sm:col-span-1 sm:col-start-2 sm:gap-3">
+              {modules.news && (
+                <Link
+                  href={`/${school.code}/news`}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-md transition-transform hover:-translate-y-0.5 sm:flex-none sm:px-5"
+                >
+                  <AppIcon name="news" className="h-4 w-4" /> {label(site, "home.hero.newsButton")}
+                </Link>
+              )}
+              {modules.contact && (
+                <Link
+                  href={`/${school.code}/contact`}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-current/50 px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/15 sm:flex-none sm:px-5"
+                >
+                  <AppIcon name="phone" className="h-4 w-4" /> {label(site, "home.hero.contactButton")}
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -114,7 +136,7 @@ async function LatestNews({ site }: { site: Site }) {
       ) : (
         <NewsGrid cols={cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={site.school.code} post={p} labels={statLabels} compact={cols === 4} />
+            <NewsCard key={p.id} schoolCode={site.school.code} post={p} labels={statLabels} compact={cols >= 4} />
           ))}
         </NewsGrid>
       )}

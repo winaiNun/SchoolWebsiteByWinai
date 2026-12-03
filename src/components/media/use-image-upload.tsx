@@ -9,7 +9,18 @@ import { formatBytes, shouldSkipCrop, uploadImage, type UploadedImage } from "./
  * pick -> (crop) -> upload, reusable by any module.
  * Returns `pick()` to open the file chooser and `ui` to render (hidden input + crop dialog).
  */
-export function useImageUpload({ uploadUrl, preset, onUploaded }: { uploadUrl: string; preset: ImagePreset; onUploaded: (img: UploadedImage) => void }) {
+export function useImageUpload({
+  uploadUrl,
+  preset,
+  onUploaded,
+  aspects,
+}: {
+  uploadUrl: string;
+  preset: ImagePreset;
+  onUploaded: (img: UploadedImage) => void;
+  /** restrict the crop shapes (e.g. a slideshow fixes one aspect); defaults to the preset's */
+  aspects?: readonly string[];
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +75,7 @@ export function useImageUpload({ uploadUrl, preset, onUploaded }: { uploadUrl: s
       {file && (
         <ImageCropDialog
           file={file}
-          aspects={IMAGE_PRESETS[preset].aspects}
+          aspects={aspects ?? IMAGE_PRESETS[preset].aspects}
           onCancel={() => setFile(null)}
           onConfirm={(crop) => void send(file, crop)}
           onUnsupported={onUnsupported}

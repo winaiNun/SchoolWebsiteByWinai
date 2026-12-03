@@ -27,4 +27,4 @@
 
 - โหมดมืดคุมด้วย `<html data-theme="dark">` (ไม่ใช่ media query) — ใช้ `dark:` ของ Tailwind ได้ตามปกติ; CSS เขียนเองให้ขึ้นต้นด้วย `[data-theme="dark"]`
 - ข้อความสีเข้ม (`text-blue-700`, `text-red-600` ฯลฯ) ต้องมีคู่ `dark:text-…-400` เสมอ; สีประจำโรงเรียนที่เป็นตัวอักษรใช้ `text-[var(--brand-text,var(--brand))]`
-- ถ้าแก้ CSS แล้วหน้าเว็บไม่เปลี่ยน: Turbopack dev cache ค้าง → หยุด dev server, ลบ `.next/dev`, เปิดใหม่
+- ถ้าแก้ CSS แล้วหน้าเว็บไม่เปลี่ยน: Turbopack dev cache ค้าง → หยุด dev server, ลบ `.next/dev`, เปิดใหม่ · อย่าแก้ไฟล์ด้วย `sed -i` (สร้างไฟล์ใหม่ทับ ตัวเฝ้าไฟล์ของ dev server มองไม่เห็น) ให้เขียนทับเนื้อหาเดิมแทน

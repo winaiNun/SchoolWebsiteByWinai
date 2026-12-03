@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSections } from "@/components/page-sections";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -28,7 +29,7 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
   const { address, phone, email, facebookUrl, mapUrl } = site.settings;
   const empty = !address && !phone && !email && !facebookUrl && !mapUrl;
 
-  return (
+  const main = (
     <div className="mx-auto max-w-3xl">
       <LabelHeading site={site} labelKey="contact.title" as="h1" className="mb-4" />
       {empty ? (
@@ -56,4 +57,5 @@ async function Contact({ params }: { params: PageProps<"/[schoolCode]/contact">[
       )}
     </div>
   );
+  return <PageSections site={site} page="contact" render={(s) => (s.type === "main" ? main : null)} />;
 }

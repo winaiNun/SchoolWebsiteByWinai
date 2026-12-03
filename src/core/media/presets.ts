@@ -14,6 +14,10 @@ export const IMAGE_PRESETS = {
   logo: { label: "โลโก้", maxSide: 512, prefix: "branding/", aspects: ["1/1"], square: true, png: true },
   /** Home page banner photo behind the school name */
   hero: { label: "ภาพปกหน้าแรก", maxSide: 2400, prefix: "branding/hero/", aspects: ["16/9", "3/1"] },
+  /** Slideshow slide (the slideshow picks one aspect) */
+  slide: { label: "ภาพสไลด์", maxSide: 2400, prefix: "slides/", aspects: ["16/9", "21/9", "3/1"] },
+  /** Slideshow picture for phones (portrait) */
+  slideMobile: { label: "ภาพสไลด์สำหรับมือถือ", maxSide: 1200, prefix: "slides/m/", aspects: ["4/5"] },
   /** Heading picture shown instead of the icon (labels) */
   headingIcon: { label: "ภาพหัวข้อ", maxSide: 256, prefix: "labels/icons/", aspects: ["1/1"], square: true, png: true },
   /** Wide banner behind a heading (labels) */
@@ -27,6 +31,8 @@ export type AspectKey = (typeof IMAGE_PRESETS)[ImagePreset]["aspects"][number];
 
 export const ASPECT_LABEL: Record<string, string> = {
   original: "ต้นฉบับ",
+  "21/9": "21:9 กว้างพิเศษ",
+  "4/5": "4:5 แนวตั้ง (มือถือ)",
   "4/1": "4:1 แถบยาว",
   "3/1": "3:1 แถบกว้าง",
   "16/9": "16:9 แนวนอน",

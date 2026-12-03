@@ -1,0 +1,220 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { fillLabel } from "@/core/site/labels";
+import { MOBILE_ASPECT, SLIDE_ASPECTS, type SlideAspect, type SlideView } from "@/core/slideshow/meta";
+import type { SlideshowTexts } from "@/core/site/label";
+
+/**
+ * Accessible carousel (scroll-snap track, so swiping is native on phones).
+ * Layout follows the CONTAINER width (@container), so the back-office preview shows the
+ * phone layout at phone width: below ~42rem the caption moves under the picture.
+ * Autoplay pauses on hover, keyboard focus, hidden tab and "reduce motion".
+ */
+export function Slideshow({
+  slides,
+  aspect,
+  intervalSec,
+  showArrows,
+  showDots,
+  texts,
+  fullBleed = false,
+  className = "",
+  forcePhone,
+}: {
+  slides: SlideView[];
+  aspect: SlideAspect;
+  intervalSec: number;
+  showArrows: boolean;
+  showDots: boolean;
+  texts: SlideshowTexts;
+  fullBleed?: boolean;
+  className?: string;
+  /** back-office preview: behave like a phone whatever the real screen width */
+  forcePhone?: boolean;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [hold, setHold] = useState(false); // hover / focus inside
+  const [reduced, setReduced] = useState(false);
+  const [phoneScreen, setPhone] = useState(false);
+  const phone = forcePhone ?? phoneScreen;
+  const count = slides.length;
+
+  useEffect(() => {
+    const mq = matchMedia("(prefers-reduced-motion: reduce)");
+    const mp = matchMedia("(max-width: 639px)");
+    const sync = () => {
+      setReduced(mq.matches);
+      setPhone(mp.matches);
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    mp.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      mp.removeEventListener("change", sync);
+    };
+  }, []);
+
+  const goTo = useCallback(
+    (i: number) => {
+      const el = track.current;
+      if (!el) return;
+      const next = (i + count) % count;
+      el.scrollTo({ left: next * el.clientWidth, behavior: reduced ? "auto" : "smooth" });
+    },
+    [count, reduced],
+  );
+
+  // Current slide follows the scroll position (swipes, arrows, dots all end up here)
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+  };
+
+  useEffect(() => {
+    if (count < 2 || !playing || hold || reduced) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") goTo(index + 1);
+    }, Math.max(3, intervalSec) * 1000);
+    return () => clearInterval(t);
+  }, [count, playing, hold, reduced, intervalSec, index, goTo]);
+
+  if (count === 0) return null;
+  const ratio = SLIDE_ASPECTS[aspect].css;
+  // picture height as a fraction of the width, for placing arrows/dots over the picture
+  const [w, h] = aspect.split("/").map(Number);
+  const current = slides[Math.min(index, count - 1)];
+  const rh = phone && current.mobileImage ? 5 / 4 : h / w;
+  const roundBtn =
+    "flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white";
+
+  return (
+    <section
+      aria-roledescription="carousel"
+      aria-label={texts.region}
+      className={`slideshow @container relative ${fullBleed ? "full-bleed" : ""} ${className}`}
+      style={{ "--rh": rh } as React.CSSProperties}
+      onMouseEnter={() => setHold(true)}
+      onMouseLeave={() => setHold(false)}
+      onFocus={() => setHold(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setHold(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") goTo(index + 1);
+        if (e.key === "ArrowLeft") goTo(index - 1);
+      }}
+    >
+      <div className={`overflow-hidden ${fullBleed ? "" : "rounded-[calc(var(--radius)*2)]"}`}>
+        <div
+          ref={track}
+          onScroll={onScroll}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-live={playing && !hold ? "off" : "polite"}
+        >
+          {slides.map((s, i) => {
+            const pos = `${s.focusX}% ${s.focusY}%`;
+            const label = fillLabel(texts.of, { n: i + 1, total: count });
+            const external = s.linkUrl ? /^https?:\/\//i.test(s.linkUrl) : false;
+            return (
+              <div
+                key={s.id}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={label}
+                aria-hidden={i !== index}
+                className="relative w-full shrink-0 snap-center snap-always"
+              >
+                <div
+                  className={`slide-media relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${s.mobileImage ? "has-mobile" : ""}`}
+                  style={
+                    {
+                      "--ratio": ratio,
+                      "--ratio-m": MOBILE_ASPECT.replace("/", " / "),
+                      ...(forcePhone !== undefined ? { aspectRatio: forcePhone && s.mobileImage ? MOBILE_ASPECT.replace("/", " / ") : ratio } : {}),
+                    } as React.CSSProperties
+                  }
+                >
+                  <picture>
+                    {s.mobileImage && forcePhone === undefined && <source media="(max-width: 639px)" srcSet={s.mobileImage} />}
+                    <img
+                      src={forcePhone && s.mobileImage ? s.mobileImage : s.image}
+                      alt={s.title ?? ""}
+                      loading={i === 0 ? "eager" : "lazy"}
+                      fetchPriority={i === 0 ? "high" : "auto"}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      style={{ objectPosition: pos }}
+                    />
+                  </picture>
+                  {(s.title || s.caption || s.linkUrl) && (
+                    <div aria-hidden className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/70 via-black/20 to-transparent @2xl:block" />
+                  )}
+                </div>
+                {(s.title || s.caption || s.linkUrl) && (
+                  <div className="bg-[var(--surface)] px-4 py-3 @2xl:absolute @2xl:inset-x-0 @2xl:bottom-0 @2xl:bg-transparent @2xl:px-10 @2xl:pb-12 @2xl:text-white">
+                    <div className={fullBleed ? "mx-auto max-w-[var(--site-max)]" : ""}>
+                      {s.title && <p className="text-lg font-bold leading-snug @2xl:text-3xl @2xl:drop-shadow">{s.title}</p>}
+                      {s.caption && <p className="mt-1 text-sm opacity-80 @2xl:max-w-2xl @2xl:text-base @2xl:opacity-90">{s.caption}</p>}
+                      {s.linkUrl && (
+                        <a
+                          href={s.linkUrl}
+                          tabIndex={i === index ? 0 : -1}
+                          {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                          className="btn-brand mt-3 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold @2xl:bg-white @2xl:text-zinc-900"
+                        >
+                          {s.buttonText || texts.more} <span aria-hidden>→</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {count > 1 && (
+        <>
+          {showArrows && (
+            <>
+              <button type="button" onClick={() => goTo(index - 1)} aria-label={texts.prev} className={`${roundBtn} slide-arrow absolute left-3 hidden @md:flex`}>
+                ‹
+              </button>
+              <button type="button" onClick={() => goTo(index + 1)} aria-label={texts.next} className={`${roundBtn} slide-arrow absolute right-3 hidden @md:flex`}>
+                ›
+              </button>
+            </>
+          )}
+          <div className="slide-controls absolute inset-x-0 flex items-center justify-center gap-2">
+            {showDots &&
+              slides.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-label={fillLabel(texts.of, { n: i + 1, total: count })}
+                  aria-current={i === index}
+                  className={`h-2.5 rounded-full shadow transition-all ${i === index ? "w-6 bg-white" : "w-2.5 bg-white/60 hover:bg-white/90"}`}
+                />
+              ))}
+            {!reduced && (
+              <button
+                type="button"
+                onClick={() => setPlaying((p) => !p)}
+                aria-label={playing ? texts.pause : texts.play}
+                title={playing ? texts.pause : texts.play}
+                className="ml-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-[10px] text-white backdrop-blur hover:bg-black/65"
+              >
+                {playing ? "❚❚" : "▶"}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

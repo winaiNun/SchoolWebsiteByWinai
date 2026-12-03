@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSections } from "@/components/page-sections";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -64,7 +65,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   const from = (page - 1) * size + 1;
   const to = from + posts.length - 1;
 
-  return (
+  const main = (
     <div>
       <LabelHeading
         site={site}
@@ -96,7 +97,7 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
       ) : (
         <NewsGrid cols={grid.cols}>
           {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={schoolCode} post={p} labels={statLabels} compact={grid.cols === 4} />
+            <NewsCard key={p.id} schoolCode={schoolCode} post={p} labels={statLabels} compact={grid.cols >= 4} />
           ))}
         </NewsGrid>
       )}
@@ -104,4 +105,5 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
       <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} texts={commonTexts(site)} />
     </div>
   );
+  return <PageSections site={site} page="news" render={(s) => (s.type === "main" ? main : null)} />;
 }

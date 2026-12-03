@@ -236,3 +236,31 @@ body {
 /* Heading-colour previews in the back office follow the same dark-mode lift as the site */
 .preview-color { color: var(--c); }
 [data-theme="dark"] .preview-color { color: color-mix(in srgb, var(--c) 55%, white); }
+
+/* ---- Content width (settings → หน้าตาเว็บไซต์) and full-bleed sections ---- */
+.site { --site-max: 72rem; --main-pt: 1.5rem; }
+.site.width-wide { --site-max: 88rem; }
+.site.width-full { --site-max: 100%; }
+@media (min-width: 640px) { .site { --main-pt: 2rem; } }
+.site-main { padding-top: var(--main-pt); }
+/* a section that spans the whole screen width while the page stays in its container */
+.full-bleed { width: 100vw; margin-left: calc(50% - 50vw); border-radius: 0 !important; }
+/* the first full-bleed section touches the header */
+.site-main > .page-sections > .full-bleed:first-child { margin-top: calc(-1 * var(--main-pt)); }
+
+/* ---- Slideshow (src/components/slideshow/slideshow.tsx) ---- */
+.slideshow { --slide-max-h: min(75vh, 900px); }
+.slideshow .slide-media { width: 100%; aspect-ratio: var(--ratio); max-height: var(--slide-max-h); }
+@media (max-width: 639px) { .slideshow .slide-media.has-mobile { aspect-ratio: var(--ratio-m); } }
+/* arrows/dots sit over the picture even when the caption is under it (100cqw = slideshow width) */
+.slideshow .slide-arrow { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) / 2); transform: translateY(-50%); }
+.slideshow .slide-controls { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) - 2.25rem); }
+
+/* Hero with a photo on phones: the text panel below the photo carries the brand colour */
+@media (max-width: 639px) {
+  .site-hero.has-photo { background: transparent; }
+  .site-hero.has-photo .hero-body {
+    color: var(--brand-fg);
+    background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+  }
+}

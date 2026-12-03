@@ -3,10 +3,12 @@
 import { useActionState, useState } from "react";
 import { saveSettings, type SettingsState } from "./actions";
 import { THEMES, type ThemeKey } from "@/core/site/themes";
-import { SECTIONS, type HomeSection } from "@/core/site/sections";
+import type { PageSections } from "@/core/site/sections";
+import { PageSectionsEditor } from "./page-sections-editor";
+import { FocalPointPicker } from "@/components/media/focal-point-picker";
 import { FONTS, type FontKey } from "@/core/site/fonts-meta";
 import { ImageField } from "@/components/media/image-field";
-import { COL_OPTIONS, ROW_OPTIONS, type GridSize, type SiteLayout } from "@/core/site/layout";
+import { COL_OPTIONS, ROW_OPTIONS, SITE_WIDTHS, type GridSize, type SiteLayout, type SiteWidth } from "@/core/site/layout";
 import { FOOTER_LINKS_MAX, type FooterLink } from "@/core/site/footer-links";
 
 const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -23,28 +25,34 @@ type Values = {
   facebookUrl: string | null;
   mapUrl: string | null;
   appShortName: string | null;
-  homeSections: HomeSection[];
+  pageSections: PageSections;
   layout: SiteLayout;
   logo: { key: string; url: string } | null;
   hero: { key: string; url: string } | null;
   footerLinks: FooterLink[];
 };
 
-export function SettingsForm({ schoolCode, values }: { schoolCode: string; values: Values }) {
+export function SettingsForm({
+  schoolCode,
+  values,
+  slideshows,
+  modules,
+}: {
+  schoolCode: string;
+  values: Values;
+  slideshows: { id: string; name: string }[];
+  modules: Record<string, boolean>;
+}) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
-  const [sections, setSections] = useState(values.homeSections);
   const [color, setColor] = useState(values.primaryColor);
-
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...sections];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    setSections(next);
-  };
+  const [hero, setHero] = useState(values.hero);
+  const [focus, setFocus] = useState(values.layout.heroFocus);
 
   return (
     <form action={action} className="flex flex-col gap-6">
       <input type="hidden" name="schoolCode" value={schoolCode} />
-      <input type="hidden" name="homeSections" value={JSON.stringify(sections)} />
+      <input type="hidden" name="heroFocusX" value={focus.x} />
+      <input type="hidden" name="heroFocusY" value={focus.y} />
 
       <Section title="หน้าตาเว็บไซต์">
         <div className="grid gap-2 sm:grid-cols-3">
@@ -72,6 +80,20 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
             ))}
           </div>
         </div>
+        <div className="flex flex-col gap-2 text-sm">
+          <span>ความกว้างของเนื้อหา (บนคอมพิวเตอร์)</span>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(SITE_WIDTHS) as SiteWidth[]).map((k) => (
+              <label key={k} className="flex cursor-pointer gap-2 rounded-lg border border-zinc-200 p-3 has-[:checked]:border-blue-600 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 dark:border-zinc-700">
+                <input type="radio" name="siteWidth" value={k} defaultChecked={values.layout.width === k} className="mt-1" />
+                <span>
+                  <span className="block font-medium">{SITE_WIDTHS[k].label}</span>
+                  <span className="block text-xs text-zinc-500">{SITE_WIDTHS[k].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
         <label className="flex items-center gap-3 text-sm">
           สีประจำโรงเรียน
           <input type="color" name="primaryColor" value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 cursor-pointer rounded border border-zinc-300" />
@@ -94,8 +116,14 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           uploadUrl={`/${schoolCode}/manage/upload`}
           preset="hero"
           initial={values.hero}
+          value={hero}
+          onChange={(v) => {
+            setHero(v);
+            setFocus({ x: 50, y: 50 });
+          }}
           previewClassName="aspect-[3/1] w-full max-w-md object-cover"
         />
+        {hero && <FocalPointPicker src={hero.url} value={focus} onChange={setFocus} />}
       </Section>
 
       <Section title="การแสดงผลข่าว (คอลัมน์ × แถว)">
@@ -103,26 +131,11 @@ export function SettingsForm({ schoolCode, values }: { schoolCode: string; value
           <GridChooser label="ข่าวล่าสุดบนหน้าแรก" prefix="homeNews" value={values.layout.homeNews} rows={ROW_OPTIONS.homeNews} />
           <GridChooser label="หน้าข่าวสารทั้งหมด (ต่อหน้า)" prefix="newsArchive" value={values.layout.newsArchive} rows={ROW_OPTIONS.newsArchive} />
         </div>
-        <p className="text-xs text-zinc-500">บนมือถือแสดง 1 คอลัมน์ แท็บเล็ต 2 คอลัมน์ จอคอมตามที่เลือก</p>
+        <p className="text-xs text-zinc-500">บนมือถือแสดง 1 คอลัมน์ แท็บเล็ต 2 คอลัมน์ จอคอมตามที่เลือก · 5–6 คอลัมน์เหมาะกับความกว้าง “กว้าง” หรือ “เต็มจอ” (จอเล็กกว่าจะแสดง 4)</p>
       </Section>
 
-      <Section title="ส่วนต่าง ๆ ของหน้าแรก (เรียงจากบนลงล่าง)">
-        <ul className="flex flex-col gap-1">
-          {sections.map((s, i) => (
-            <li key={s.type} className="flex items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-700">
-              <input
-                type="checkbox"
-                checked={s.enabled}
-                onChange={(e) => setSections(sections.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))}
-                aria-label={`แสดง ${SECTIONS[s.type].label}`}
-              />
-              <span className="flex-1">{SECTIONS[s.type].label}</span>
-              <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded px-2 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800" aria-label="เลื่อนขึ้น">↑</button>
-              <button type="button" disabled={i === sections.length - 1} onClick={() => move(i, 1)} className="rounded px-2 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800" aria-label="เลื่อนลง">↓</button>
-            </li>
-          ))}
-        </ul>
-        <p className="text-xs text-zinc-500">ส่วนของระบบย่อยที่ปิดอยู่จะไม่แสดงแม้เลือกไว้ (ตัวลากวางเต็มรูปแบบจะมาในระยะ 5)</p>
+      <Section title="ส่วนต่าง ๆ ของแต่ละหน้า (เรียงจากบนลงล่าง)">
+        <PageSectionsEditor schoolCode={schoolCode} initial={values.pageSections} slideshows={slideshows} modules={modules} />
       </Section>
 
       <Section title="เกี่ยวกับโรงเรียน">

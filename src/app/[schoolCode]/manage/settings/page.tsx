@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
+import { tenantDb } from "@/core/tenant/db";
 import { mediaUrl } from "@/core/site/urls";
 import { SettingsForm } from "./settings-form";
 
@@ -21,6 +22,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   const site = await getSite(schoolCode);
   if (!site) notFound();
   const { logoKey, heroImageKey, ...rest } = site.settings;
+  const slideshows = await tenantDb(site.school.id).slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
 
   return (
     <div className="max-w-3xl">
@@ -36,7 +38,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
         </span>
         <AppIcon name="next" className="h-5 w-5 shrink-0 opacity-60" />
       </Link>
-      <SettingsForm schoolCode={schoolCode} values={{
+      <SettingsForm schoolCode={schoolCode} slideshows={slideshows} modules={site.modules} values={{
           ...rest,
           logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null,
           hero: heroImageKey ? { key: heroImageKey, url: mediaUrl(schoolCode, heroImageKey) } : null,

@@ -6,7 +6,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
 import { normalizeLayout } from "@/core/site/layout";
-import { normalizeSections } from "@/core/site/sections";
+import { normalizePageSections, referencedSlideshowIds } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
 import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 
@@ -36,11 +36,17 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   if (facebookRaw && !url(facebookRaw)) return { error: "ลิงก์ Facebook ต้องขึ้นต้นด้วย https://" };
   if (mapRaw && !url(mapRaw)) return { error: "ลิงก์แผนที่ต้องขึ้นต้นด้วย https://" };
 
-  let sections;
+  let pageSections;
   try {
-    sections = normalizeSections(JSON.parse(String(form.get("homeSections") ?? "[]")));
+    pageSections = normalizePageSections(JSON.parse(String(form.get("pageSections") ?? "{}")));
   } catch {
-    return { error: "ลำดับส่วนหน้าแรกไม่ถูกต้อง" };
+    return { error: "ลำดับส่วนของหน้าไม่ถูกต้อง" };
+  }
+  // slideshows must belong to this school (RLS hides others, so a foreign id simply isn't found)
+  const wanted = referencedSlideshowIds(pageSections);
+  if (wanted.length) {
+    const found = await tdb.slideshow.count({ where: { id: { in: wanted } } });
+    if (found !== wanted.length) return { error: "ชุดสไลด์ที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่" };
   }
 
   const current = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id } });
@@ -75,10 +81,12 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     facebookUrl: url(facebookRaw),
     mapUrl: url(mapRaw),
     appShortName: text(form, "appShortName", 30),
-    homeSections: sections,
+    pageSections,
     layout: normalizeLayout({
+      width: String(form.get("siteWidth") ?? "standard"),
       homeNews: { cols: Number(form.get("homeNewsCols")), rows: Number(form.get("homeNewsRows")) },
       newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
+      heroFocus: { x: Number(form.get("heroFocusX") ?? 50), y: Number(form.get("heroFocusY") ?? 50) },
     }),
     logoKey,
     heroImageKey,

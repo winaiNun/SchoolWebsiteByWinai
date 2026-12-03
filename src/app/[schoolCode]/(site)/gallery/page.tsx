@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageSections } from "@/components/page-sections";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
@@ -36,7 +37,7 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
   if (page > totalPages) redirect(hrefFor(totalPages));
   const albums = await getPublishedAlbums(site.school.id, ALBUM_PAGE_SIZE, (page - 1) * ALBUM_PAGE_SIZE);
 
-  return (
+  const main = (
     <div>
       <LabelHeading
         site={site}
@@ -57,4 +58,5 @@ async function Gallery({ params, searchParams }: PageProps<"/[schoolCode]/galler
       <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} texts={commonTexts(site)} />
     </div>
   );
+  return <PageSections site={site} page="gallery" render={(s) => (s.type === "main" ? main : null)} />;
 }

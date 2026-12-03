@@ -1,0 +1,48 @@
+import "server-only";
+import { tenantDb } from "@/core/tenant/db";
+import { mediaUrl } from "@/core/site/urls";
+import { isSlideAspect, type SlideAspect, type SlideView } from "./meta";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** A slideshow with only the slides that are live right now (null when none). */
+export async function getLiveSlideshow(schoolId: string, schoolCode: string, slideshowId: string) {
+  if (!UUID.test(slideshowId)) return null;
+  const now = new Date();
+  const show = await tenantDb(schoolId).slideshow.findFirst({
+    where: { id: slideshowId },
+    select: {
+      aspect: true,
+      intervalSec: true,
+      showArrows: true,
+      showDots: true,
+      slides: {
+        where: {
+          enabled: true,
+          OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+          AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
+        },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
+  });
+  if (!show || show.slides.length === 0) return null;
+  const slides: SlideView[] = show.slides.map((s) => ({
+    id: s.id,
+    image: mediaUrl(schoolCode, s.imageKey),
+    mobileImage: s.mobileImageKey ? mediaUrl(schoolCode, s.mobileImageKey) : null,
+    focusX: s.focusX,
+    focusY: s.focusY,
+    title: s.title,
+    caption: s.caption,
+    linkUrl: s.linkUrl,
+    buttonText: s.buttonText,
+  }));
+  return {
+    aspect: (isSlideAspect(show.aspect) ? show.aspect : "16/9") as SlideAspect,
+    intervalSec: show.intervalSec,
+    showArrows: show.showArrows,
+    showDots: show.showDots,
+    slides,
+  };
+}

@@ -1,0 +1,74 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireSchoolMember } from "@/core/auth/session";
+import { tenantDb } from "@/core/tenant/db";
+import { getSite } from "@/core/site/data";
+import { mediaUrl } from "@/core/site/urls";
+import { toBangkokLocal } from "@/core/thai-date";
+import { slideshowTexts } from "@/core/site/label";
+import { isSlideAspect } from "@/core/slideshow/meta";
+import { contrastText } from "@/core/site/themes";
+import { SlideshowEditor, type EditorSlide } from "./editor";
+
+export default function SlideshowPage({ params }: PageProps<"/[schoolCode]/manage/slideshows/[slideshowId]">) {
+  return (
+    <Suspense fallback={<p>กำลังโหลด…</p>}>
+      <Editor params={params} />
+    </Suspense>
+  );
+}
+
+async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slideshows/[slideshowId]">["params"] }) {
+  const { schoolCode, slideshowId } = await params;
+  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  if (!/^[0-9a-f-]{36}$/i.test(slideshowId)) notFound();
+  const site = await getSite(schoolCode);
+  const show = await tenantDb(school.id).slideshow.findFirst({
+    where: { id: slideshowId },
+    include: { slides: { orderBy: { sortOrder: "asc" } } },
+  });
+  if (!site || !show) notFound();
+
+  const slides: EditorSlide[] = show.slides.map((s) => ({
+    id: s.id,
+    imageKey: s.imageKey,
+    image: mediaUrl(schoolCode, s.imageKey),
+    mobileImageKey: s.mobileImageKey,
+    mobileImage: s.mobileImageKey ? mediaUrl(schoolCode, s.mobileImageKey) : null,
+    focusX: s.focusX,
+    focusY: s.focusY,
+    title: s.title,
+    caption: s.caption,
+    linkUrl: s.linkUrl,
+    buttonText: s.buttonText,
+    startsAt: s.startsAt ? toBangkokLocal(s.startsAt) : null,
+    endsAt: s.endsAt ? toBangkokLocal(s.endsAt) : null,
+    startsAtMs: s.startsAt?.getTime() ?? null,
+    endsAtMs: s.endsAt?.getTime() ?? null,
+    enabled: s.enabled,
+  }));
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-4">
+      <Link href={`/${schoolCode}/manage/slideshows`} className="text-sm text-blue-700 hover:underline dark:text-blue-400">
+        ← ชุดสไลด์ทั้งหมด
+      </Link>
+      <SlideshowEditor
+        schoolCode={schoolCode}
+        show={{
+          id: show.id,
+          name: show.name,
+          aspect: isSlideAspect(show.aspect) ? show.aspect : "16/9",
+          intervalSec: show.intervalSec,
+          showArrows: show.showArrows,
+          showDots: show.showDots,
+        }}
+        slides={slides}
+        texts={slideshowTexts(site)}
+        brandColor={site.settings.primaryColor}
+        brandFg={contrastText(site.settings.primaryColor)}
+      />
+    </div>
+  );
+}

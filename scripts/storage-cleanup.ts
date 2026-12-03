@@ -12,7 +12,7 @@ import { Client } from "pg";
 import { createS3Client } from "../src/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
-const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/"];
+const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/", "slides/"];
 const ageArg = process.argv.find((a) => a.startsWith("--min-age-hours="));
 const MIN_AGE_MS = (ageArg ? Number(ageArg.split("=")[1]) : 24) * 60 * 60 * 1000;
 
@@ -74,10 +74,18 @@ async function referencedKeys(pg: Client, schoolId: string) {
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
+  const slides = await pg.query<{ image_key: string; mobile_image_key: string | null }>(
+    "SELECT image_key, mobile_image_key FROM slides WHERE school_id = $1",
+    [schoolId],
+  );
   const albums = await pg.query<{ cover_key: string | null }>("SELECT cover_key FROM albums WHERE school_id = $1", [schoolId]);
   const exact = new Set<string>();
   for (const r of posts.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of photos.rows) exact.add(r.key);
+  for (const r of slides.rows) {
+    exact.add(r.image_key);
+    if (r.mobile_image_key) exact.add(r.mobile_image_key);
+  }
   for (const r of albums.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of settings.rows) {
     if (r.logo_key) exact.add(r.logo_key);

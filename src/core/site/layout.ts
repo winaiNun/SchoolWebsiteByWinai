@@ -1,17 +1,27 @@
 /**
- * Per-school grid sizes for news lists (client-safe). Becomes part of the section
- * registry later (PLAN §7.4); for now: home "latest news" and the news archive.
+ * Per-school layout choices (client-safe): content width, news grid sizes and the
+ * hero photo's focal point. Stored in school_settings.layout (JSON, no migration needed).
  */
-export type GridCols = 2 | 3 | 4;
+export type GridCols = 2 | 3 | 4 | 5 | 6;
 export type GridSize = { cols: GridCols; rows: number };
-export type SiteLayout = { homeNews: GridSize; newsArchive: GridSize };
+export type SiteWidth = "standard" | "wide" | "full";
+export type FocalPoint = { x: number; y: number };
+export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint };
 
-export const LAYOUT_DEFAULTS: SiteLayout = {
-  homeNews: { cols: 4, rows: 2 },
-  newsArchive: { cols: 4, rows: 4 },
+export const SITE_WIDTHS: Record<SiteWidth, { label: string; hint: string }> = {
+  standard: { label: "มาตรฐาน", hint: "กว้างสุดประมาณ 1150px · อ่านสบายที่สุด" },
+  wide: { label: "กว้าง", hint: "ประมาณ 1400px · เห็นการ์ดต่อแถวมากขึ้น" },
+  full: { label: "เต็มจอ", hint: "เต็มความกว้างจอ (ย่อหน้าข้อความยังคุมความยาวบรรทัด)" },
 };
 
-export const COL_OPTIONS: GridCols[] = [2, 3, 4];
+export const LAYOUT_DEFAULTS: SiteLayout = {
+  width: "standard",
+  homeNews: { cols: 4, rows: 2 },
+  newsArchive: { cols: 4, rows: 4 },
+  heroFocus: { x: 50, y: 50 },
+};
+
+export const COL_OPTIONS: GridCols[] = [2, 3, 4, 5, 6];
 export const ROW_OPTIONS = { homeNews: [1, 2, 3, 4], newsArchive: [2, 3, 4, 5, 6] } as const;
 
 function grid(v: unknown, def: GridSize, rows: readonly number[]): GridSize {
@@ -21,11 +31,20 @@ function grid(v: unknown, def: GridSize, rows: readonly number[]): GridSize {
   return { cols, rows: r };
 }
 
+/** Focal point in percent (0–100), defaults to the centre. */
+export function normalizeFocus(v: unknown): FocalPoint {
+  const o = (v ?? {}) as Partial<FocalPoint>;
+  const clamp = (n: unknown) => (Number.isFinite(Number(n)) ? Math.min(100, Math.max(0, Math.round(Number(n)))) : 50);
+  return { x: clamp(o.x), y: clamp(o.y) };
+}
+
 export function normalizeLayout(v: unknown): SiteLayout {
   const o = (v ?? {}) as Partial<Record<keyof SiteLayout, unknown>>;
   return {
+    width: o.width === "wide" || o.width === "full" ? o.width : "standard",
     homeNews: grid(o.homeNews, LAYOUT_DEFAULTS.homeNews, ROW_OPTIONS.homeNews),
     newsArchive: grid(o.newsArchive, LAYOUT_DEFAULTS.newsArchive, ROW_OPTIONS.newsArchive),
+    heroFocus: normalizeFocus(o.heroFocus),
   };
 }
 
@@ -34,6 +53,11 @@ export const GRID_CLASS: Record<GridCols, string> = {
   2: "grid-cols-1 sm:grid-cols-2",
   3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
   4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  5: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5",
+  6: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6",
 };
 
 export const pageSize = (g: GridSize) => g.cols * g.rows;
+
+/** CSS object-position for a focal point. */
+export const focusPosition = (f: FocalPoint) => `${f.x}% ${f.y}%`;

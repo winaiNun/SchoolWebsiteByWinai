@@ -60,3 +60,17 @@ export function themeTexts(site: Site) {
     system: label(site, "theme.system"),
   };
 }
+
+/** Texts for the slideshow carousel (placeholders {n}/{total} kept). */
+export function slideshowTexts(site: Site) {
+  return {
+    region: label(site, "common.slideRegion"),
+    prev: label(site, "common.slidePrev"),
+    next: label(site, "common.slideNext"),
+    pause: label(site, "common.slidePause"),
+    play: label(site, "common.slidePlay"),
+    of: label(site, "common.slideOf"),
+    more: label(site, "common.slideMore"),
+  };
+}
+export type SlideshowTexts = ReturnType<typeof slideshowTexts>;

@@ -1,0 +1,381 @@
+"use client";
+
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { MAX_SLIDES, SLIDE_ASPECTS, SLIDE_INTERVALS, SLIDE_TEXT_MAX, type SlideAspect, type SlideView } from "@/core/slideshow/meta";
+import type { SlideshowTexts } from "@/core/site/label";
+import { mediaUrl } from "@/core/site/urls";
+import { Slideshow } from "@/components/slideshow/slideshow";
+import { ImageField } from "@/components/media/image-field";
+import { FocalPointPicker } from "@/components/media/focal-point-picker";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
+import { AppIcon } from "@/components/icons/registry";
+import { deleteSlide, deleteSlideshow, reorderSlides, saveSlide, saveSlideshow, toggleSlide, type SlideshowState } from "../actions";
+
+export type EditorSlide = {
+  id: string;
+  imageKey: string;
+  image: string;
+  mobileImageKey: string | null;
+  mobileImage: string | null;
+  focusX: number;
+  focusY: number;
+  title: string | null;
+  caption: string | null;
+  linkUrl: string | null;
+  buttonText: string | null;
+  /** Bangkok local "YYYY-MM-DDTHH:mm" for the date pickers */
+  startsAt: string | null;
+  endsAt: string | null;
+  startsAtMs: number | null;
+  endsAtMs: number | null;
+  enabled: boolean;
+};
+type Show = { id: string; name: string; aspect: SlideAspect; intervalSec: number; showArrows: boolean; showDots: boolean };
+
+const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
+const card = "rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
+
+function status(s: EditorSlide, now: number): { text: string; cls: string } {
+  if (!s.enabled) return { text: "ปิดอยู่", cls: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" };
+  if (s.startsAtMs && s.startsAtMs > now) return { text: "ยังไม่ถึงเวลา", cls: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200" };
+  if (s.endsAtMs && s.endsAtMs <= now) return { text: "หมดเวลาแล้ว", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200" };
+  return { text: "แสดงอยู่", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" };
+}
+
+export function SlideshowEditor({
+  schoolCode,
+  show,
+  slides,
+  texts,
+  brandColor,
+  brandFg,
+}: {
+  schoolCode: string;
+  show: Show;
+  slides: EditorSlide[];
+  texts: SlideshowTexts;
+  brandColor: string;
+  brandFg: string;
+}) {
+  const router = useRouter();
+  const [now] = useState(() => Date.now());
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [aspect, setAspect] = useState<SlideAspect>(show.aspect);
+  const [pending, start] = useTransition();
+  const [settings, saveSettings, savingSettings] = useActionState<SlideshowState, FormData>(saveSlideshow, {});
+
+  const live = slides.filter((s) => status(s, now).text === "แสดงอยู่");
+  const preview: SlideView[] = live.map((s) => ({
+    id: s.id,
+    image: s.image,
+    mobileImage: s.mobileImage,
+    focusX: s.focusX,
+    focusY: s.focusY,
+    title: s.title,
+    caption: s.caption,
+    linkUrl: s.linkUrl,
+    buttonText: s.buttonText,
+  }));
+  const move = (i: number, d: -1 | 1) => {
+    const ids = slides.map((s) => s.id);
+    [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+    start(async () => {
+      await reorderSlides(schoolCode, show.id, ids);
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Settings */}
+      <form action={saveSettings} className={`${card} flex flex-col gap-4`}>
+        <input type="hidden" name="schoolCode" value={schoolCode} />
+        <input type="hidden" name="slideshowId" value={show.id} />
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
+            ชื่อชุดสไลด์
+            <input name="name" defaultValue={show.name} required maxLength={80} className={field} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            เปลี่ยนสไลด์ทุก
+            <select name="intervalSec" defaultValue={show.intervalSec} className={field}>
+              {SLIDE_INTERVALS.map((n) => (
+                <option key={n} value={n}>
+                  {n} วินาที
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="mb-1">สัดส่วนภาพของชุดนี้</legend>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(SLIDE_ASPECTS) as SlideAspect[]).map((a) => (
+              <label key={a} className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 has-[:checked]:border-blue-600 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 dark:border-zinc-700">
+                <input type="radio" name="aspect" value={a} checked={aspect === a} onChange={() => setAspect(a)} />
+                <span className="inline-block h-4 rounded-sm bg-zinc-300 dark:bg-zinc-600" style={{ aspectRatio: SLIDE_ASPECTS[a].css }} aria-hidden />
+                {SLIDE_ASPECTS[a].label}
+              </label>
+            ))}
+          </div>
+          {aspect !== show.aspect && slides.length > 0 && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">ภาพเดิมถูกครอปไว้ที่ {SLIDE_ASPECTS[show.aspect].label} — เปลี่ยนแล้วระบบจะตัดภาพให้พอดีตามจุดสำคัญ แนะนำอัปโหลดภาพใหม่ให้ตรงสัดส่วน</p>
+          )}
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="showArrows" defaultChecked={show.showArrows} /> แสดงลูกศรซ้าย/ขวา
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="showDots" defaultChecked={show.showDots} /> แสดงจุดบอกตำแหน่ง
+          </label>
+          <span className="flex-1" />
+          <button disabled={savingSettings} className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+            {savingSettings ? "กำลังบันทึก…" : "บันทึกการตั้งค่า"}
+          </button>
+        </div>
+        {settings.error && <p className="text-sm text-red-600 dark:text-red-400">{settings.error}</p>}
+        {settings.ok && <p className="text-sm text-green-700 dark:text-green-400">{settings.ok}</p>}
+      </form>
+
+      {/* Live preview */}
+      <section className={card}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">ตัวอย่างที่ผู้เข้าชมเห็นตอนนี้ ({live.length} สไลด์)</h2>
+          <div role="radiogroup" aria-label="ขนาดจอตัวอย่าง" className="inline-flex rounded-full bg-zinc-100 p-0.5 text-sm dark:bg-zinc-800">
+            {(["desktop", "phone"] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={device === d}
+                onClick={() => setDevice(d)}
+                className={`rounded-full px-3 py-1 ${device === d ? "bg-white shadow dark:bg-zinc-700" : "opacity-70"}`}
+              >
+                {d === "desktop" ? "คอมพิวเตอร์" : "มือถือ"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {preview.length ? (
+          <div
+            className={`site mx-auto ${device === "phone" ? "max-w-[375px]" : ""}`}
+            style={{ "--surface": "transparent", "--brand": brandColor, "--brand-fg": brandFg } as React.CSSProperties}
+          >
+            <Slideshow
+              key={`${device}-${aspect}`}
+              slides={preview}
+              aspect={aspect}
+              intervalSec={show.intervalSec}
+              showArrows={show.showArrows}
+              showDots={show.showDots}
+              texts={texts}
+              forcePhone={device === "phone"}
+            />
+          </div>
+        ) : (
+          <p className="rounded-xl bg-zinc-50 px-4 py-8 text-center text-sm text-zinc-500 dark:bg-zinc-950">ยังไม่มีสไลด์ที่แสดงอยู่ — เพิ่มสไลด์ด้านล่าง</p>
+        )}
+      </section>
+
+      {/* Slides */}
+      <section className={card}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">
+            สไลด์ ({slides.length}/{MAX_SLIDES})
+          </h2>
+          {slides.length < MAX_SLIDES && editing !== "new" && (
+            <button type="button" onClick={() => setEditing("new")} className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800">
+              + เพิ่มสไลด์
+            </button>
+          )}
+        </div>
+
+        {editing === "new" && <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} onDone={() => setEditing(null)} />}
+
+        <ol className={`flex flex-col gap-2 ${pending ? "opacity-60" : ""}`}>
+          {slides.map((s, i) => {
+            const st = status(s, now);
+            return (
+              <li key={s.id} className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center gap-3 p-2.5">
+                  <span className="w-6 text-center text-sm text-zinc-400">{i + 1}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- our media */}
+                  <img src={s.image} alt="" className="h-14 w-24 shrink-0 rounded-md object-cover" style={{ objectPosition: `${s.focusX}% ${s.focusY}%` }} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{s.title || <span className="text-zinc-400">(ไม่มีหัวข้อ)</span>}</p>
+                    <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span className={`rounded-full px-2 py-0.5 ${st.cls}`}>{st.text}</span>
+                      {s.mobileImage && <span>มีภาพมือถือ</span>}
+                      {s.linkUrl && <span>มีลิงก์</span>}
+                      {(s.startsAt || s.endsAt) && <span>ตั้งช่วงวันแสดง</span>}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button type="button" disabled={i === 0 || pending} onClick={() => move(i, -1)} className="rounded px-2 py-1 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800" aria-label="เลื่อนขึ้น">
+                      ↑
+                    </button>
+                    <button type="button" disabled={i === slides.length - 1 || pending} onClick={() => move(i, 1)} className="rounded px-2 py-1 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800" aria-label="เลื่อนลง">
+                      ↓
+                    </button>
+                    <label className="flex items-center gap-1 px-2 text-xs" title="เปิด/ปิดการแสดงสไลด์นี้">
+                      <input
+                        type="checkbox"
+                        checked={s.enabled}
+                        disabled={pending}
+                        onChange={(e) =>
+                          start(async () => {
+                            await toggleSlide(schoolCode, s.id, e.target.checked);
+                            router.refresh();
+                          })
+                        }
+                      />
+                      แสดง
+                    </label>
+                    <button type="button" onClick={() => setEditing(editing === s.id ? null : s.id)} className="rounded-md border border-zinc-300 px-2.5 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                      แก้ไข
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => {
+                        if (!confirm("ลบสไลด์นี้? ภาพจะถูกลบด้วยและกู้คืนไม่ได้")) return;
+                        start(async () => {
+                          await deleteSlide(schoolCode, s.id);
+                          router.refresh();
+                        });
+                      }}
+                      className="rounded-md px-2.5 py-1 text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+                    >
+                      ลบ
+                    </button>
+                  </div>
+                </div>
+                {editing === s.id && (
+                  <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+                    <SlideForm schoolCode={schoolCode} showId={show.id} aspect={aspect} slide={s} onDone={() => setEditing(null)} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            if (!confirm(`ลบชุดสไลด์ "${show.name}" และสไลด์ทั้งหมดในชุด? กู้คืนไม่ได้`)) return;
+            start(() => deleteSlideshow(schoolCode, show.id));
+          }}
+          className="rounded-md px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+        >
+          ลบชุดสไลด์นี้
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SlideForm({ schoolCode, showId, aspect, slide, onDone }: { schoolCode: string; showId: string; aspect: SlideAspect; slide?: EditorSlide; onDone: () => void }) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState<SlideshowState, FormData>(saveSlide, {});
+  const [image, setImage] = useState(slide ? { key: slide.imageKey, url: slide.image } : null);
+  const [mobile, setMobile] = useState(slide?.mobileImageKey ? { key: slide.mobileImageKey, url: mediaUrl(schoolCode, slide.mobileImageKey) } : null);
+  const [focus, setFocus] = useState({ x: slide?.focusX ?? 50, y: slide?.focusY ?? 50 });
+  const [link, setLink] = useState(slide?.linkUrl ?? "");
+
+  useEffect(() => {
+    if (state.ok) {
+      onDone();
+      router.refresh();
+    }
+  }, [state, onDone, router]);
+
+  return (
+    <form action={action} className="mb-3 flex flex-col gap-4 rounded-xl bg-zinc-50 p-4 dark:bg-zinc-950">
+      <input type="hidden" name="schoolCode" value={schoolCode} />
+      <input type="hidden" name="slideshowId" value={showId} />
+      {slide && <input type="hidden" name="slideId" value={slide.id} />}
+      <input type="hidden" name="imageKey" value={image?.key ?? ""} />
+      <input type="hidden" name="mobileImageKey" value={mobile?.key ?? ""} />
+      <input type="hidden" name="focusX" value={focus.x} />
+      <input type="hidden" name="focusY" value={focus.y} />
+
+      <p className="text-sm font-semibold">{slide ? "แก้ไขสไลด์" : "เพิ่มสไลด์ใหม่"}</p>
+      <ImageField
+        name=""
+        label={`ภาพสไลด์ (${SLIDE_ASPECTS[aspect].label})`}
+        hint="ระบบครอปตามสัดส่วนของชุดนี้ · ย่อเป็น WebP อัตโนมัติ · ถ้ามีภาพนักเรียน ควรได้รับความยินยอมก่อนเผยแพร่ (PDPA)"
+        uploadUrl={`/${schoolCode}/manage/upload`}
+        preset="slide"
+        aspects={[aspect]}
+        initial={image}
+        value={image}
+        onChange={(v) => {
+          setImage(v);
+          setFocus({ x: 50, y: 50 });
+        }}
+        previewClassName="w-full max-w-md object-cover"
+      />
+      {image && <FocalPointPicker src={image.url} value={focus} onChange={setFocus} wideAspect={SLIDE_ASPECTS[aspect].css} />}
+      <ImageField
+        name=""
+        label="ภาพสำหรับมือถือ (ไม่บังคับ · แนวตั้ง 4:5)"
+        hint="ใช้เมื่อภาพแนวนอนมีตัวหนังสือเล็กจนมือถืออ่านไม่ออก · ไม่ใส่ = ใช้ภาพหลักตัดตามจุดสำคัญ"
+        uploadUrl={`/${schoolCode}/manage/upload`}
+        preset="slideMobile"
+        initial={mobile}
+        value={mobile}
+        onChange={setMobile}
+        previewClassName="h-40 w-32 object-cover"
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm">
+          หัวข้อบนสไลด์ (ไม่บังคับ)
+          <input name="title" defaultValue={slide?.title ?? ""} maxLength={SLIDE_TEXT_MAX.title} className={field} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          คำบรรยาย (ไม่บังคับ)
+          <input name="caption" defaultValue={slide?.caption ?? ""} maxLength={SLIDE_TEXT_MAX.caption} className={field} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          ลิงก์เมื่อกดปุ่ม (ไม่บังคับ)
+          <input name="linkUrl" value={link} onChange={(e) => setLink(e.target.value)} placeholder={`https://… หรือ /${schoolCode}/news`} className={field} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          ข้อความปุ่ม
+          <input name="buttonText" defaultValue={slide?.buttonText ?? ""} maxLength={SLIDE_TEXT_MAX.buttonText} disabled={!link.trim()} placeholder="ดูรายละเอียด" className={`${field} disabled:opacity-50`} />
+        </label>
+        <div className="flex flex-col gap-1 text-sm">
+          เริ่มแสดง (ไม่บังคับ)
+          <ThaiDatePicker name="startsAt" value={slide?.startsAt ?? undefined} withTime placeholder="แสดงทันที" />
+        </div>
+        <div className="flex flex-col gap-1 text-sm">
+          หยุดแสดง (ไม่บังคับ)
+          <ThaiDatePicker name="endsAt" value={slide?.endsAt ?? undefined} withTime placeholder="แสดงไปเรื่อย ๆ" />
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" defaultChecked={slide?.enabled ?? true} /> แสดงสไลด์นี้
+      </label>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={pending || !image} className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
+          {pending ? "กำลังบันทึก…" : slide ? "บันทึกสไลด์" : "เพิ่มสไลด์"}
+        </button>
+        <button type="button" onClick={onDone} className="rounded-md px-4 py-2 text-sm hover:bg-zinc-200 dark:hover:bg-zinc-800">
+          ยกเลิก
+        </button>
+        {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+      </div>
+      <p className="flex items-center gap-1 text-xs text-zinc-500">
+        <AppIcon name="alert" className="h-3.5 w-3.5" /> หมดช่วงวันแสดงแล้ว สไลด์จะซ่อนเองโดยไม่ต้องลบ
+      </p>
+    </form>
+  );
+}

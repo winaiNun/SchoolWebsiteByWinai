@@ -3,7 +3,7 @@ import { cache } from "react";
 import { tenantDb } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
 import { resolveModules } from "./modules";
-import { normalizeSections } from "./sections";
+import { normalizePageSections } from "./sections";
 import { isTheme, HEX_COLOR } from "./themes";
 import { DEFAULT_FONT, isFont } from "./fonts-meta";
 import { normalizeLayout } from "./layout";
@@ -37,7 +37,7 @@ export const getSite = cache(async (code: string) => {
       heroImageKey: settings?.heroImageKey ?? null,
       footerLinks: normalizeFooterLinks(settings?.footerLinks),
       appShortName: settings?.appShortName ?? null,
-      homeSections: normalizeSections(settings?.homeSections),
+      pageSections: normalizePageSections(settings?.pageSections, settings?.homeSections),
       layout: normalizeLayout(settings?.layout),
       labels: normalizeLabels(settings?.labels, isIconName),
     },
