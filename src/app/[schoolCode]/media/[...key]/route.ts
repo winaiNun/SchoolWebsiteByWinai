@@ -1,4 +1,4 @@
-import { getObject, getObjectRange, schoolKeyPrefix } from "@/core/storage";
+import { PRIVATE_PREFIX, getObject, getObjectRange, schoolKeyPrefix } from "@/core/storage";
 import { getSchoolByCode } from "@/core/tenant/school";
 import { cleanFileName } from "@/core/media/files";
 
@@ -8,6 +8,8 @@ export async function GET(req: Request, ctx: RouteContext<"/[schoolCode]/media/[
   const { schoolCode, key } = await ctx.params;
   const rel = key.join("/");
   if (!/^[a-zA-Z0-9/_.-]+$/.test(rel) || rel.includes("..")) return new Response("Bad request", { status: 400 });
+  // Private files (student photos …) only through their own logged-in routes
+  if (rel.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
 
   const school = await getSchoolByCode(schoolCode);
   if (!school) return new Response("Not found", { status: 404 });

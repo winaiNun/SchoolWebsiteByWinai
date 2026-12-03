@@ -13,6 +13,8 @@ export function schoolKeyPrefix(schoolId: string) {
 
 /** Files that belong to the platform itself (e.g. super admin announcement pictures). */
 export const PLATFORM_KEY_PREFIX = "platform/";
+/** Keys under this prefix (inside a school's folder) are never served publicly. */
+export const PRIVATE_PREFIX = "private/";
 
 export async function putObject(key: string, body: Buffer, contentType: string) {
   await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }));

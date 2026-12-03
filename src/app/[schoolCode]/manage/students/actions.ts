@@ -7,7 +7,7 @@ import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { confirmImport, MISSING_ACTIONS, roundDate, type MissingAction } from "@/core/students/dmc-import";
 import type { DmcRow } from "@/core/students/dmc-parse";
-import { MANUAL_EVENTS, STATUS_AFTER, isFieldGroup } from "@/core/students/meta";
+import { MANUAL_EVENTS, STATUS_AFTER, isFieldGroup, isSelfEditField } from "@/core/students/meta";
 import { parseBangkokLocal } from "@/core/thai-date";
 import { Prisma, type StudentEventKind } from "@/generated/prisma/client";
 
@@ -114,6 +114,23 @@ export async function saveExportPolicy(schoolCode: string, _prev: StudentsState,
   await tenantTx(school.id, async (tx) => {
     await tx.schoolSettings.upsert({ where: { schoolId: school.id }, create: { schoolId: school.id, studentExportGroups: groups }, update: { studentExportGroups: groups } });
     await tx.auditLog.create({ data: { schoolId: school.id, userId: session.user.id, action: "student.exportPolicy", detail: { groups } } });
+  });
+  revalidatePath(`/${schoolCode}/manage/students`);
+  return { ok: "บันทึกแล้ว" };
+}
+
+/** Which parts students may edit themselves (used once student accounts exist, PLAN §19.6). */
+export async function saveSelfEditPolicy(schoolCode: string, _prev: StudentsState, form: FormData): Promise<StudentsState> {
+  const { school, session } = await admin(schoolCode);
+  const fields = [...new Set(form.getAll("fields").map(String).filter(isSelfEditField))];
+  const approval = form.get("approval") === "on";
+  await tenantTx(school.id, async (tx) => {
+    await tx.schoolSettings.upsert({
+      where: { schoolId: school.id },
+      create: { schoolId: school.id, studentEditFields: fields, studentEditApproval: approval },
+      update: { studentEditFields: fields, studentEditApproval: approval },
+    });
+    await tx.auditLog.create({ data: { schoolId: school.id, userId: session.user.id, action: "student.selfEditPolicy", detail: { fields, approval } } });
   });
   revalidatePath(`/${schoolCode}/manage/students`);
   return { ok: "บันทึกแล้ว" };

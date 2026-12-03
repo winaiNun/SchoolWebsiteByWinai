@@ -50,3 +50,17 @@ export const FIELD_GROUPS = {
 } as const;
 export type FieldGroup = keyof typeof FIELD_GROUPS;
 export const isFieldGroup = (v: string): v is FieldGroup => v in FIELD_GROUPS;
+
+/**
+ * Parts of the record a student (later: guardian) may edit themselves once student accounts exist (PLAN §19.6).
+ * `dmc: true` = DMC also sends it, so the next import overwrites the edit unless the school updates DMC too.
+ */
+export const SELF_EDIT_FIELDS = {
+  photo: { label: "รูปนักเรียน", dmc: false },
+  address: { label: "ที่อยู่ปัจจุบัน", dmc: true },
+  contacts: { label: "ผู้ปกครอง บิดา มารดา (ชื่อ อาชีพ)", dmc: true },
+  religion: { label: "ศาสนา", dmc: true },
+  bloodGroup: { label: "กลุ่มเลือด", dmc: true },
+} as const;
+export type SelfEditField = keyof typeof SELF_EDIT_FIELDS;
+export const isSelfEditField = (v: string): v is SelfEditField => v in SELF_EDIT_FIELDS;

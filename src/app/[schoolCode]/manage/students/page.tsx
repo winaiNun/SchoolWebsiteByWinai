@@ -10,9 +10,15 @@ import { formatThaiDate } from "@/core/thai-date";
 import { AppIcon } from "@/components/icons/registry";
 import type { StudentStatus } from "@/generated/prisma/enums";
 import { ExportPolicyForm } from "./export-policy-form";
+import { SelfEditPolicyForm } from "./self-edit-form";
+import { StudentFilters } from "./student-filters";
+import { TablePager } from "@/components/table-pager";
+import { studentPhotoUrl } from "@/core/students/access";
 
 const fmt = new Intl.NumberFormat("th-TH");
-const PAGE = 100;
+const SIZES = [25, 50, 100];
+const SORTS = ["class", "code", "name", "status"] as const;
+type Sort = (typeof SORTS)[number];
 const input = "rounded-md border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900";
 
 export default function StudentsPage(props: PageProps<"/[schoolCode]/manage/students">) {
@@ -37,7 +43,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   const [years, lastImport, settings, draft] = await Promise.all([
     tdb.academicYear.findMany({ orderBy: { year: "desc" }, select: { id: true, year: true, isCurrent: true } }),
     tdb.dmcImport.findFirst({ where: { status: "CONFIRMED" }, orderBy: { confirmedAt: "desc" }, select: { year: true, round: true, dataDate: true, summary: true, id: true } }),
-    tdb.schoolSettings.findUnique({ where: { schoolId: school.id }, select: { studentExportGroups: true } }),
+    tdb.schoolSettings.findUnique({ where: { schoolId: school.id }, select: { studentExportGroups: true, studentEditFields: true, studentEditApproval: true } }),
     isAdmin ? tdb.dmcImport.findFirst({ where: { status: "DRAFT" }, select: { id: true } }) : null,
   ]);
   const year = years.find((y) => String(y.year) === one("year")) ?? years.find((y) => y.isCurrent) ?? years[0];
@@ -68,7 +74,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   const statusRaw = one("status") || "ACTIVE";
   const status = statusRaw === "ALL" ? null : statusRaw in STUDENT_STATUS ? (statusRaw as StudentStatus) : "ACTIVE";
   const q = one("q").trim().slice(0, 60);
-  const page = Math.max(1, Number(one("page")) || 1);
+  const size = SIZES.includes(Number(one("size"))) ? Number(one("size")) : 50;
+  const sort: Sort = (SORTS as readonly string[]).includes(one("sort")) ? (one("sort") as Sort) : "class";
+  const desc = one("dir") === "desc";
+  // every word must match somewhere: "สมชาย ใจ" → first name AND last name
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 4);
 
   const rows = await tdb.studentEnrollment.findMany({
     where: {
@@ -76,29 +86,52 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       ...(classroomId && { classroomId }),
       student: {
         ...(status && { status }),
-        ...(q && {
-          OR: [
-            { studentCode: { startsWith: q } },
-            { person: { firstName: { contains: q, mode: "insensitive" } } },
-            { person: { lastName: { contains: q, mode: "insensitive" } } },
-          ],
+        ...(words.length > 0 && {
+          AND: words.map((w) => ({
+            OR: [
+              { studentCode: { startsWith: w } },
+              { person: { firstName: { contains: w, mode: "insensitive" as const } } },
+              { person: { lastName: { contains: w, mode: "insensitive" as const } } },
+            ],
+          })),
         }),
       },
     },
     select: {
       number: true,
       classroom: { select: { grade: true, room: true } },
-      student: { select: { id: true, studentCode: true, status: true, person: { select: { prefix: true, firstName: true, lastName: true, gender: true } } } },
+      student: { select: { id: true, studentCode: true, status: true, person: { select: { prefix: true, firstName: true, lastName: true, gender: true, photoKey: true } } } },
     },
   });
-  rows.sort((a, b) => byGrade(a.classroom.grade, b.classroom.grade) || a.classroom.room - b.classroom.room || (a.number ?? 999) - (b.number ?? 999));
-  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
-  const pages = Math.ceil(rows.length / PAGE);
-  const qs = (p: number) => {
-    const u = new URLSearchParams({ year: String(year.year), ...(classroomId && { class: classroomId }), status: statusRaw, ...(q && { q }), page: String(p) });
+  const byClass = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+    byGrade(a.classroom.grade, b.classroom.grade) || a.classroom.room - b.classroom.room || (a.number ?? 999) - (b.number ?? 999);
+  const cmp: Record<Sort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
+    class: byClass,
+    code: (a, b) => a.student.studentCode.localeCompare(b.student.studentCode, "th", { numeric: true }),
+    name: (a, b) => a.student.person.firstName.localeCompare(b.student.person.firstName, "th") || a.student.person.lastName.localeCompare(b.student.person.lastName, "th"),
+    status: (a, b) => STUDENT_STATUS[a.student.status].text.localeCompare(STUDENT_STATUS[b.student.status].text, "th") || byClass(a, b),
+  };
+  rows.sort((a, b) => (desc ? -1 : 1) * cmp[sort](a, b));
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const page = Math.min(pages, Math.max(1, Number(one("page")) || 1));
+  const shown = rows.slice((page - 1) * size, page * size);
+  const link = (patch: Record<string, string | number | undefined>) => {
+    const cur: Record<string, string> = { year: String(year.year), class: classroomId, status: one("status"), q, size: size === 50 ? "" : String(size), sort: sort === "class" ? "" : sort, dir: desc ? "desc" : "", page: "" };
+    for (const [k, v] of Object.entries(patch)) cur[k] = v === undefined ? "" : String(v);
+    const u = new URLSearchParams(Object.entries(cur).filter(([, v]) => v));
     return `${base}?${u}`;
   };
+  const hrefFor = (p: number, sz?: number) => link({ page: p > 1 ? p : undefined, ...(sz !== undefined && { size: sz === 50 ? undefined : sz, page: undefined }) });
+  const sortHref = (k: Sort) => link({ sort: k === "class" ? undefined : k, dir: sort === k && !desc ? "desc" : undefined });
   const male = rows.filter((r) => r.student.person.gender === "MALE").length;
+  const sortTh = (k: Sort, children: React.ReactNode) => (
+    <th className="px-3 py-2.5 font-semibold" aria-sort={sort === k ? (desc ? "descending" : "ascending") : undefined}>
+      <Link href={sortHref(k)} scroll={false} className="group inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100">
+        {children}
+        <span className={`text-[10px] ${sort === k ? "opacity-100" : "opacity-0 group-hover:opacity-40"}`}>{sort === k && desc ? "▼" : "▲"}</span>
+      </Link>
+    </th>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -131,70 +164,70 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         </p>
       )}
 
-      {/* Filters (GET form: works without JavaScript, URL can be bookmarked) */}
-      <form className="flex flex-wrap items-end gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
-          ปีการศึกษา
-          <select name="year" defaultValue={year.year} className={input}>
-            {years.map((y) => (
-              <option key={y.id} value={y.year}>
-                {y.year}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
-          ห้อง
-          <select name="class" defaultValue={classroomId} className={input}>
-            <option value="">ทุกห้อง</option>
-            {classrooms.map((c) => (
-              <option key={c.id} value={c.id}>
-                {classLabel(c.grade, c.room)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
-          สถานะ
-          <select name="status" defaultValue={statusRaw} className={input}>
-            <option value="ALL">ทุกสถานะ</option>
-            {Object.entries(STUDENT_STATUS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.text}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
-          ค้นหา
-          <input name="q" defaultValue={q} placeholder="ชื่อ / สกุล / เลขประจำตัว" className={`${input} w-52`} />
-        </label>
-        <button className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 dark:bg-zinc-200 dark:text-zinc-900">แสดง</button>
-      </form>
+      <StudentFilters
+        years={years.map((y) => ({ value: String(y.year), label: String(y.year) }))}
+        classes={classrooms.map((c) => ({ value: c.id, label: classLabel(c.grade, c.room) }))}
+        statuses={[{ value: "ALL", label: "ทุกสถานะ" }, ...Object.entries(STUDENT_STATUS).map(([k, v]) => ({ value: k, label: v.text }))]}
+        value={{ year: String(year.year), class: classroomId, status: statusRaw, q }}
+      />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_18rem]">
-        <section className="min-w-0 rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5 text-sm dark:border-zinc-800">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-zinc-100 px-4 py-3 text-sm dark:border-zinc-800">
             <span>
-              <b>{fmt.format(rows.length)}</b> คน · ชาย {fmt.format(male)} · หญิง {fmt.format(rows.length - male)}
+              <b className="text-base">{fmt.format(rows.length)}</b> คน
             </span>
-            {pages > 1 && (
-              <span className="flex items-center gap-2">
-                {page > 1 && <Link href={qs(page - 1)} className="text-blue-700 hover:underline dark:text-blue-400">ก่อนหน้า</Link>}
-                หน้า {page}/{pages}
-                {page < pages && <Link href={qs(page + 1)} className="text-blue-700 hover:underline dark:text-blue-400">ถัดไป</Link>}
-              </span>
-            )}
+            <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+              <span className="h-2 w-2 rounded-full bg-sky-500" /> ชาย {fmt.format(male)}
+            </span>
+            <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+              <span className="h-2 w-2 rounded-full bg-pink-500" /> หญิง {fmt.format(rows.length - male)}
+            </span>
           </div>
-          <div className="overflow-x-auto">
+
+          {/* Phones: cards */}
+          <ul className="divide-y divide-zinc-100 md:hidden dark:divide-zinc-800">
+            {shown.map((r) => {
+              const p = r.student.person;
+              const inner = (
+                <>
+                  <Avatar url={studentPhotoUrl(schoolCode, r.student.id, p.photoKey)} name={p.firstName} male={p.gender === "MALE"} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">
+                      {p.prefix ?? ""}
+                      {p.firstName} {p.lastName}
+                    </span>
+                    <span className="block text-xs text-zinc-500">
+                      {classLabel(r.classroom.grade, r.classroom.room)} · เลขที่ {r.number ?? "—"} · <span className="font-mono">{r.student.studentCode}</span>
+                    </span>
+                  </span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${STUDENT_STATUS[r.student.status].cls}`}>{STUDENT_STATUS[r.student.status].text}</span>
+                </>
+              );
+              return (
+                <li key={r.student.id}>
+                  {isAdmin ? (
+                    <Link href={`${base}/${r.student.id}`} className="flex items-center gap-3 px-4 py-2.5 active:bg-zinc-50 dark:active:bg-zinc-800/40">
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 px-4 py-2.5">{inner}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Tablet / desktop: table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
-              <thead className="bg-zinc-50 text-left text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-400">
+              <thead className="sticky top-0 bg-zinc-50 text-left text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-400">
                 <tr>
-                  <th className="px-3 py-2">ชั้น/ห้อง</th>
-                  <th className="px-3 py-2">เลขที่</th>
-                  <th className="px-3 py-2">เลขประจำตัว</th>
-                  <th className="px-3 py-2">ชื่อ-สกุล</th>
-                  <th className="px-3 py-2">สถานะ</th>
+                  {sortTh("class", "ชั้น/ห้อง")}
+                  <th className="px-3 py-2.5 text-right font-semibold">เลขที่</th>
+                  {sortTh("code", "เลขประจำตัว")}
+                  {sortTh("name", "ชื่อ-สกุล")}
+                  {sortTh("status", "สถานะ")}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -202,35 +235,38 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
                   const p = r.student.person;
                   const name = `${p.prefix ?? ""}${p.firstName} ${p.lastName}`;
                   return (
-                    <tr key={r.student.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
-                      <td className="px-3 py-1.5 whitespace-nowrap">{classLabel(r.classroom.grade, r.classroom.room)}</td>
-                      <td className="px-3 py-1.5 tabular-nums">{r.number ?? "—"}</td>
-                      <td className="px-3 py-1.5 font-mono">{r.student.studentCode}</td>
-                      <td className="px-3 py-1.5">
-                        {isAdmin ? (
-                          <Link href={`${base}/${r.student.id}`} className="hover:underline">
-                            {name}
-                          </Link>
-                        ) : (
-                          name
-                        )}
+                    <tr key={r.student.id} className="hover:bg-blue-50/50 dark:hover:bg-zinc-800/40">
+                      <td className="whitespace-nowrap px-3 py-2">{classLabel(r.classroom.grade, r.classroom.room)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-zinc-500">{r.number ?? "—"}</td>
+                      <td className="px-3 py-2 font-mono text-zinc-600 dark:text-zinc-400">{r.student.studentCode}</td>
+                      <td className="px-3 py-2">
+                        <span className="flex items-center gap-2.5">
+                          <Avatar url={studentPhotoUrl(schoolCode, r.student.id, p.photoKey)} name={p.firstName} male={p.gender === "MALE"} small />
+                          {isAdmin ? (
+                            <Link href={`${base}/${r.student.id}`} className="font-medium hover:text-blue-700 hover:underline dark:hover:text-blue-400">
+                              {name}
+                            </Link>
+                          ) : (
+                            name
+                          )}
+                        </span>
                       </td>
-                      <td className="px-3 py-1.5">
+                      <td className="px-3 py-2">
                         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${STUDENT_STATUS[r.student.status].cls}`}>{STUDENT_STATUS[r.student.status].text}</span>
                       </td>
                     </tr>
                   );
                 })}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-3 py-8 text-center text-zinc-500">
-                      ไม่พบนักเรียนตามเงื่อนไข
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
+          {shown.length === 0 && (
+            <div className="px-4 py-12 text-center text-zinc-500">
+              <AppIcon name="search" className="mx-auto mb-2 h-8 w-8 opacity-40" />
+              ไม่พบนักเรียนตามเงื่อนไข
+            </div>
+          )}
+          <TablePager page={page} pages={pages} total={rows.length} size={size} sizes={SIZES} hrefFor={hrefFor} />
         </section>
 
         <aside className="flex flex-col gap-4">
@@ -270,8 +306,26 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
             <p className="mt-2 text-xs text-zinc-500">เฉพาะนักเรียนที่กำลังศึกษา · ทุกการส่งออกถูกบันทึกไว้ (PDPA)</p>
           </form>
           {isAdmin && <ExportPolicyForm schoolCode={schoolCode} groups={settings?.studentExportGroups ?? ["general"]} />}
+          {isAdmin && <SelfEditPolicyForm schoolCode={schoolCode} fields={settings?.studentEditFields ?? []} approval={settings?.studentEditApproval ?? true} />}
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Photo thumbnail (private route) or a coloured initial. */
+function Avatar({ url, name, male, small }: { url: string | null; name: string; male: boolean; small?: boolean }) {
+  const size = small ? "h-8 w-8 text-xs" : "h-10 w-10 text-sm";
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element -- private, signed-in image route
+    return <img src={url} alt="" loading="lazy" className={`${size} shrink-0 rounded-full object-cover ring-1 ring-zinc-200 dark:ring-zinc-700`} />;
+  }
+  return (
+    <span
+      aria-hidden
+      className={`${size} flex shrink-0 items-center justify-center rounded-full font-semibold ${male ? "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300" : "bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300"}`}
+    >
+      {name.slice(0, 1)}
+    </span>
   );
 }

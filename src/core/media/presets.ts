@@ -28,6 +28,8 @@ export const IMAGE_PRESETS = {
   announcement: { label: "ภาพประกาศ", maxSide: 1200, prefix: "announcements/", aspects: ["16/9"] },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
+  /** Student photo — PRIVATE (PDPA §14/§19.7): only via the logged-in photo route, never /media */
+  studentPhoto: { label: "รูปนักเรียน", maxSide: 600, prefix: "private/students/", aspects: ["3/4"] },
 } as const;
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;

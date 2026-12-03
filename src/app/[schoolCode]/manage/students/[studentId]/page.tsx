@@ -9,6 +9,8 @@ import { maskId } from "@/core/students/pii";
 import { formatThaiDate, toBangkokLocal } from "@/core/thai-date";
 import { BackLink } from "@/components/back-link";
 import { StudentEventForm } from "./event-form";
+import { StudentPhotoField } from "./photo-field";
+import { studentPhotoUrl } from "@/core/students/access";
 
 const ROLE = { GUARDIAN: "ผู้ปกครอง", FATHER: "บิดา", MOTHER: "มารดา" } as const;
 const box = "rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
@@ -53,13 +55,23 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
   return (
     <div className="flex max-w-5xl flex-col gap-5">
       <BackLink href={`/${schoolCode}/manage/students`}>นักเรียน</BackLink>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">
-          {p.prefix}
-          {p.firstName} {p.lastName}
-        </h1>
-        <span className={`rounded-full px-2.5 py-0.5 text-sm ${STUDENT_STATUS[s.status].cls}`}>{STUDENT_STATUS[s.status].text}</span>
-        <span className="font-mono text-sm text-zinc-500">เลขประจำตัว {s.studentCode}</span>
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end">
+        <StudentPhotoField schoolCode={schoolCode} studentId={s.id} initialUrl={studentPhotoUrl(schoolCode, s.id, p.photoKey)} initials={p.firstName.slice(0, 1)} />
+        <div className="flex flex-col items-center gap-2 pb-8 text-center sm:items-start sm:text-left">
+          <h1 className="text-2xl font-bold">
+            {p.prefix}
+            {p.firstName} {p.lastName}
+          </h1>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+            <span className={`rounded-full px-2.5 py-0.5 ${STUDENT_STATUS[s.status].cls}`}>{STUDENT_STATUS[s.status].text}</span>
+            {s.enrollments[0] && (
+              <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 dark:bg-zinc-800">
+                {classLabel(s.enrollments[0].classroom.grade, s.enrollments[0].classroom.room)} · ปี {s.enrollments[0].year.year}
+              </span>
+            )}
+            <span className="font-mono text-zinc-500">เลขประจำตัว {s.studentCode}</span>
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">

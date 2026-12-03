@@ -145,6 +145,10 @@ model SchoolSettings {
   labels       Json?
   /// Student field groups teachers may export (PLAN §19.6): general | private | sensitive
   studentExportGroups String[] @default(["general"]) @map("student_export_groups")
+  /// fields students may edit themselves once student accounts exist (PLAN §19.6); empty = none
+  studentEditFields   String[] @default([]) @map("student_edit_fields")
+  /// self-edits wait for an admin/teacher approval before they replace the record
+  studentEditApproval Boolean  @default(true) @map("student_edit_approval")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -610,6 +614,8 @@ model Person {
   nationalIdHash String? @map("national_id_hash") @db.VarChar(64)
   /// last 4 characters, for masked display without decrypting
   nationalIdLast4 String? @map("national_id_last4") @db.VarChar(4)
+  /// private storage key (never served by the public media route)
+  photoKey        String? @map("photo_key") @db.VarChar(200)
   houseNo     String?   @map("house_no")
   moo         String?
   road        String?
