@@ -6,6 +6,7 @@ export const MODULES = {
   contact: { label: "ติดต่อเรา", default: true },
   pwa: { label: "ติดตั้งเป็นแอปบนมือถือ (PWA)", default: true },
   students: { label: "นักเรียน (ทะเบียน นำเข้า DMC และสารสนเทศนักเรียน)", default: false },
+  staff: { label: "บุคลากร (ทำเนียบ โครงสร้างการบริหาร ลงทะเบียนครู)", default: false },
 } as const;
 
 export type ModuleKey = keyof typeof MODULES;

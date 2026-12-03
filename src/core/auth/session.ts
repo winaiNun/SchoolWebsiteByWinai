@@ -30,7 +30,11 @@ export async function requireSchoolMember(schoolCode: string, roles?: SchoolRole
   const membership = await tenantDb(school.id).membership.findUnique({
     where: { userId_schoolId: { userId: session.user.id, schoolId: school.id } },
   });
-  if (!membership) redirect(`/${schoolCode}/login?error=wrong-school`);
+  if (!membership) {
+    // self-registered staff waiting for approval (PLAN §20.1)
+    const pending = await tenantDb(school.id).staff.findFirst({ where: { userId: session.user.id, status: "PENDING" }, select: { id: true } });
+    redirect(`/${schoolCode}/login?error=${pending ? "pending" : "wrong-school"}`);
+  }
   if (roles && !roles.includes(membership.role)) redirect(`/${schoolCode}/manage?error=forbidden`);
 
   return { session, school, membership };

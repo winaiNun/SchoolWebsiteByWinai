@@ -54,6 +54,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
     { href: `/${school.code}/news`, label: label(site, "nav.news"), icon: "news", on: modules.news },
     { href: `/${school.code}/gallery`, label: label(site, "nav.gallery"), icon: "gallery", on: modules.gallery },
     { href: `/${school.code}/about`, label: label(site, "nav.about"), icon: "about", on: modules.about },
+    { href: `/${school.code}/staff`, label: label(site, "nav.staff"), icon: "staff", on: modules.staff },
     { href: `/${school.code}/contact`, label: label(site, "nav.contact"), icon: "phone", on: modules.contact },
   ]
     .filter((n) => n.on)

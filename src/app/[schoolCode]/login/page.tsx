@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
+import { label } from "@/core/site/label";
 import { contrastText, initialOf } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
@@ -74,6 +75,12 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
             <p className="mt-1 text-sm text-zinc-500">สำหรับครู บุคลากร และนักเรียนของ{school.name}</p>
           </div>
 
+          {error === "pending" && (
+            <p className="mb-4 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              <AppIcon name="clock" className="mt-0.5 h-4 w-4 shrink-0" />
+              บัญชีของคุณลงทะเบียนแล้ว กำลังรอแอดมินของโรงเรียนอนุมัติ
+            </p>
+          )}
           {error === "wrong-school" && (
             <p className="mb-4 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
               <AppIcon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -82,7 +89,7 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
           )}
 
           <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <LoginForm mode="school" schoolCode={school.code} redirectTo={`${home}/manage`} />
+            <LoginForm key={String(error ?? "")} mode="school" schoolCode={school.code} redirectTo={`${home}/manage`} />
           </div>
 
           {devQuickLoginEnabled() && (
@@ -96,6 +103,11 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
             </div>
           )}
 
+          {site.modules.staff && (
+            <Link href={`${home}/register`} className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 px-3 py-2.5 text-sm font-medium text-[var(--brand-text,var(--brand))] hover:bg-white dark:border-zinc-700 dark:hover:bg-zinc-900">
+              <AppIcon name="add" className="h-4 w-4" /> {label(site, "staff.register.link")}
+            </Link>
+          )}
           <p className="mt-6 text-center text-xs text-zinc-500">ลืมรหัสผ่าน? ติดต่อแอดมินของโรงเรียน</p>
           <Link href={home} className="mt-2 flex items-center justify-center gap-1.5 text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400">
             <AppIcon name="home" className="h-4 w-4" /> ไปที่เว็บไซต์โรงเรียน

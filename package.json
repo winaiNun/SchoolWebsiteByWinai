@@ -22,6 +22,7 @@
     "check": "npm run typecheck && npm run lint && npm run labels:check && npm run rls:check-tables && npm run db:rls-check",
     "db:seed:news": "tsx scripts/seed-demo-news.ts",
     "db:seed:geo": "tsx scripts/seed-geo.ts",
+    "db:seed:staff": "tsx scripts/seed-fake-staff.ts",
     "storage:cleanup": "tsx scripts/storage-cleanup.ts",
     "labels:check": "tsx scripts/labels-check.ts"
   },
