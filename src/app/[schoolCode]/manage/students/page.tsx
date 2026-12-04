@@ -151,6 +151,9 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
                 <AppIcon name="clock" className="h-4 w-4" /> มีไฟล์รอยืนยัน
               </Link>
             )}
+            <Link href={`${base}/years`} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+              <AppIcon name="calendar" className="h-4 w-4" /> ปีการศึกษา / ภาคเรียน
+            </Link>
             <Link href={`${base}/import`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-800">
               <AppIcon name="download" className="h-4 w-4 rotate-180" /> นำเข้าจาก DMC
             </Link>

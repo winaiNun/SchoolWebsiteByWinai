@@ -70,6 +70,9 @@ model School {
   staff              Staff[]
   orgUnits           OrgUnit[]
   staffAssignments   StaffAssignment[]
+  terms              Term[]
+  files              StoredFile[]
+  approvals          Approval[]
   students           Student[]
   enrollments        StudentEnrollment[]
   studentEvents      StudentEvent[]
@@ -571,12 +574,15 @@ model AcademicYear {
   /// Buddhist year, e.g. 2569
   year      Int
   isCurrent Boolean  @default(false) @map("is_current")
+  /// new-year wizard record { prevCurrentId, graduated: studentId[], promoted } — lets the wizard be undone before any DMC import
+  setup     Json?
   createdAt DateTime @default(now()) @map("created_at")
 
   school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   classrooms  Classroom[]
   enrollments StudentEnrollment[]
   imports     DmcImport[]
+  terms       Term[]
 
   @@unique([schoolId, year])
   @@map("academic_years")
@@ -768,6 +774,7 @@ enum DmcImportStatus {
   DRAFT
   CONFIRMED
   CANCELLED
+  UNDONE
 }
 
 /// One uploaded DMC file. DRAFT keeps the parsed rows (IDs already encrypted) until confirmed.
@@ -791,6 +798,9 @@ model DmcImport {
   createdById String?         @map("created_by_id")
   createdAt   DateTime        @default(now()) @map("created_at")
   confirmedAt DateTime?       @map("confirmed_at")
+  /// what the confirm changed (previous values) so the latest import can be undone for 7 days; cleared afterwards
+  undo        Json?
+  undoneAt    DateTime?       @map("undone_at")
 
   school    School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   academicYear AcademicYear?  @relation(fields: [yearId], references: [id], onDelete: SetNull)
@@ -940,4 +950,82 @@ model StaffAssignment {
   @@unique([staffId, unitId])
   @@index([unitId])
   @@map("staff_assignments")
+}
+
+/// ภาคเรียน of an academic year (1, 2, 3 = summer)
+model Term {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  yearId    String   @map("year_id") @db.Uuid
+  number    Int
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+
+  @@unique([yearId, number])
+  @@map("terms")
+}
+
+enum FileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+/// Every object a school stores (PLAN §18.5 files core): storage usage/quota, owner, which module/record uses it.
+model StoredFile {
+  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String         @map("school_id") @db.Uuid
+  /// storage key relative to the school prefix (e.g. files/<uuid>.pdf, private/files/<uuid>.pdf)
+  key         String         @db.VarChar(200)
+  name        String         @db.VarChar(200)
+  mime        String         @db.VarChar(120)
+  size        Int
+  visibility  FileVisibility @default(PUBLIC)
+  /// module that owns the file (news, gallery, staff, pa, …) + optional record id
+  module      String         @db.VarChar(40)
+  refId       String?        @map("ref_id") @db.VarChar(60)
+  uploadedById String?       @map("uploaded_by_id")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, key])
+  @@index([schoolId, module, refId])
+  @@map("stored_files")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Generic approval request any module can raise (PLAN §18.5): one inbox for the school's approvers.
+model Approval {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId      String         @map("school_id") @db.Uuid
+  module        String         @db.VarChar(40)
+  refId         String         @map("ref_id") @db.VarChar(60)
+  title         String         @db.VarChar(200)
+  /// link to the item in the back office
+  href          String?        @db.VarChar(300)
+  status        ApprovalStatus @default(PENDING)
+  requestedById String?        @map("requested_by_id")
+  /// who may decide: a specific user, or anyone with this role (default SCHOOL_ADMIN)
+  approverId    String?        @map("approver_id")
+  approverRole  String         @default("SCHOOL_ADMIN") @map("approver_role") @db.VarChar(20)
+  decidedById   String?        @map("decided_by_id")
+  decidedAt     DateTime?      @map("decided_at")
+  comment       String?        @db.VarChar(1000)
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+  @@index([schoolId, module, refId])
+  @@map("approvals")
 }

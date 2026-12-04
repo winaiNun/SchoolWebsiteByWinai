@@ -26,7 +26,7 @@ async function loadExisting(schoolId: string) {
       studentCode: true,
       status: true,
       person: { select: { id: true, firstName: true, lastName: true, prefix: true, birthDate: true, nationalIdHash: true } },
-      enrollments: { orderBy: { year: { year: "desc" } }, take: 1, select: { year: { select: { year: true } }, classroom: { select: { grade: true, room: true } } } },
+      enrollments: { orderBy: { year: { year: "desc" } }, take: 2, select: { year: { select: { year: true } }, classroom: { select: { grade: true, room: true } } } },
     },
   });
 }
@@ -56,18 +56,20 @@ export async function classify(schoolId: string, rows: DmcRow[], year: number): 
     } else {
       seen.add(s.id);
       const last = s.enrollments[0];
+      // enrollment of an EARLIER year (the new-year wizard may already have placed the student in this year)
+      const prior = s.enrollments.find((e) => e.year.year < year);
       if (matchedByCode) changes.push("เลขประจำตัวประชาชนเปลี่ยน");
       if (s.person.firstName !== row.firstName || s.person.lastName !== row.lastName) changes.push(`ชื่อ-สกุล: ${s.person.firstName} ${s.person.lastName} → ${row.firstName} ${row.lastName}`);
       if (s.studentCode !== row.studentCode) changes.push(`เลขประจำตัว: ${s.studentCode} → ${row.studentCode}`);
       if (s.status === "GRADUATED") kind = "CONTINUE";
       else if (s.status !== "ACTIVE") kind = "RETURNED";
-      else if (last && last.year.year < year && last.classroom.grade === row.grade) kind = "REPEATED";
+      else if (prior && prior.classroom.grade === row.grade && (last.year.year < year || last.classroom.grade !== row.grade)) kind = "REPEATED";
       else {
         if (last && (last.classroom.grade !== row.grade || last.classroom.room !== row.room)) {
           changes.push(`ชั้น/ห้อง: ${GRADE_LEVELS[last.classroom.grade as GradeKey]?.label ?? last.classroom.grade}/${last.classroom.room} → ${GRADE_LEVELS[row.grade].label}/${row.room}`);
         }
         // finished a stage last year and stays here for the next one (ม.3 → ม.4)
-        const nextStage = last && last.year.year < year && FINAL_GRADES.includes(last.classroom.grade as GradeKey) && ENTRY_GRADES.includes(row.grade);
+        const nextStage = prior && FINAL_GRADES.includes(prior.classroom.grade as GradeKey) && ENTRY_GRADES.includes(row.grade);
         kind = nextStage ? "CONTINUE" : changes.length ? "CHANGED" : "UNCHANGED";
       }
     }
@@ -133,6 +135,11 @@ export async function confirmImport(input: ConfirmInput) {
   return tenantTx(
     schoolId,
     async (tx) => {
+      // what this confirm changes, so the latest import can be undone (undoImport)
+      const prevYear = await tx.academicYear.findUnique({ where: { schoolId_year: { schoolId, year } }, select: { id: true } });
+      const prevCurrent = await tx.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+      const roomsBefore = new Set((await tx.classroom.findMany({ where: { year: { year } }, select: { id: true } })).map((c) => c.id));
+
       // 1. year (newest = current) + classrooms
       const ay = await tx.academicYear.upsert({ where: { schoolId_year: { schoolId, year } }, create: { schoolId, year }, update: {}, select: { id: true } });
       const newest = await tx.academicYear.findFirst({ orderBy: { year: "desc" }, select: { id: true } });
@@ -169,6 +176,12 @@ export async function confirmImport(input: ConfirmInput) {
         province: r.province,
       });
 
+      const oldIds = planned.filter((p) => p.studentId).map((p) => p.studentId!);
+      const before = {
+        people: await tx.person.findMany({ where: { student: { id: { in: oldIds } } } }),
+        students: await tx.student.findMany({ where: { id: { in: oldIds } }, select: { id: true, studentCode: true, disadvantages: true, status: true } }),
+        contacts: await tx.studentContact.findMany({ where: { studentId: { in: oldIds } } }),
+      };
       const fresh = planned.filter((p) => !p.studentId);
       if (fresh.length) {
         const people = await tx.person.createManyAndReturn({ data: fresh.map((p) => ({ schoolId, ...personData(p.row) })), select: { id: true, nationalIdHash: true } });
@@ -213,16 +226,20 @@ export async function confirmImport(input: ConfirmInput) {
         (a, b) => (a.row.gender === b.row.gender ? 0 : a.row.gender === "MALE" ? -1 : 1) || a.row.studentCode.localeCompare(b.row.studentCode, undefined, { numeric: true }),
       );
       const creates: Prisma.StudentEnrollmentCreateManyInput[] = [];
+      const enrollUpdated: { id: string; classroomId: string; number: number | null }[] = [];
       for (const p of ordered) {
         const cid = classroomId(p.row.grade, p.row.room);
         const e = cur.get(p.studentId!);
         if (e && e.classroomId === cid) continue;
         const no = (nextNo.get(cid) ?? 0) + 1;
         nextNo.set(cid, no);
-        if (e) await tx.studentEnrollment.update({ where: { id: e.id }, data: { classroomId: cid, number: no } });
+        if (e) {
+          enrollUpdated.push({ id: e.id, classroomId: e.classroomId, number: e.number });
+          await tx.studentEnrollment.update({ where: { id: e.id }, data: { classroomId: cid, number: no } });
+        }
         else creates.push({ schoolId, studentId: p.studentId!, yearId: ay.id, classroomId: cid, number: no });
       }
-      if (creates.length) await tx.studentEnrollment.createMany({ data: creates });
+      const enrollCreated = creates.length ? (await tx.studentEnrollment.createManyAndReturn({ data: creates, select: { id: true } })).map((e) => e.id) : [];
 
       // 5. events (the file's facts) + missing students
       const events: Prisma.StudentEventCreateManyInput[] = [];
@@ -261,10 +278,94 @@ export async function confirmImport(input: ConfirmInput) {
 
       const left_ = Object.values(left).reduce((n, a) => n + a.length, 0);
       const summary = { ...counts, missing: missing.length, missingClosed: left_ };
-      await tx.dmcImport.update({ where: { id: importId }, data: { status: "CONFIRMED", rows: Prisma.DbNull, yearId: ay.id, confirmedAt: new Date(), summary } });
-      if (input.fileSchoolCode) await tx.school.updateMany({ where: { id: schoolId, dmcCode: null }, data: { dmcCode: input.fileSchoolCode } });
+      const dmcCodeSet = input.fileSchoolCode ? (await tx.school.updateMany({ where: { id: schoolId, dmcCode: null }, data: { dmcCode: input.fileSchoolCode } })).count > 0 : false;
+      const undo: UndoData = {
+        yearCreated: prevYear ? null : ay.id,
+        prevCurrentId: prevCurrent?.id ?? null,
+        roomsCreated: classrooms.filter((c) => !roomsBefore.has(c.id)).map((c) => c.id),
+        peopleCreated: fresh.map((p) => p.personId!),
+        before,
+        enrollCreated,
+        enrollUpdated,
+        closed: Object.values(left).flat(),
+        dmcCodeSet,
+      };
+      // only the latest import can be undone: older undo data is dropped
+      await tx.dmcImport.updateMany({ where: { id: { not: importId }, undo: { not: Prisma.DbNull } }, data: { undo: Prisma.DbNull } });
+      await tx.dmcImport.update({ where: { id: importId }, data: { status: "CONFIRMED", rows: Prisma.DbNull, yearId: ay.id, confirmedAt: new Date(), summary, undo: undo as unknown as Prisma.InputJsonValue } });
       await tx.auditLog.create({ data: { schoolId, userId, action: "dmc.import.confirm", detail: { importId, year, round: input.round, rows: rows.length, ...summary } } });
       return summary;
+    },
+    { timeoutMs: 120_000 },
+  );
+}
+
+/* ---------- undo the latest import (PLAN §19.3: 7 days) ---------- */
+
+export const UNDO_DAYS = 7;
+
+type UndoData = {
+  yearCreated: string | null;
+  prevCurrentId: string | null;
+  roomsCreated: string[];
+  peopleCreated: string[];
+  before: {
+    people: Record<string, unknown>[];
+    students: { id: string; studentCode: string; disadvantages: string[]; status: StudentStatus }[];
+    contacts: Record<string, unknown>[];
+  };
+  enrollCreated: string[];
+  enrollUpdated: { id: string; classroomId: string; number: number | null }[];
+  closed: string[];
+  dmcCodeSet: boolean;
+};
+
+/** Can this import still be undone? (latest confirmed, has undo data, within 7 days) */
+export async function undoableImportId(schoolId: string): Promise<string | null> {
+  // undo data holds personal data: drop it once the 7 days are over
+  await tenantDb(schoolId).dmcImport.updateMany({ where: { undo: { not: Prisma.DbNull }, confirmedAt: { lt: new Date(Date.now() - UNDO_DAYS * 864e5) } }, data: { undo: Prisma.DbNull } });
+  const last = await tenantDb(schoolId).dmcImport.findFirst({ where: { status: "CONFIRMED" }, orderBy: { confirmedAt: "desc" }, select: { id: true, confirmedAt: true, undo: true } });
+  if (!last?.undo || !last.confirmedAt || Date.now() - last.confirmedAt.getTime() > UNDO_DAYS * 864e5) return null;
+  return last.id;
+}
+
+const DATE_FIELDS = ["birthDate", "createdAt", "updatedAt"];
+const revive = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, DATE_FIELDS.includes(k) && typeof v === "string" ? new Date(v) : v]));
+
+/** Put everything back as it was before the latest confirm. */
+export async function undoImport(schoolId: string, importId: string, userId: string) {
+  if ((await undoableImportId(schoolId)) !== importId) throw new Error("ย้อนได้เฉพาะการนำเข้าครั้งล่าสุด ภายใน 7 วัน");
+  return tenantTx(
+    schoolId,
+    async (tx) => {
+      const imp = await tx.dmcImport.findUniqueOrThrow({ where: { id: importId }, select: { undo: true, year: true, round: true } });
+      const u = imp.undo as unknown as UndoData;
+      await tx.studentEvent.deleteMany({ where: { importId } });
+      await tx.studentSnapshot.deleteMany({ where: { importId } });
+      if (u.enrollCreated.length) await tx.studentEnrollment.deleteMany({ where: { id: { in: u.enrollCreated } } });
+      for (const e of u.enrollUpdated) await tx.studentEnrollment.update({ where: { id: e.id }, data: { classroomId: e.classroomId, number: e.number } });
+      const oldIds = u.before.students.map((x) => x.id);
+      await tx.studentContact.deleteMany({ where: { studentId: { in: oldIds } } });
+      if (u.before.contacts.length) await tx.studentContact.createMany({ data: u.before.contacts.map(revive) as Prisma.StudentContactCreateManyInput[] });
+      for (const p of u.before.people) {
+        const { id, ...data } = revive(p) as { id: string } & Record<string, unknown>;
+        await tx.person.update({ where: { id }, data: data as Prisma.PersonUpdateInput });
+      }
+      for (const st of u.before.students) await tx.student.update({ where: { id: st.id }, data: { studentCode: st.studentCode, disadvantages: st.disadvantages, status: st.status } });
+      if (u.closed.length) await tx.student.updateMany({ where: { id: { in: u.closed } }, data: { status: "ACTIVE" } });
+      if (u.peopleCreated.length) await tx.person.deleteMany({ where: { id: { in: u.peopleCreated } } }); // cascades students, enrollments, contacts
+      if (u.roomsCreated.length) await tx.classroom.deleteMany({ where: { id: { in: u.roomsCreated }, enrollments: { none: {} } } });
+      await tx.dmcImport.update({ where: { id: importId }, data: { status: "UNDONE", undo: Prisma.DbNull, undoneAt: new Date(), yearId: null } });
+      if (u.yearCreated && (await tx.dmcImport.count({ where: { yearId: u.yearCreated, status: "CONFIRMED" } })) === 0) {
+        await tx.academicYear.deleteMany({ where: { id: u.yearCreated, setup: { equals: Prisma.DbNull } } });
+      }
+      if (u.prevCurrentId && (await tx.academicYear.findUnique({ where: { id: u.prevCurrentId } }))) {
+        await tx.academicYear.updateMany({ data: { isCurrent: false } });
+        await tx.academicYear.update({ where: { id: u.prevCurrentId }, data: { isCurrent: true } });
+      }
+      if (u.dmcCodeSet && (await tx.dmcImport.count({ where: { status: "CONFIRMED" } })) === 0) await tx.school.updateMany({ where: { id: schoolId }, data: { dmcCode: null } });
+      await tx.auditLog.create({ data: { schoolId, userId, action: "dmc.import.undo", detail: { importId, year: imp.year, round: imp.round } } });
+      return { year: imp.year, round: imp.round };
     },
     { timeoutMs: 120_000 },
   );

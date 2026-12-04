@@ -6,7 +6,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { LEADERSHIP, UNIT_KIND, UNIT_ROLE, newJoinCode, normalizeChart, type LeadershipKey, type UnitKindKey, type UnitRoleKey } from "@/core/staff/meta";
-import { deleteObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 
 export type StaffState = { ok?: string; error?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -109,7 +109,7 @@ export async function saveStaff(schoolCode: string, _prev: StaffState, form: For
     return staffId;
   });
   if (!savedId) return { error: "ไม่พบบุคลากร" };
-  if (oldPhoto) await deleteObject(schoolKeyPrefix(school.id) + oldPhoto).catch(() => null);
+  if (oldPhoto) await deleteSchoolFile(school.id, oldPhoto);
   await done(schoolCode);
   if (!UUID.test(id)) redirect(`/${schoolCode}/manage/staff/${savedId}?created=1`);
   return { ok: "บันทึกแล้ว" };
@@ -126,7 +126,7 @@ export async function deleteStaff(schoolCode: string, form: FormData) {
     await tx.auditLog.create({ data: { schoolId: school.id, userId: session.user.id, action: "staff.delete", detail: { staffId: id } } });
     return s.photoKey;
   });
-  if (photo) await deleteObject(schoolKeyPrefix(school.id) + photo).catch(() => null);
+  if (photo) await deleteSchoolFile(school.id, photo);
   await done(schoolCode);
   redirect(`/${schoolCode}/manage/staff`);
 }

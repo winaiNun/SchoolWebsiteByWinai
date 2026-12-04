@@ -1,6 +1,6 @@
 import "server-only";
 import { tenantTx } from "@/core/tenant/db";
-import { deleteObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 
 /**
  * Deletes inline images (relative keys like "posts/inline/x.webp") that no post of this
@@ -21,6 +21,6 @@ export async function deleteUnreferencedInline(schoolId: string, keys: string[])
     return used;
   });
   await Promise.all(
-    unique.filter((k) => !stillUsed.has(k)).map((k) => deleteObject(schoolKeyPrefix(schoolId) + k).catch(() => {})),
+    unique.filter((k) => !stillUsed.has(k)).map((k) => deleteSchoolFile(schoolId, k)),
   );
 }

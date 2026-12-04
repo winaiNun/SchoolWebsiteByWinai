@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
-import { confirmImport, MISSING_ACTIONS, roundDate, type MissingAction } from "@/core/students/dmc-import";
+import { confirmImport, MISSING_ACTIONS, roundDate, undoImport, type MissingAction } from "@/core/students/dmc-import";
+import { applyNewYear, undoNewYear } from "@/core/years/new-year";
 import type { DmcRow } from "@/core/students/dmc-parse";
 import { MANUAL_EVENTS, STATUS_AFTER, isFieldGroup, isSelfEditField } from "@/core/students/meta";
 import { parseBangkokLocal } from "@/core/thai-date";
@@ -134,4 +135,78 @@ export async function saveSelfEditPolicy(schoolCode: string, _prev: StudentsStat
   });
   revalidatePath(`/${schoolCode}/manage/students`);
   return { ok: "บันทึกแล้ว" };
+}
+
+/** Undo the latest confirmed DMC import (within 7 days). */
+export async function undoLastImport(schoolCode: string, form: FormData) {
+  const { school, session } = await admin(schoolCode);
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  await undoImport(school.id, id, session.user.id);
+  await refreshSite(schoolCode);
+  revalidatePath(`/${schoolCode}/manage/students`, "layout");
+}
+
+/* ---------- academic years, terms, new-year wizard ---------- */
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function saveTerms(schoolCode: string, _prev: StudentsState, form: FormData): Promise<StudentsState> {
+  const { school } = await admin(schoolCode);
+  const yearId = String(form.get("yearId") ?? "");
+  if (!UUID.test(yearId)) return { error: "ไม่พบปีการศึกษา" };
+  const terms: { number: number; start: string; end: string }[] = [];
+  for (const n of [1, 2, 3]) {
+    const start = String(form.get(`start${n}`) ?? "");
+    const end = String(form.get(`end${n}`) ?? "");
+    if (!start && !end) continue;
+    if (!DATE.test(start) || !DATE.test(end) || start > end) return { error: `วันที่ภาคเรียนที่ ${n} ไม่ถูกต้อง` };
+    terms.push({ number: n, start, end });
+  }
+  await tenantTx(school.id, async (tx) => {
+    if (!(await tx.academicYear.findUnique({ where: { id: yearId } }))) return;
+    await tx.term.deleteMany({ where: { yearId, number: { notIn: terms.map((t) => t.number) } } });
+    for (const t of terms) {
+      const data = { startDate: new Date(`${t.start}T00:00:00Z`), endDate: new Date(`${t.end}T00:00:00Z`) };
+      await tx.term.upsert({ where: { yearId_number: { yearId, number: t.number } }, create: { schoolId: school.id, yearId, number: t.number, ...data }, update: data });
+    }
+  });
+  revalidatePath(`/${schoolCode}/manage/students/years`);
+  return { ok: "บันทึกภาคเรียนแล้ว" };
+}
+
+export async function setCurrentYear(schoolCode: string, form: FormData) {
+  const { school } = await admin(schoolCode);
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  await tenantTx(school.id, async (tx) => {
+    if (!(await tx.academicYear.findUnique({ where: { id } }))) return;
+    await tx.academicYear.updateMany({ data: { isCurrent: false } });
+    await tx.academicYear.update({ where: { id }, data: { isCurrent: true } });
+  });
+  revalidatePath(`/${schoolCode}/manage/students`, "layout");
+}
+
+export async function runNewYear(schoolCode: string, _prev: StudentsState, form: FormData): Promise<StudentsState> {
+  const { school, session } = await admin(schoolCode);
+  const terms = [1, 2]
+    .map((n) => ({ number: n, start: String(form.get(`start${n}`) ?? ""), end: String(form.get(`end${n}`) ?? "") }))
+    .filter((t) => DATE.test(t.start) && DATE.test(t.end) && t.start <= t.end);
+  try {
+    const r = await applyNewYear(school.id, session.user.id, { graduate: form.get("graduate") === "on", terms });
+    await refreshSite(schoolCode);
+    revalidatePath(`/${schoolCode}/manage/students`, "layout");
+    return { ok: `ขึ้นปีการศึกษา ${r.year} แล้ว: เลื่อนชั้น ${r.promoted} คน${r.graduated ? ` · บันทึกจบช่วงชั้น ${r.graduated} คน` : ""}` };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "ขึ้นปีใหม่ไม่สำเร็จ" };
+  }
+}
+
+export async function cancelNewYear(schoolCode: string, form: FormData) {
+  const { school, session } = await admin(schoolCode);
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  await undoNewYear(school.id, session.user.id, id);
+  await refreshSite(schoolCode);
+  revalidatePath(`/${schoolCode}/manage/students`, "layout");
 }

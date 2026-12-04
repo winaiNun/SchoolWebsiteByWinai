@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
-import { deleteObject, getObject, putObject, schoolKeyPrefix } from "@/core/storage";
+import { getObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile, QuotaError, saveSchoolFile } from "@/core/files";
 import { ImageError, parseCrop, processImage } from "@/core/media/images";
 import { IMAGE_PRESETS } from "@/core/media/presets";
 import { studentPhotoUrl, studentRouteAccess } from "@/core/students/access";
@@ -57,10 +58,10 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   try {
     const img = await processImage(Buffer.from(await file.arrayBuffer()), "studentPhoto", parseCrop(form?.get("crop")));
     const key = `${IMAGE_PRESETS.studentPhoto.prefix}${randomUUID()}.${img.ext}`;
-    await putObject(schoolKeyPrefix(a.school.id) + key, img.body, img.contentType);
+    await saveSchoolFile(a.school.id, key, img.body, img.contentType, { uploadedById: a.session.user.id, refId: studentId });
     await a.tdb.person.update({ where: { id: s.person.id }, data: { photoKey: key } });
     await a.tdb.auditLog.create({ data: { schoolId: a.school.id, userId: a.session.user.id, action: "student.photo", detail: { studentId, replaced: Boolean(s.person.photoKey) } } });
-    if (s.person.photoKey) await deleteObject(schoolKeyPrefix(a.school.id) + s.person.photoKey).catch(() => null);
+    if (s.person.photoKey) await deleteSchoolFile(a.school.id, s.person.photoKey);
     return Response.json({
       url: studentPhotoUrl(schoolCode, studentId, key),
       key,
@@ -72,7 +73,7 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
       sourceFormat: img.sourceFormat,
     });
   } catch (e) {
-    return Response.json({ error: e instanceof ImageError ? e.message : "ประมวลผลรูปไม่สำเร็จ" }, { status: 400 });
+    return Response.json({ error: e instanceof ImageError || e instanceof QuotaError ? e.message : "ประมวลผลรูปไม่สำเร็จ" }, { status: 400 });
   }
 }
 
@@ -86,7 +87,7 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/[schoolCode]/man
   if (s.person.photoKey) {
     await a.tdb.person.update({ where: { id: s.person.id }, data: { photoKey: null } });
     await a.tdb.auditLog.create({ data: { schoolId: a.school.id, userId: a.session.user.id, action: "student.photo.delete", detail: { studentId } } });
-    await deleteObject(schoolKeyPrefix(a.school.id) + s.person.photoKey).catch(() => null);
+    await deleteSchoolFile(a.school.id, s.person.photoKey);
   }
   return Response.json({ ok: true });
 }

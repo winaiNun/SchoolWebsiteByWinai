@@ -79,7 +79,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       <form action={deleteStaff.bind(null, schoolCode)} className="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <input type="hidden" name="id" value={s.id} />
         <ConfirmButton
-          message={`ลบ ${fullName(s.person)} ออกจากทำเนียบ? (บัญชีผู้ใช้ ถ้ามี ยังอยู่ในเมนู “ผู้ใช้”)`}
+          message={`ลบ ${fullName(s.person)} ออกจากทำเนียบ?`} detail="ข้อมูลและรูปจะถูกลบ บัญชีผู้ใช้ (ถ้ามี) ยังอยู่ในเมนู “ผู้ใช้”" confirmText="ลบบุคลากร"
           className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
         >
           <AppIcon name="delete" className="h-4 w-4" /> ลบบุคลากรนี้

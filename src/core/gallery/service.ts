@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { tenantDb } from "@/core/tenant/db";
-import { deleteObject, putObject, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile, saveSchoolFile } from "@/core/files";
 import { processImage } from "@/core/media/images";
 import { IMAGE_PRESETS } from "@/core/media/presets";
 import { downloadDriveFile, listFolderImages } from "@/core/media/gdrive";
@@ -26,7 +26,7 @@ export async function syncAlbumFromDrive(schoolId: string, albumId: string, batc
   const gone = album.photos.filter((p) => p.driveFileId && !inFolder.has(p.driveFileId));
   for (const p of gone) {
     await tdb.albumPhoto.delete({ where: { id: p.id } });
-    await deleteObject(schoolKeyPrefix(schoolId) + p.key).catch(() => {});
+    await deleteSchoolFile(schoolId, p.key);
   }
 
   const todo = files.filter((f) => {
@@ -41,11 +41,11 @@ export async function syncAlbumFromDrive(schoolId: string, albumId: string, batc
     try {
       const img = await processImage(await downloadDriveFile(f.id), "gallery");
       const key = `${IMAGE_PRESETS.gallery.prefix}${randomUUID()}.${img.ext}`;
-      await putObject(schoolKeyPrefix(schoolId) + key, img.body, img.contentType);
+      await saveSchoolFile(schoolId, key, img.body, img.contentType, { name: f.name, refId: albumId });
       const existing = byFile.get(f.id);
       if (existing) {
         await tdb.albumPhoto.update({ where: { id: existing.id }, data: { key, width: img.width, height: img.height, driveModified: new Date(f.modifiedTime) } });
-        await deleteObject(schoolKeyPrefix(schoolId) + existing.key).catch(() => {});
+        await deleteSchoolFile(schoolId, existing.key);
         updated++;
       } else {
         await tdb.albumPhoto.create({
@@ -73,7 +73,7 @@ export async function syncAlbumFromDrive(schoolId: string, albumId: string, batc
 
 /** Delete an album's stored files (rows cascade with the album). */
 export async function deleteAlbumFiles(schoolId: string, keys: string[]) {
-  await Promise.all(keys.map((k) => deleteObject(schoolKeyPrefix(schoolId) + k).catch(() => {})));
+  await Promise.all(keys.map((k) => deleteSchoolFile(schoolId, k)));
 }
 
 export const thaiEventDate = new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeZone: "Asia/Bangkok" });

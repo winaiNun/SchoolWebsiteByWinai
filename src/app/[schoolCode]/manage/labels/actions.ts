@@ -5,7 +5,8 @@ import { refreshSite } from "@/core/tenant/cache";
 import { tenantDb } from "@/core/tenant/db";
 import { labelMediaKeys, normalizeLabels } from "@/core/site/labels";
 import { isIconName } from "@/components/icons/registry";
-import { deleteObject, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { objectExists, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 
 export type LabelsState = { ok?: string; error?: string };
 
@@ -38,7 +39,7 @@ export async function saveLabels(_prev: LabelsState, form: FormData): Promise<La
 
   // Pictures that were replaced or removed are no longer referenced anywhere
   const keep = new Set(after);
-  for (const key of before) if (!keep.has(key)) await deleteObject(prefix + key).catch(() => {});
+  for (const key of before) if (!keep.has(key)) await deleteSchoolFile(school.id, key);
 
   await refreshSite(schoolCode);
   const n = Object.keys(labels).length;

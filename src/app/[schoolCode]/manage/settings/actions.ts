@@ -9,7 +9,8 @@ import { normalizeHero, normalizeLayout } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
 import { normalizePageSections, referencedSlideshowIds } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
-import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 
 export type SettingsState = { ok?: string; error?: string };
 
@@ -120,12 +121,12 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     footerLinks,
   };
   await tdb.schoolSettings.upsert({ where: { schoolId: school.id }, update: data, create: { ...data, schoolId: school.id } });
-  if (current?.logoKey && current.logoKey !== logoKey) await deleteObject(schoolKeyPrefix(school.id) + current.logoKey).catch(() => {});
+  if (current?.logoKey && current.logoKey !== logoKey) await deleteSchoolFile(school.id, current.logoKey);
   for (const k of ["headerImageKey", "headerImageDarkKey"] as const) {
-    if (current?.[k] && current[k] !== headerKeys[k]) await deleteObject(schoolKeyPrefix(school.id) + current[k]).catch(() => {});
+    if (current?.[k] && current[k] !== headerKeys[k]) await deleteSchoolFile(school.id, current[k]);
   }
-  if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroVideoKey).catch(() => {});
-  if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteObject(schoolKeyPrefix(school.id) + current.heroImageKey).catch(() => {});
+  if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteSchoolFile(school.id, current.heroVideoKey);
+  if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteSchoolFile(school.id, current.heroImageKey);
 
   await refreshSite(schoolCode);
   return { ok: "บันทึกแล้ว" };

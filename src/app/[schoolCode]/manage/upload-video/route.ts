@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getSession } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
-import { putObject, schoolKeyPrefix } from "@/core/storage";
+import { QuotaError, saveSchoolFile } from "@/core/files";
 import { mediaUrl } from "@/core/site/urls";
 import { detectVideo, VIDEO_MAX_BYTES, VIDEO_MIME } from "@/core/media/video";
 
@@ -37,6 +37,11 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   if (!ext) return Response.json({ error: "รองรับเฉพาะวิดีโอ MP4 หรือ WebM" }, { status: 400 });
 
   const key = `videos/${randomUUID()}.${ext}`;
-  await putObject(schoolKeyPrefix(school.id) + key, buf, VIDEO_MIME[ext]);
+  try {
+    await saveSchoolFile(school.id, key, buf, VIDEO_MIME[ext], { name: file.name, uploadedById: session.user.id });
+  } catch (e) {
+    if (e instanceof QuotaError) return Response.json({ error: e.message }, { status: 413 });
+    throw e;
+  }
   return Response.json({ key, url: mediaUrl(school.code, key), bytes: buf.length });
 }

@@ -88,7 +88,7 @@ async function AlbumEdit({ params }: { params: Params }) {
                   <input type="hidden" name="albumId" value={album.id} />
                   <input type="hidden" name="photoId" value={p.id} />
                   <button name="intent" value="cover" className="rounded bg-white/90 px-2 py-1 text-zinc-900">ตั้งเป็นปก</button>
-                  <ConfirmButton message="ลบรูปนี้?" name="intent" value="delete" className="rounded bg-red-600 px-2 py-1 text-white">
+                  <ConfirmButton message="ลบรูปนี้?" detail="รูปจะถูกลบออกจากอัลบั้มและกู้คืนไม่ได้" confirmText="ลบรูป" name="intent" value="delete" className="rounded bg-red-600 px-2 py-1 text-white">
                     ลบ
                   </ConfirmButton>
                 </form>
@@ -101,7 +101,7 @@ async function AlbumEdit({ params }: { params: Params }) {
       <form action={deleteAlbum} className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
         <input type="hidden" name="schoolCode" value={schoolCode} />
         <input type="hidden" name="albumId" value={album.id} />
-        <ConfirmButton message="ลบอัลบั้มนี้และรูปทั้งหมดถาวร? กู้คืนไม่ได้" className="text-sm text-red-700 dark:text-red-400 underline">
+        <ConfirmButton message="ลบอัลบั้มนี้?" detail="รูปทั้งหมดในอัลบั้มจะถูกลบถาวร กู้คืนไม่ได้" confirmText="ลบอัลบั้ม" className="text-sm text-red-700 dark:text-red-400 underline">
           ลบอัลบั้มนี้
         </ConfirmButton>
       </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useImageUpload } from "@/components/media/use-image-upload";
@@ -21,7 +22,7 @@ export function StudentPhotoField({ schoolCode, studentId, initialUrl, initials 
   });
 
   async function remove() {
-    if (!confirm("ลบรูปนักเรียนคนนี้?")) return;
+    if (!(await confirmDialog({ title: "ลบรูปนักเรียนคนนี้?", message: "ลบแล้วต้องอัปโหลดใหม่ถ้าต้องการใช้รูปอีก", confirmText: "ลบรูป" }))) return;
     setRemoving(true);
     const res = await fetch(endpoint, { method: "DELETE" }).catch(() => null);
     setRemoving(false);

@@ -1,19 +1,95 @@
-/** Website modules a school can switch on/off. Missing rows mean "default". */
+/**
+ * Module manifest (PLAN §18.5) — client-safe. Every module declares here what it is, what it needs
+ * and where it appears; the modules page, back-office menu and announcement targeting read this.
+ * Missing rows in school_modules mean "default".
+ *
+ * Adding a module: add an entry, its labels group (src/core/site/labels.ts), its tables (with RLS),
+ * and optionally a pending-work provider in src/core/modules/pending.ts.
+ */
+import type { IconName } from "@/components/icons/registry";
+import type { LabelGroup } from "@/core/site/labels";
+
+type Role = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
+export type ModuleCategory = "website" | "school";
+export type ModuleManifest = {
+  label: string;
+  description: string;
+  icon: IconName;
+  category: ModuleCategory;
+  default: boolean;
+  /** other modules that must be on first */
+  dependsOn?: readonly string[];
+  /** back-office menu entries (path under /{code}/manage) */
+  manageNav?: readonly { path: string; label: string; icon: IconName; roles: readonly Role[] }[];
+  /** labels groups this module owns (shown together on the labels page) */
+  labelGroups?: readonly LabelGroup[];
+  /** school tables this module owns (all school_id + RLS) */
+  tables?: readonly string[];
+};
+
+const STAFF_ROLES = ["SCHOOL_ADMIN", "TEACHER"] as const;
+const ADMIN = ["SCHOOL_ADMIN"] as const;
+
 export const MODULES = {
-  news: { label: "ข่าวประชาสัมพันธ์", default: true },
-  gallery: { label: "แกลเลอรีภาพ / อัลบั้มกิจกรรม", default: true },
-  about: { label: "เกี่ยวกับโรงเรียน", default: true },
-  contact: { label: "ติดต่อเรา", default: true },
-  pwa: { label: "ติดตั้งเป็นแอปบนมือถือ (PWA)", default: true },
-  students: { label: "นักเรียน (ทะเบียน นำเข้า DMC และสารสนเทศนักเรียน)", default: false },
-  staff: { label: "บุคลากร (ทำเนียบ โครงสร้างการบริหาร ลงทะเบียนครู)", default: false },
-} as const;
+  news: {
+    label: "ข่าวประชาสัมพันธ์",
+    description: "เขียนข่าว ส่งตรวจ เผยแพร่ ข่าวภายนอก ไฟล์แนบ",
+    icon: "news",
+    category: "website",
+    default: true,
+    manageNav: [{ path: "/news", label: "ข่าว", icon: "news", roles: STAFF_ROLES }],
+    labelGroups: ["news"],
+    tables: ["posts", "post_stats"],
+  },
+  gallery: {
+    label: "แกลเลอรีภาพ / อัลบั้มกิจกรรม",
+    description: "อัลบั้มภาพกิจกรรม ซิงก์จากโฟลเดอร์ Google Drive ได้",
+    icon: "gallery",
+    category: "website",
+    default: true,
+    manageNav: [{ path: "/gallery", label: "แกลเลอรี", icon: "gallery", roles: STAFF_ROLES }],
+    labelGroups: ["gallery"],
+    tables: ["albums", "album_photos"],
+  },
+  about: { label: "เกี่ยวกับโรงเรียน", description: "ประวัติ วิสัยทัศน์ และส่วนที่เลือกแสดง", icon: "about", category: "website", default: true, labelGroups: ["about"] },
+  contact: { label: "ติดต่อเรา", description: "ที่อยู่ แผนที่ เบอร์โทร อีเมล", icon: "phone", category: "website", default: true, labelGroups: ["contact"] },
+  pwa: { label: "ติดตั้งเป็นแอปบนมือถือ (PWA)", description: "ผู้ปกครองกดติดตั้งเว็บเป็นแอปบนมือถือได้", icon: "mobile", category: "website", default: true },
+  students: {
+    label: "นักเรียน (ทะเบียน นำเข้า DMC และสารสนเทศนักเรียน)",
+    description: "ปีการศึกษา ภาคเรียน ชั้น/ห้อง นำเข้า DMC ย้อนได้ 7 วัน ตัวช่วยขึ้นปีใหม่ สารสนเทศบนเว็บ",
+    icon: "student",
+    category: "school",
+    default: false,
+    manageNav: [{ path: "/students", label: "นักเรียน", icon: "student", roles: STAFF_ROLES }],
+    labelGroups: ["studentStats"],
+    tables: ["academic_years", "terms", "classrooms", "students", "student_enrollments", "student_events", "student_contacts", "student_snapshots", "dmc_imports"],
+  },
+  staff: {
+    label: "บุคลากร (ทำเนียบ โครงสร้างการบริหาร ลงทะเบียนครู)",
+    description: "ครูลงทะเบียนเองด้วยรหัสโรงเรียน ทำเนียบ และผังโครงสร้างที่จัดแถว/คอลัมน์ได้",
+    icon: "directory",
+    category: "school",
+    default: false,
+    manageNav: [{ path: "/staff", label: "บุคลากร", icon: "directory", roles: ADMIN }],
+    labelGroups: ["staff"],
+    tables: ["staff", "org_units", "staff_assignments"],
+  },
+} as const satisfies Record<string, ModuleManifest>;
 
 export type ModuleKey = keyof typeof MODULES;
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
+export const isModuleKey = (k: string): k is ModuleKey => k in MODULES;
+export const manifestOf = (k: ModuleKey): ModuleManifest => MODULES[k];
 
 export function resolveModules(rows: { module: string; enabled: boolean }[]) {
   const result = Object.fromEntries(MODULE_KEYS.map((k) => [k, MODULES[k].default])) as Record<ModuleKey, boolean>;
   for (const r of rows) if (r.module in result) result[r.module as ModuleKey] = r.enabled;
+  // a module whose dependency is off is off too
+  for (const k of MODULE_KEYS) for (const d of manifestOf(k).dependsOn ?? []) if (isModuleKey(d) && !result[d]) result[k] = false;
   return result;
+}
+
+/** Back-office menu entries of the modules that are on, for this role. */
+export function moduleManageNav(on: Record<ModuleKey, boolean>, role: Role) {
+  return MODULE_KEYS.filter((k) => on[k]).flatMap((k) => (manifestOf(k).manageNav ?? []).filter((n) => n.roles.includes(role)).map((n) => ({ ...n, module: k })));
 }

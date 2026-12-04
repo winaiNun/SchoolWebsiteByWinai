@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -62,11 +63,24 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/staff/setting
         {code ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 px-4 py-2 font-mono text-2xl font-bold tracking-[0.3em] text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">{code}</span>
+            <CopyButton text={code} done="คัดลอกรหัสแล้ว" />
             <form action={join} className="flex flex-wrap gap-2">
-              <ConfirmButton name="op" value="new" message="สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้ทันที" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+              <ConfirmButton
+                name="op"
+                value="new"
+                icon="key"
+                message="สร้างรหัสลงทะเบียนใหม่?"
+                detail={<>รหัส <b className="font-mono">{code}</b> จะใช้ไม่ได้ทันที ครูที่ยังไม่ได้ลงทะเบียนต้องใช้รหัสใหม่ — อย่าลืมแจ้งในกลุ่มครู</>}
+                confirmText="สร้างรหัสใหม่" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
                 <AppIcon name="sparkles" className="h-4 w-4" /> สร้างรหัสใหม่
               </ConfirmButton>
-              <ConfirmButton name="op" value="off" message="ปิดรับลงทะเบียน?" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950">
+              <ConfirmButton
+                name="op"
+                value="off"
+                icon="lock"
+                message="ปิดรับลงทะเบียน?"
+                detail="หน้าลงทะเบียนจะแจ้งว่าปิดรับ รหัสเดิมจะถูกยกเลิก เปิดใหม่ได้ภายหลัง (จะได้รหัสใหม่)"
+                confirmText="ปิดรับลงทะเบียน" className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950">
                 <AppIcon name="lock" className="h-4 w-4" /> ปิดรับลงทะเบียน
               </ConfirmButton>
             </form>

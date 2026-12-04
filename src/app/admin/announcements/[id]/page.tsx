@@ -42,7 +42,7 @@ async function Content({ params, searchParams }: PageProps<"/admin/announcements
         </div>
         <form action={deleteAnnouncement}>
           <input type="hidden" name="id" value={a.id} />
-          <ConfirmButton message="ลบประกาศนี้และสถิติทั้งหมด?" className="text-sm text-red-700 hover:underline dark:text-red-400">
+          <ConfirmButton message="ลบประกาศนี้?" detail="สถิติการเห็น/กด และภาพของประกาศจะถูกลบด้วย กู้คืนไม่ได้" confirmText="ลบประกาศ" className="text-sm text-red-700 hover:underline dark:text-red-400">
             ลบประกาศ
           </ConfirmButton>
         </form>

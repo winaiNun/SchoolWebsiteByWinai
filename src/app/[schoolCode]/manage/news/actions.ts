@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { refreshSite } from "@/core/tenant/cache";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
-import { deleteObject, MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 import { docToText, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import { parseBangkokLocal } from "@/core/thai-date";
@@ -84,7 +85,7 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   } else {
     await tdb.post.create({ data: { ...data, schoolId: school.id, authorId: session.user.id } });
   }
-  if (oldCover && oldCover !== coverKey) await deleteObject(schoolKeyPrefix(school.id) + oldCover).catch(() => {});
+  if (oldCover && oldCover !== coverKey) await deleteSchoolFile(school.id, oldCover);
   // Inline images removed in this edit (and not used by another post) are deleted from storage
   if (existing?.content) {
     const before = inlineMediaKeys(sanitizeDoc(existing.content, schoolCode), schoolCode);
@@ -131,7 +132,7 @@ export async function deletePost(form: FormData) {
   if (!allowed) redirect(`/${schoolCode}/manage/news?error=forbidden`);
 
   await tdb.post.delete({ where: { id: post.id } });
-  if (post.coverKey) await deleteObject(schoolKeyPrefix(school.id) + post.coverKey).catch(() => {});
+  if (post.coverKey) await deleteSchoolFile(school.id, post.coverKey);
   if (post.content) await deleteUnreferencedInline(school.id, inlineMediaKeys(sanitizeDoc(post.content, schoolCode), schoolCode));
   await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/news?saved=deleted`);

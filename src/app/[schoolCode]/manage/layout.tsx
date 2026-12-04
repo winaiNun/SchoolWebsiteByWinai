@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ManageNav } from "./manage-nav";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import type { IconName } from "@/components/icons/registry";
+import { moduleManageNav, resolveModules } from "@/core/site/modules";
 
 const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
 
@@ -25,12 +26,12 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const isAdmin = membership.role === "SCHOOL_ADMIN";
   const base = `/${school.code}/manage`;
 
+  const modules = site?.modules ?? resolveModules([]);
   const nav = [
     { href: base, label: "ภาพรวม", icon: "dashboard", on: true },
-    { href: `${base}/news`, label: "ข่าว", icon: "news", on: membership.role !== "STUDENT" && !!site?.modules.news },
-    { href: `${base}/gallery`, label: "แกลเลอรี", icon: "gallery", on: membership.role !== "STUDENT" && !!site?.modules.gallery },
-    { href: `${base}/students`, label: "นักเรียน", icon: "student", on: membership.role !== "STUDENT" && !!site?.modules.students },
-    { href: `${base}/staff`, label: "บุคลากร", icon: "directory", on: isAdmin && !!site?.modules.staff },
+    { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", on: membership.role !== "STUDENT" },
+    ...moduleManageNav(modules, membership.role).map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, on: true })),
+    { href: `${base}/files`, label: "ไฟล์และพื้นที่", icon: "folder", on: isAdmin },
     { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", on: isAdmin },
     { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", on: isAdmin },

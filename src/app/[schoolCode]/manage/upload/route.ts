@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getSession } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
-import { putObject, schoolKeyPrefix } from "@/core/storage";
+import { QuotaError, saveSchoolFile } from "@/core/files";
 import { mediaUrl } from "@/core/site/urls";
 import { ImageError, parseCrop, processImage } from "@/core/media/images";
 import { IMAGE_PRESETS, isPreset } from "@/core/media/presets";
@@ -38,7 +38,7 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   try {
     const img = await processImage(Buffer.from(await file.arrayBuffer()), presetRaw, parseCrop(form?.get("crop")));
     const key = `${IMAGE_PRESETS[presetRaw].prefix}${randomUUID()}.${img.ext}`;
-    await putObject(schoolKeyPrefix(school.id) + key, img.body, img.contentType);
+    await saveSchoolFile(school.id, key, img.body, img.contentType, { name: file.name, uploadedById: session.user.id });
     return Response.json({
       url: mediaUrl(school.code, key),
       key,
@@ -50,7 +50,7 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
       sourceFormat: img.sourceFormat,
     });
   } catch (e) {
-    const message = e instanceof ImageError ? e.message : "ประมวลผลรูปไม่สำเร็จ";
+    const message = e instanceof ImageError || e instanceof QuotaError ? e.message : "ประมวลผลรูปไม่สำเร็จ";
     return Response.json({ error: message }, { status: 400 });
   }
 }

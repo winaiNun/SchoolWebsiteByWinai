@@ -280,3 +280,16 @@ body {
 .header-img-dark { display: none; }
 [data-theme="dark"] .header-img-light { display: none; }
 [data-theme="dark"] .header-img-dark { display: block; }
+
+/* Confirm dialog + toast (src/components/confirm-dialog.tsx) */
+@keyframes confirm-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes confirm-out { to { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.confirm-dialog[open] { animation: confirm-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.confirm-dialog[open]::backdrop { animation: backdrop-in 0.18s ease-out; }
+.confirm-dialog.is-closing { animation: confirm-out 0.14s ease-in forwards; }
+.confirm-dialog.is-closing::backdrop { opacity: 0; transition: opacity 0.14s; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.app-toast { animation: toast-in 0.2s ease-out; transition: opacity 0.3s, transform 0.3s; }
+.app-toast.is-closing { opacity: 0; transform: translate(-50%, 8px); }
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast { animation: none; } }

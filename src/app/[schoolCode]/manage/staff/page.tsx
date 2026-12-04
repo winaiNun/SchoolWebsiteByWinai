@@ -82,7 +82,7 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/staff">) {
                   <ConfirmButton
                     name="decision"
                     value="reject"
-                    message={`ปฏิเสธและลบการลงทะเบียนของ ${fullName(s.person)}?`}
+                    message={`ปฏิเสธการลงทะเบียนของ ${fullName(s.person)}?`} detail="ข้อมูลที่กรอกและบัญชีที่สร้างไว้จะถูกลบ ผู้ลงทะเบียนต้องลงทะเบียนใหม่" confirmText="ปฏิเสธ"
                     className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950"
                   >
                     <AppIcon name="close" className="h-4 w-4" /> ปฏิเสธ

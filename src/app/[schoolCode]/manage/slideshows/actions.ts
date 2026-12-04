@@ -5,7 +5,8 @@ import { refreshSite } from "@/core/tenant/cache";
 import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
-import { deleteObject, objectExists, schoolKeyPrefix } from "@/core/storage";
+import { objectExists, schoolKeyPrefix } from "@/core/storage";
+import { deleteSchoolFile } from "@/core/files";
 import { parseBangkokLocal } from "@/core/thai-date";
 import { normalizeFocus } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
@@ -61,13 +62,13 @@ export async function saveSlideshow(_prev: SlideshowState, form: FormData): Prom
 }
 
 export async function deleteSlideshow(schoolCode: string, id: string) {
-  const { db, prefix } = await admin(schoolCode);
+  const { school, db } = await admin(schoolCode);
   const slides = await db.slide.findMany({ where: { slideshowId: id }, select: { imageKey: true, mobileImageKey: true, videoKey: true } });
   await db.slideshow.deleteMany({ where: { id } });
   for (const s of slides) {
-    await deleteObject(prefix + s.imageKey).catch(() => {});
-    if (s.mobileImageKey) await deleteObject(prefix + s.mobileImageKey).catch(() => {});
-    if (s.videoKey) await deleteObject(prefix + s.videoKey).catch(() => {});
+    await deleteSchoolFile(school.id, s.imageKey);
+    if (s.mobileImageKey) await deleteSchoolFile(school.id, s.mobileImageKey);
+    if (s.videoKey) await deleteSchoolFile(school.id, s.videoKey);
   }
   await refresh(schoolCode);
   redirect(`/${schoolCode}/manage/slideshows`);
@@ -127,7 +128,7 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
   if (current) {
     await db.slide.update({ where: { id: current.id }, data });
     for (const old of [current.imageKey, current.mobileImageKey, current.videoKey]) {
-      if (old && old !== imageKey && old !== mobileImageKey && old !== videoKey) await deleteObject(prefix + old).catch(() => {});
+      if (old && old !== imageKey && old !== mobileImageKey && old !== videoKey) await deleteSchoolFile(school.id, old);
     }
   } else {
     const last = await db.slide.findFirst({ where: { slideshowId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
@@ -138,13 +139,13 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
 }
 
 export async function deleteSlide(schoolCode: string, slideId: string) {
-  const { db, prefix } = await admin(schoolCode);
+  const { school, db } = await admin(schoolCode);
   const slide = await db.slide.findFirst({ where: { id: slideId } });
   if (!slide) return;
   await db.slide.delete({ where: { id: slide.id } });
-  await deleteObject(prefix + slide.imageKey).catch(() => {});
-  if (slide.mobileImageKey) await deleteObject(prefix + slide.mobileImageKey).catch(() => {});
-  if (slide.videoKey) await deleteObject(prefix + slide.videoKey).catch(() => {});
+  await deleteSchoolFile(school.id, slide.imageKey);
+  if (slide.mobileImageKey) await deleteSchoolFile(school.id, slide.mobileImageKey);
+  if (slide.videoKey) await deleteSchoolFile(school.id, slide.videoKey);
   await refresh(schoolCode, slide.slideshowId);
 }
 

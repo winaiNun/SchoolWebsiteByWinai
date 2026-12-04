@@ -83,7 +83,7 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/staff/units">
                   </form>
                   <form action={remove}>
                     <input type="hidden" name="id" value={u.id} />
-                    <ConfirmButton message={`ลบกลุ่ม “${u.name}”? (บุคลากรไม่ถูกลบ แค่ออกจากกลุ่มนี้)`} className={`${iconBtn} text-red-600 dark:text-red-400`}>
+                    <ConfirmButton message={`ลบกลุ่ม “${u.name}”?`} detail="บุคลากรไม่ถูกลบ เพียงออกจากกลุ่มนี้" confirmText="ลบกลุ่ม" className={`${iconBtn} text-red-600 dark:text-red-400`}>
                       <AppIcon name="delete" className="h-4 w-4" />
                     </ConfirmButton>
                   </form>

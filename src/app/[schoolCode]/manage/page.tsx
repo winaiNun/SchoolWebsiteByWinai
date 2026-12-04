@@ -13,6 +13,7 @@ import { AppIcon, type IconName } from "@/components/icons/registry";
 import { AnnouncementCards } from "@/components/announcement-cards";
 import { getDashboardAnnouncements } from "@/core/announcements/service";
 import { MODULES, MODULE_KEYS } from "@/core/site/modules";
+import { approvalInbox } from "@/core/approvals";
 
 const fmt = new Intl.NumberFormat("th-TH");
 
@@ -47,7 +48,7 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
   const mine = isAdmin ? {} : { authorId: session.user.id };
   const base = `/${school.code}/manage`;
 
-  const [published, pending, drafts, totals, members, albums, recent, popular, announcements] = await Promise.all([
+  const [published, pending, drafts, totals, members, albums, recent, popular, announcements, inbox] = await Promise.all([
     tdb.post.count({ where: { ...mine, status: "PUBLISHED" } }),
     tdb.post.count({ where: { ...mine, status: "PENDING" } }),
     tdb.post.count({ where: { ...mine, status: { in: ["DRAFT", "REJECTED"] } } }),
@@ -67,6 +68,7 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
       select: { id: true, title: true, viewCount: true },
     }),
     getDashboardAnnouncements({ school, userId: session.user.id, role: membership.role, modules: site.modules }),
+    approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules: site.modules }),
   ]);
   // No announcement → suggest modules this school hasn't switched on (admins only)
   const offModules = isAdmin && announcements.length === 0 ? MODULE_KEYS.filter((k) => !site.modules[k]) : [];
@@ -141,15 +143,16 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
         </Link>
       )}
 
-      {/* Needs attention */}
-      {isAdmin && pending > 0 && (
+      {/* Needs attention: everything waiting, from every module (approvals core) */}
+      {inbox.total > 0 && (
         <Link
-          href={`${base}/news?status=PENDING`}
+          href={`${base}/approvals`}
           className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-950"
         >
           <AppIcon name="alert" className="h-5 w-5 shrink-0" />
           <span className="flex-1">
-            มี <b>{fmt.format(pending)}</b> ข่าวรอให้คุณตรวจและอนุมัติ
+            มีงานรออนุมัติ <b>{fmt.format(inbox.total)}</b> รายการ
+            <span className="text-amber-800/80 dark:text-amber-300/80"> · {inbox.groups.map((g) => `${g.title} ${fmt.format(g.count)}`).join(" · ")}</span>
           </span>
           <span className="inline-flex items-center gap-1 font-semibold">
             ตรวจเลย <AppIcon name="next" className="h-4 w-4" />

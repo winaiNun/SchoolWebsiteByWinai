@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmDialog } from "@/components/confirm-dialog";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -256,8 +257,8 @@ export function SlideshowEditor({
                     <button
                       type="button"
                       disabled={pending}
-                      onClick={() => {
-                        if (!confirm("ลบสไลด์นี้? ภาพจะถูกลบด้วยและกู้คืนไม่ได้")) return;
+                      onClick={async () => {
+                        if (!(await confirmDialog({ title: "ลบสไลด์นี้?", message: "ภาพของสไลด์จะถูกลบด้วยและกู้คืนไม่ได้", confirmText: "ลบสไลด์" }))) return;
                         start(async () => {
                           await deleteSlide(schoolCode, s.id);
                           router.refresh();
@@ -283,8 +284,8 @@ export function SlideshowEditor({
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => {
-            if (!confirm(`ลบชุดสไลด์ "${show.name}" และสไลด์ทั้งหมดในชุด? กู้คืนไม่ได้`)) return;
+          onClick={async () => {
+            if (!(await confirmDialog({ title: `ลบชุดสไลด์ “${show.name}”?`, message: "สไลด์และภาพทั้งหมดในชุดนี้จะถูกลบ และกู้คืนไม่ได้", confirmText: "ลบชุดสไลด์" }))) return;
             start(() => deleteSlideshow(schoolCode, show.id));
           }}
           className="rounded-md px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"

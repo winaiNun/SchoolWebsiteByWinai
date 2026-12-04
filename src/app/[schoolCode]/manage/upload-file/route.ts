@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { getSession } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSchoolByCode } from "@/core/tenant/school";
-import { putObject, schoolKeyPrefix } from "@/core/storage";
+import { QuotaError, saveSchoolFile } from "@/core/files";
 import { mediaUrl } from "@/core/site/urls";
 import { cleanFileName, detectFileType, FILE_TYPES, MAX_FILE_BYTES } from "@/core/media/files";
 
@@ -34,6 +34,11 @@ export async function POST(req: Request, ctx: RouteContext<"/[schoolCode]/manage
   if (!ext) return Response.json({ error: "รองรับเฉพาะ PDF, Word, Excel, PowerPoint, OpenDocument, TXT, CSV" }, { status: 400 });
 
   const key = `files/${randomUUID()}.${ext}`;
-  await putObject(schoolKeyPrefix(school.id) + key, buf, FILE_TYPES[ext].mime);
+  try {
+    await saveSchoolFile(school.id, key, buf, FILE_TYPES[ext].mime, { name: cleanFileName(file.name), uploadedById: session.user.id });
+  } catch (e) {
+    if (e instanceof QuotaError) return Response.json({ error: e.message }, { status: 413 });
+    throw e;
+  }
   return Response.json({ key, url: mediaUrl(school.code, key), name: cleanFileName(file.name), size: buf.length, ext });
 }

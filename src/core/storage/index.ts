@@ -1,5 +1,5 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "@/lib/s3";
 
 // Phase 2: platform S3 bucket only. Phase 3 turns this into the multi-provider
@@ -38,6 +38,16 @@ export async function getObjectRange(key: string, range: string) {
 
 export async function deleteObject(key: string) {
   await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
+}
+
+/** Every object under a prefix (key + size), page by page. */
+export async function* listObjects(prefix: string) {
+  let ContinuationToken: string | undefined;
+  do {
+    const res = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken }));
+    for (const o of res.Contents ?? []) if (o.Key) yield { key: o.Key, size: o.Size ?? 0 };
+    ContinuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (ContinuationToken);
 }
 
 export async function objectExists(key: string) {
