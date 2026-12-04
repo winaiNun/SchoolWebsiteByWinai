@@ -57,6 +57,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
       }}
       groups={GROUPS}
       user={{ name: session.user.name, detail: "แอดมินใหญ่ของแพลตฟอร์ม" }}
+      search={{ url: "/admin/search", placeholder: "ค้นหาเมนู โรงเรียน (ชื่อหรือรหัส) ประกาศ…" }}
       signOutRedirect="/admin/login"
       themeTexts={THEME_TEXTS}
     >

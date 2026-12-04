@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AppIcon, type IconName } from "@/components/icons/registry";
 import { ThemeToggle, type ThemeTexts } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
+import { CommandPalette } from "./command-palette";
 
 export type ShellNavItem = { href: string; label: string; icon: IconName; badge?: number };
 export type ShellNavGroup = { key: string; label: string; items: ShellNavItem[] };
@@ -22,6 +23,8 @@ type Props = {
   topAction?: React.ReactNode;
   signOutRedirect: string;
   themeTexts: ThemeTexts;
+  /** Ctrl+K search: JSON endpoint + placeholder (menu pages are searched in the browser) */
+  search?: { url: string; placeholder: string };
   /** full-width bar under the top bar (e.g. read-only mode) */
   notice?: React.ReactNode;
   children: React.ReactNode;
@@ -195,7 +198,7 @@ function UserMenu({ user, menuLinks, signOutRedirect, themeTexts }: Pick<Props, 
  * grouped sidebar (narrow "rail" mode on desktop, slide-in drawer on phones/tablets),
  * sticky top bar with breadcrumb, inbox bell and user menu.
  */
-export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, signOutRedirect, themeTexts, notice, children }: Props) {
+export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, search, signOutRedirect, themeTexts, notice, children }: Props) {
   const [drawer, setDrawer] = useState(false);
   const rail = useSyncExternalStore(subscribeRail, getRail, () => false);
   const active = useActiveHref(groups);
@@ -259,7 +262,8 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sig
             )}
             <span className="truncate font-semibold">{active?.item.label ?? brand.name}</span>
           </nav>
-          {topAction && <div className="hidden md:block">{topAction}</div>}
+          {search && <CommandPalette url={search.url} placeholder={search.placeholder} groups={groups} extraLinks={menuLinks} />}
+          {topAction && <div className="hidden xl:block">{topAction}</div>}
           {inbox && (
             <Link href={inbox.href} className="relative rounded-full p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800" aria-label={`${inbox.label} ${inbox.count} รายการ`} title={inbox.label}>
               <AppIcon name="bell" className="h-5 w-5" />

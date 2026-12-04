@@ -4,7 +4,8 @@
  * Missing rows in school_modules mean "default".
  *
  * Adding a module: add an entry, its labels group (src/core/site/labels.ts), its tables (with RLS),
- * and optionally a pending-work provider in src/core/modules/pending.ts.
+ * and optionally providers for the approvals inbox (src/core/approvals), dashboard cards
+ * (src/core/modules/dashboard.ts) and Ctrl+K search (src/core/modules/search.ts).
  */
 import type { IconName } from "@/components/icons/registry";
 import type { LabelGroup } from "@/core/site/labels";

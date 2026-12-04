@@ -71,6 +71,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
       user={{ name: session.user.name, detail: viewAs ? "แอดมินใหญ่ (ดูอย่างเดียว)" : ROLE_LABEL[membership.role] }}
       menuLinks={[{ href: `/${school.code}`, label: "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
       inbox={inbox ? { href: `${base}/approvals`, count: inbox.total, label: "งานรออนุมัติ" } : undefined}
+      search={{ url: `${base}/search`, placeholder: isAdmin ? "ค้นหาเมนู ข่าว อัลบั้ม นักเรียน บุคลากร…" : "ค้นหาเมนู ข่าว อัลบั้ม…" }}
       topAction={
         <ViewSiteLink href={`/${school.code}`} compact>
           ดูเว็บไซต์
