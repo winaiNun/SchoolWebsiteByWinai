@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AppIcon, type IconName } from "@/components/icons/registry";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
 
 const TABS: { path: string; label: string; icon: IconName }[] = [
   { path: "", label: "รายชื่อบุคลากร", icon: "staff" },
@@ -12,17 +14,20 @@ export function StaffTabs({ schoolCode, current, pending = 0 }: { schoolCode: st
   const base = `/${schoolCode}/manage/staff`;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">บุคลากร</h1>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link href={`/${schoolCode}/staff`} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-            <AppIcon name="external" className="h-4 w-4" /> ดูทำเนียบบนเว็บ
-          </Link>
-          <Link href={`/${schoolCode}/staff/structure`} className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-            <AppIcon name="external" className="h-4 w-4" /> ดูโครงสร้างบนเว็บ
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="บุคลากร"
+        description="รายชื่อครูและบุคลากร กลุ่ม/ฝ่าย การลงทะเบียนด้วยรหัสโรงเรียน และผังโครงสร้างบนเว็บ"
+        actions={
+          <>
+            <a href={`/${schoolCode}/staff`} target="_blank" rel="noopener" className={btn("secondary", "sm")}>
+              <AppIcon name="external" className="h-4 w-4" /> ทำเนียบบนเว็บ
+            </a>
+            <a href={`/${schoolCode}/staff/structure`} target="_blank" rel="noopener" className={btn("secondary", "sm")}>
+              <AppIcon name="external" className="h-4 w-4" /> โครงสร้างบนเว็บ
+            </a>
+          </>
+        }
+      />
       <nav className="-mx-1 flex gap-1 overflow-x-auto border-b border-zinc-200 px-1 dark:border-zinc-800">
         {TABS.map((t) => {
           const on = t.path === current;

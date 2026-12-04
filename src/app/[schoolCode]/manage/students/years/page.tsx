@@ -7,11 +7,11 @@ import { formatThaiDate } from "@/core/thai-date";
 import { GRADE_LEVELS } from "@/core/students/grades";
 import { planNewYear } from "@/core/years/new-year";
 import { TERM_NAME, currentTerm, defaultTerms } from "@/core/years/terms";
-import { BackLink } from "@/components/back-link";
 import { AppIcon } from "@/components/icons/registry";
 import { ConfirmButton } from "@/components/confirm-button";
 import { cancelNewYear, runNewYear, saveTerms, setCurrentYear } from "../actions";
 import { NewYearForm, TermsForm } from "./year-forms";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -41,15 +41,16 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/students/year
   const waiting = Boolean(cur && (cur.setup as { prevCurrentId?: string } | null)?.prevCurrentId && cur._count.imports === 0);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <BackLink href={`/${schoolCode}/manage/students`}>นักเรียน</BackLink>
-      <div>
-        <h1 className="text-xl font-bold">ปีการศึกษาและภาคเรียน</h1>
-        <p className="text-sm text-zinc-500">
-          ปีปัจจุบัน {cur ? <b>{cur.year}</b> : "—"}
-          {now && <> · ขณะนี้ {TERM_NAME[now.number]}</>} · ระบบอื่น (เช็คชื่อ คะแนน PA) ใช้ปีและภาคเรียนจากหน้านี้
-        </p>
-      </div>
+    <div className="flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        title="ปีการศึกษาและภาคเรียน"
+        description={
+          <>
+            ปีปัจจุบัน {cur ? <b>{cur.year}</b> : "—"}
+            {now && <> · ขณะนี้ {TERM_NAME[now.number]}</>} · ระบบอื่น (เช็คชื่อ คะแนน PA) ใช้ปีและภาคเรียนจากหน้านี้
+          </>
+        }
+      />
 
       {waiting && cur && (
         <p className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">

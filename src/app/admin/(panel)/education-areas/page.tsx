@@ -5,6 +5,8 @@ import { listProvinces } from "@/core/school-info/geo";
 import { AREA_KINDS } from "@/core/school-info/meta";
 import { deleteEducationArea } from "../schools/actions";
 import { AreaForm } from "./area-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Card } from "@/components/backoffice/ui";
 
 export default function EducationAreasPage() {
   return (
@@ -25,18 +27,16 @@ async function Content() {
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <h1 className="mt-2 text-xl font-bold">เขตพื้นที่การศึกษา ({areas.length})</h1>
-      <p className="text-sm text-zinc-500">ยังไม่มีรายชื่อทางการแบบเปิดให้ดึงอัตโนมัติ — เพิ่มเฉพาะเขตที่มีโรงเรียนใช้งาน (สพป. 183 เขต, สพม. 62 เขต)</p>
+    <div className="w-full max-w-4xl">
+      <PageHeader title={`เขตพื้นที่การศึกษา (${areas.length})`} description="ยังไม่มีรายชื่อทางการแบบเปิดให้ดึงอัตโนมัติ — เพิ่มเฉพาะเขตที่มีโรงเรียนใช้งาน (สพป. 183 เขต, สพม. 62 เขต)" />
 
-      <section className="mt-6 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-        <h2 className="mb-3 font-semibold">เพิ่มเขตพื้นที่</h2>
+      <Card title="เพิ่มเขตพื้นที่" icon="add">
         <AreaForm provinces={provinces} />
-      </section>
+      </Card>
 
-      <div className="mt-6 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left dark:bg-zinc-900">
+          <thead className="border-b border-zinc-100 text-left text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             <tr>
               <th className="px-3 py-2">ประเภท</th>
               <th className="px-3 py-2">ชื่อ</th>

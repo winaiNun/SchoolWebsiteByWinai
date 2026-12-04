@@ -8,6 +8,8 @@ import { mediaUrl } from "@/core/site/urls";
 import { thaiEventDate } from "@/core/gallery/service";
 import { AppIcon } from "@/components/icons/registry";
 import { CreateAlbumForm } from "./create-album-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Alert, Card, EmptyState } from "@/components/backoffice/ui";
 
 export default function GalleryAdminPage(props: PageProps<"/[schoolCode]/manage/gallery">) {
   return (
@@ -31,27 +33,23 @@ async function GalleryAdmin({ params, searchParams }: PageProps<"/[schoolCode]/m
   });
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <AppIcon name="gallery" className="h-6 w-6 text-blue-700 dark:text-blue-400" />
-        <h1 className="text-xl font-bold">แกลเลอรีภาพ</h1>
-      </div>
-      {deleted && <p className="rounded-md bg-green-50 p-3 text-sm text-green-800 dark:text-green-300">ลบอัลบั้มแล้ว</p>}
+    <div className="flex flex-col gap-5">
+      <PageHeader title="แกลเลอรีภาพ" description="อัลบั้มภาพกิจกรรม อัปโหลดเองหรือซิงก์จากโฟลเดอร์ Google Drive" />
+      {deleted && <Alert tone="success">ลบอัลบั้มแล้ว</Alert>}
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="mb-3 font-semibold">สร้างอัลบั้มใหม่</h2>
+      <Card title="สร้างอัลบั้มใหม่" icon="add">
         <CreateAlbumForm schoolCode={schoolCode} />
-      </section>
+      </Card>
 
       {albums.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">ยังไม่มีอัลบั้ม</p>
+        <EmptyState icon="camera" title="ยังไม่มีอัลบั้ม" description="สร้างอัลบั้มแรกด้านบน แล้วอัปโหลดภาพกิจกรรมได้เลย" />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {albums.map((a) => {
             const cover = a.coverKey ?? a.photos[0]?.key;
             return (
               <li key={a.id}>
-                <Link href={`/${schoolCode}/manage/gallery/${a.id}`} className="block overflow-hidden rounded-xl border border-zinc-200 bg-white hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+                <Link href={`/${schoolCode}/manage/gallery/${a.id}`} className="group block overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:-translate-y-0.5 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="flex aspect-video items-center justify-center bg-zinc-100 dark:bg-zinc-800">
                     {cover ? (
                       // eslint-disable-next-line @next/next/no-img-element -- our resized media

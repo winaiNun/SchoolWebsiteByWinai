@@ -9,6 +9,8 @@ import { PAGE_KEYS, PAGES } from "@/core/site/sections";
 import { isSlideLive, SLIDE_ASPECTS, isSlideAspect } from "@/core/slideshow/meta";
 import { AppIcon } from "@/components/icons/registry";
 import { CreateSlideshowForm } from "./create-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { EmptyState } from "@/components/backoffice/ui";
 
 export default function SlideshowsPage({ params }: PageProps<"/[schoolCode]/manage/slideshows">) {
   return (
@@ -33,26 +35,23 @@ async function Slideshows({ params }: { params: PageProps<"/[schoolCode]/manage/
     PAGE_KEYS.filter((p) => site.settings.pageSections[p].some((s) => s.type === "slideshow" && s.slideshowId === id && s.enabled)).map((p) => PAGES[p].label);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
-      <div>
-        <h1 className="flex items-center gap-2 text-xl font-bold">
-          <AppIcon name="film" className="h-6 w-6 text-blue-700 dark:text-blue-400" /> แบนเนอร์สไลด์
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          สร้างชุดสไลด์ แล้วเลือกว่าจะแสดงที่หน้าไหนใน{" "}
-          <Link href={`/${schoolCode}/manage/settings`} className="text-blue-700 underline dark:text-blue-400">
-            ตั้งค่าเว็บไซต์ → ส่วนต่าง ๆ ของแต่ละหน้า
-          </Link>
-        </p>
-      </div>
+    <div className="flex max-w-5xl flex-col gap-5">
+      <PageHeader
+        title="แบนเนอร์สไลด์"
+        description={
+          <>
+            สร้างชุดสไลด์ แล้วเลือกว่าจะแสดงที่หน้าไหนใน{" "}
+            <Link href={`/${schoolCode}/manage/settings`} className="text-blue-700 underline dark:text-blue-400">
+              ตั้งค่าเว็บไซต์ → ส่วนต่าง ๆ ของแต่ละหน้า
+            </Link>
+          </>
+        }
+      />
 
       <CreateSlideshowForm schoolCode={schoolCode} />
 
       {shows.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-300 px-4 py-12 text-center text-sm text-zinc-500 dark:border-zinc-700">
-          <AppIcon name="film" className="h-8 w-8 opacity-40" />
-          ยังไม่มีชุดสไลด์ — ตั้งชื่อแล้วกด “สร้างชุดสไลด์” ด้านบน
-        </div>
+        <EmptyState icon="film" title="ยังไม่มีชุดสไลด์" description="ตั้งชื่อแล้วกด “สร้างชุดสไลด์” ด้านบน" />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {shows.map((sh) => {

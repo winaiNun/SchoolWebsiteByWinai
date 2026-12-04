@@ -3,6 +3,7 @@ import { requireSuperAdmin } from "@/core/auth/session";
 import { AppIcon, ICON_GROUPS, ICONS, type IconGroup, type IconName } from "@/components/icons/registry";
 import { FacebookIcon, LineIcon, YoutubeIcon } from "@/components/icons/brand-icons";
 import { IconPicker } from "@/components/icons/icon-picker";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 // Icon library reference: keys to use when building modules, menus and section headings
 export default function IconsPage() {
@@ -18,12 +19,16 @@ async function Icons() {
   const entries = Object.entries(ICONS) as [IconName, (typeof ICONS)[IconName]][];
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <h1 className="mt-2 text-2xl font-bold">คลังไอคอน</h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        ไอคอนเส้นแบบคลีน (Lucide, ใบอนุญาต ISC) {entries.length} แบบ คัดสำหรับระบบโรงเรียน — ใช้ด้วย <code>{'<AppIcon name="key" />'}</code> หรือให้ผู้ใช้เลือกด้วย{" "}
-        <code>{"<IconPicker />"}</code>
-      </p>
+    <div className="w-full max-w-5xl">
+      <PageHeader
+        title="คลังไอคอน"
+        description={
+          <>
+            ไอคอนเส้นแบบคลีน (Lucide, ใบอนุญาต ISC) {entries.length} แบบ คัดสำหรับระบบโรงเรียน — ใช้ด้วย <code>{'<AppIcon name="key" />'}</code> หรือให้ผู้ใช้เลือกด้วย{" "}
+            <code>{"<IconPicker />"}</code>
+          </>
+        }
+      />
 
       {(Object.keys(ICON_GROUPS) as IconGroup[]).map((g) => (
         <section key={g} className="mt-6">

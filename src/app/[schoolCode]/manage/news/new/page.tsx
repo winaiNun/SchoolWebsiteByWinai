@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import { requireSchoolMember } from "@/core/auth/session";
 import { PostForm } from "../post-form";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 export default function NewPostPage({ params }: PageProps<"/[schoolCode]/manage/news/new">) {
   return (
@@ -15,9 +15,8 @@ async function NewPost({ params }: { params: PageProps<"/[schoolCode]/manage/new
   const { schoolCode } = await params;
   const { membership } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN", "TEACHER"]);
   return (
-    <div className="max-w-3xl">
-      <BackLink href={`/${schoolCode}/manage/news`}>ข่าวทั้งหมด</BackLink>
-      <h1 className="mb-4 mt-4 text-xl font-bold">เขียนข่าวใหม่</h1>
+    <div className="max-w-4xl">
+      <PageHeader back={{ href: `/${schoolCode}/manage/news`, label: "ข่าวทั้งหมด" }} title="เขียนข่าวใหม่" description="บันทึกเป็นฉบับร่างก่อนได้ แล้วส่งตรวจหรือเผยแพร่ภายหลัง" />
       <PostForm schoolCode={schoolCode} isAdmin={membership.role === "SCHOOL_ADMIN"} />
     </div>
   );

@@ -5,12 +5,13 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSite } from "@/core/site/data";
 import { formatThaiDate } from "@/core/thai-date";
-import { BackLink } from "@/components/back-link";
 import { DmcUploadForm } from "./upload-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { AppIcon } from "@/components/icons/registry";
 import { UNDO_DAYS, undoableImportId } from "@/core/students/dmc-import";
 import { undoLastImport } from "../actions";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { EmptyState } from "@/components/backoffice/ui";
 
 const fmt = new Intl.NumberFormat("th-TH");
 const STATUS = {
@@ -43,12 +44,12 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <BackLink href={`/${schoolCode}/manage/students`}>นักเรียน</BackLink>
-      <div>
-        <h1 className="text-xl font-bold">นำเข้ารายชื่อนักเรียนจาก DMC</h1>
-        <p className="text-sm text-zinc-500">ปีละ 2 รอบ: 10 มิ.ย. (ภาคเรียนที่ 1) และ 10 พ.ย. (ภาคเรียนที่ 2) · อัปโหลด → ตรวจ → ยืนยัน ยังไม่มีอะไรเปลี่ยนจนกว่าจะกดยืนยัน</p>
-      </div>
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <PageHeader
+        back={{ href: `/${schoolCode}/manage/students`, label: "นักเรียน" }}
+        title="นำเข้ารายชื่อนักเรียนจาก DMC"
+        description="ปีละ 2 รอบ: 10 มิ.ย. (ภาคเรียนที่ 1) และ 10 พ.ย. (ภาคเรียนที่ 2) · อัปโหลด → ตรวจ → ยืนยัน ยังไม่มีอะไรเปลี่ยนจนกว่าจะกดยืนยัน"
+      />
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <DmcUploadForm schoolCode={schoolCode} />
         <ol className="mt-4 grid gap-2 text-sm text-zinc-600 sm:grid-cols-3 dark:text-zinc-400">
           <li><b>1.</b> DMC → รายงาน → ข้อมูลนักเรียนรายบุคคล → ส่งออก Excel</li>
@@ -60,7 +61,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
       <section>
         <h2 className="mb-2 font-semibold">ประวัติการนำเข้า</h2>
         {imports.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">ยังไม่เคยนำเข้า</p>
+          <EmptyState icon="download" title="ยังไม่เคยนำเข้า" description="อัปโหลดไฟล์ Excel จาก DMC ด้านบนเพื่อเริ่ม" />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
             <table className="w-full text-sm">

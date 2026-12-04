@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
@@ -10,6 +9,9 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { AnnouncementForm } from "../announcement-form";
 import { loadTargetChoices } from "../form-data";
 import { deleteAnnouncement } from "../actions";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
+import { Alert } from "@/components/backoffice/ui";
 
 const fmt = new Intl.NumberFormat("th-TH");
 
@@ -33,21 +35,21 @@ async function Content({ params, searchParams }: PageProps<"/admin/announcements
 
   const linkKind = !a.link ? "none" : a.link.startsWith("manage:") ? "manage" : "external";
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
-      <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">แก้ไขประกาศ</h1>
-          <p className="text-sm text-zinc-500">ตรงกลุ่มเป้าหมายตอนนี้ {fmt.format(reach)} โรงเรียน (คำนวณจากค่าที่บันทึกแล้ว)</p>
-        </div>
-        <form action={deleteAnnouncement}>
-          <input type="hidden" name="id" value={a.id} />
-          <ConfirmButton message="ลบประกาศนี้?" detail="สถิติการเห็น/กด และภาพของประกาศจะถูกลบด้วย กู้คืนไม่ได้" confirmText="ลบประกาศ" className="text-sm text-red-700 hover:underline dark:text-red-400">
-            ลบประกาศ
-          </ConfirmButton>
-        </form>
-      </div>
-      {created && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800 dark:bg-green-950 dark:text-green-300">✓ สร้างประกาศแล้ว</p>}
+    <div className="w-full max-w-4xl">
+      <PageHeader
+        back={{ href: "/admin/announcements", label: "ประกาศถึงโรงเรียน" }}
+        title="แก้ไขประกาศ"
+        description={`ตรงกลุ่มเป้าหมายตอนนี้ ${fmt.format(reach)} โรงเรียน (คำนวณจากค่าที่บันทึกแล้ว)`}
+        actions={
+          <form action={deleteAnnouncement}>
+            <input type="hidden" name="id" value={a.id} />
+            <ConfirmButton message="ลบประกาศนี้?" detail="สถิติการเห็น/กด และภาพของประกาศจะถูกลบด้วย กู้คืนไม่ได้" confirmText="ลบประกาศ" className={btn("danger", "sm")}>
+              ลบประกาศ
+            </ConfirmButton>
+          </form>
+        }
+      />
+      {created && <Alert tone="success" className="mb-4">สร้างประกาศแล้ว</Alert>}
       <AnnouncementForm
         values={{
           id: a.id,

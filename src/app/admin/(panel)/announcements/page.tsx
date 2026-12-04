@@ -6,6 +6,10 @@ import { platformDb } from "@/core/tenant/db";
 import { targetSchoolsWhere } from "@/core/announcements/service";
 import { formatThaiDate } from "@/core/thai-date";
 import { setAnnouncementPublished } from "./actions";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
+import { EmptyState } from "@/components/backoffice/ui";
+import { AppIcon } from "@/components/icons/registry";
 
 const fmt = new Intl.NumberFormat("th-TH");
 
@@ -39,23 +43,23 @@ async function Content() {
   const schoolsSeen = (id: string) => seenBy.filter((r) => r.announcementId === id).length;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">ประกาศถึงโรงเรียน ({list.length})</h1>
-          <p className="text-sm text-zinc-500">แสดงเป็นการ์ดบนหน้าแรกหลังบ้านของโรงเรียนที่ตรงกลุ่มเป้าหมาย สูงสุด 3 ประกาศพร้อมกัน (ลำดับความสำคัญสูงก่อน)</p>
-        </div>
-        <Link href="/admin/announcements/new" className="rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-          + สร้างประกาศ
-        </Link>
-      </div>
+    <div className="w-full max-w-5xl">
+      <PageHeader
+        title={`ประกาศถึงโรงเรียน (${list.length})`}
+        description="แสดงเป็นการ์ดบนหน้าแรกหลังบ้านของโรงเรียนที่ตรงกลุ่มเป้าหมาย สูงสุด 3 ประกาศพร้อมกัน (ลำดับความสำคัญสูงก่อน)"
+        actions={
+          <Link href="/admin/announcements/new" className={btn("primary")}>
+            <AppIcon name="add" className="h-4 w-4" /> สร้างประกาศ
+          </Link>
+        }
+      />
 
       {list.length === 0 ? (
-        <p className="mt-8 rounded-xl border border-dashed border-zinc-300 p-8 text-center text-zinc-500 dark:border-zinc-700">ยังไม่มีประกาศ</p>
+        <EmptyState icon="announcement" title="ยังไม่มีประกาศ" description="สร้างประกาศเพื่อแจ้งข่าวหรือชวนโรงเรียนเปิดใช้ระบบใหม่" />
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-md border border-zinc-200 dark:border-zinc-800">
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <table className="w-full text-sm">
-            <thead className="bg-zinc-50 text-left dark:bg-zinc-900">
+            <thead className="border-b border-zinc-100 text-left text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               <tr>
                 <th className="px-3 py-2">หัวข้อ</th>
                 <th className="px-3 py-2">สถานะ</th>

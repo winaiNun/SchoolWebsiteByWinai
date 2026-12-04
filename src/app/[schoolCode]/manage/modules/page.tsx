@@ -6,6 +6,9 @@ import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
 import { MODULE_KEYS, MODULES, isModuleKey, manifestOf, type ModuleCategory } from "@/core/site/modules";
 import { AppIcon } from "@/components/icons/registry";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Alert } from "@/components/backoffice/ui";
+import { btn } from "@/components/backoffice/styles";
 
 const CATEGORY: Record<ModuleCategory, string> = { website: "ส่วนของเว็บไซต์", school: "ระบบงานโรงเรียน" };
 
@@ -53,9 +56,8 @@ async function Modules({ params, searchParams }: PageProps<"/[schoolCode]/manage
 
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-1 text-xl font-bold">ระบบย่อย</h1>
-      <p className="mb-4 text-sm text-zinc-500">เปิดหรือปิดส่วนต่าง ๆ ของเว็บไซต์โรงเรียน ระบบที่ปิดจะหายจากเมนูและหน้าแรก</p>
-      {saved && <p className="mb-3 rounded-md bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">บันทึกแล้ว</p>}
+      <PageHeader title="ระบบย่อย" description="เปิดหรือปิดส่วนต่าง ๆ ของเว็บไซต์โรงเรียน ระบบที่ปิดจะหายจากเมนู หน้าแรก และหลังบ้าน" />
+      {saved && <Alert tone="success" className="mb-4">บันทึกแล้ว</Alert>}
       <form action={saveModules} className="flex flex-col gap-5">
         <input type="hidden" name="schoolCode" value={schoolCode} />
         {(Object.keys(CATEGORY) as ModuleCategory[]).map((cat) => (
@@ -83,7 +85,7 @@ async function Modules({ params, searchParams }: PageProps<"/[schoolCode]/manage
             </div>
           </section>
         ))}
-        <button className="self-start rounded-md bg-blue-700 px-5 py-2 font-medium text-white hover:bg-blue-800">บันทึก</button>
+        <button className={`${btn("primary")} self-start`}>บันทึก</button>
       </form>
     </div>
   );

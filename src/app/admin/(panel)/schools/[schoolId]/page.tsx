@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
 import { listProvinces, getSubdistrict, formatThaiAddress } from "@/core/school-info/geo";
 import { SchoolInfoForm } from "./school-info-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { ViewSiteLink } from "@/components/view-site-link";
 
 export default function SchoolInfoPage({ params }: PageProps<"/admin/schools/[schoolId]">) {
   return (
@@ -29,18 +29,19 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
   const sub = school.subdistrictCode ? await getSubdistrict(school.subdistrictCode) : null;
 
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <BackLink href="/admin">โรงเรียนทั้งหมด</BackLink>
-      <h1 className="mt-2 text-xl font-bold">{school.name}</h1>
-      <p className="text-sm text-zinc-500">
-        รหัส <span className="font-mono">{school.code}</span>
-        {sub && <> · {formatThaiAddress(sub, school.addressLine)}</>}
-        {" · "}
-        <Link href={`/${school.code}`} className="text-blue-700 underline dark:text-blue-400">
-          เปิดเว็บไซต์
-        </Link>
-      </p>
-      <section className="mt-6 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+    <div className="w-full max-w-4xl">
+      <PageHeader
+        back={{ href: "/admin", label: "โรงเรียนทั้งหมด" }}
+        title={school.name}
+        description={
+          <>
+            รหัส <span className="font-mono">{school.code}</span>
+            {sub && <> · {formatThaiAddress(sub, school.addressLine)}</>}
+          </>
+        }
+        actions={<ViewSiteLink href={`/${school.code}`}>เปิดเว็บไซต์</ViewSiteLink>}
+      />
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <SchoolInfoForm
           provinces={provinces}
           areas={areas.map((a) => ({ id: a.id, kind: a.kind, name: a.name, province: a.province?.nameTh ?? null }))}

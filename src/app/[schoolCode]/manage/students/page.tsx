@@ -14,6 +14,9 @@ import { SelfEditPolicyForm } from "./self-edit-form";
 import { StudentFilters } from "./student-filters";
 import { TablePager } from "@/components/table-pager";
 import { studentPhotoUrl } from "@/core/students/access";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
+import { EmptyState } from "@/components/backoffice/ui";
 
 const fmt = new Intl.NumberFormat("th-TH");
 const SIZES = [25, 50, 100];
@@ -52,17 +55,19 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   if (!year) {
     return (
       <div className="flex max-w-3xl flex-col gap-4">
-        <h1 className="text-xl font-bold">นักเรียน</h1>
-        <div className="rounded-2xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
-          <AppIcon name="student" className="mx-auto h-10 w-10 text-zinc-400" />
-          <p className="mt-2 font-semibold">ยังไม่มีรายชื่อนักเรียน</p>
-          <p className="text-sm text-zinc-500">{isAdmin ? "เริ่มจากนำเข้าไฟล์รายชื่อนักเรียนจาก DMC" : "รอแอดมินโรงเรียนนำเข้ารายชื่อจาก DMC"}</p>
-          {isAdmin && (
-            <Link href={`${base}/import`} className="mt-4 inline-flex items-center gap-2 rounded-full bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-              <AppIcon name="download" className="h-4 w-4 rotate-180" /> นำเข้าจาก DMC
-            </Link>
-          )}
-        </div>
+        <PageHeader title="นักเรียน" description="ทะเบียนนักเรียน ชั้น/ห้อง และสารสนเทศนักเรียน" />
+        <EmptyState
+          icon="student"
+          title="ยังไม่มีรายชื่อนักเรียน"
+          description={isAdmin ? "เริ่มจากนำเข้าไฟล์รายชื่อนักเรียนจาก DMC" : "รอแอดมินโรงเรียนนำเข้ารายชื่อจาก DMC"}
+          action={
+            isAdmin && (
+              <Link href={`${base}/import`} className={btn("primary")}>
+                <AppIcon name="download" className="h-4 w-4 rotate-180" /> นำเข้าจาก DMC
+              </Link>
+            )
+          }
+        />
       </div>
     );
   }
@@ -135,31 +140,27 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">นักเรียน</h1>
-          {lastImport && (
-            <p className="text-sm text-zinc-500">
-              นำเข้าล่าสุด: ปี {lastImport.year} รอบ {lastImport.round} · ข้อมูล ณ {formatThaiDate(lastImport.dataDate)}
-            </p>
-          )}
-        </div>
-        {isAdmin && (
-          <div className="flex flex-wrap gap-2">
+      <PageHeader
+        title="นักเรียน"
+        description={lastImport ? `นำเข้าล่าสุด: ปี ${lastImport.year} รอบ ${lastImport.round} · ข้อมูล ณ ${formatThaiDate(lastImport.dataDate)}` : "ทะเบียนนักเรียน ชั้น/ห้อง และสารสนเทศนักเรียน"}
+        actions={
+          isAdmin && (
+          <>
             {draft && (
-              <Link href={`${base}/import/${draft.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              <Link href={`${base}/import/${draft.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                 <AppIcon name="clock" className="h-4 w-4" /> มีไฟล์รอยืนยัน
               </Link>
             )}
-            <Link href={`${base}/years`} className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+            <Link href={`${base}/years`} className={btn("secondary")}>
               <AppIcon name="calendar" className="h-4 w-4" /> ปีการศึกษา / ภาคเรียน
             </Link>
-            <Link href={`${base}/import`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-blue-800">
+            <Link href={`${base}/import`} className={btn("primary")}>
               <AppIcon name="download" className="h-4 w-4 rotate-180" /> นำเข้าจาก DMC
             </Link>
-          </div>
-        )}
-      </div>
+          </>
+          )
+        }
+      />
 
       {one("imported") && (
         <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">

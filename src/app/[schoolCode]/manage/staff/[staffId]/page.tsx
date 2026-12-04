@@ -6,11 +6,12 @@ import { getSite } from "@/core/site/data";
 import { mediaUrl } from "@/core/site/urls";
 import { STAFF_STATUS, fullName } from "@/core/staff/meta";
 import { formatThaiDate } from "@/core/thai-date";
-import { BackLink } from "@/components/back-link";
 import { ConfirmButton } from "@/components/confirm-button";
 import { AppIcon } from "@/components/icons/registry";
 import { deleteStaff, saveStaff } from "../actions";
 import { StaffForm } from "../staff-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Alert } from "@/components/backoffice/ui";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -38,18 +39,20 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
 
   return (
     <div className="flex flex-col gap-4">
-      <BackLink href={`/${schoolCode}/manage/staff`}>บุคลากร</BackLink>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">{fullName(s.person)}</h1>
-        <span className={`rounded-full px-2 py-0.5 text-xs ${STAFF_STATUS[s.status].cls}`}>{STAFF_STATUS[s.status].text}</span>
-      </div>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500">
-        <span className="inline-flex items-center gap-1">
-          <AppIcon name="key" className="h-4 w-4" /> {username ? <>บัญชีผู้ใช้ <span className="font-mono">{username}</span></> : "ไม่มีบัญชีผู้ใช้ (แสดงในทำเนียบเท่านั้น)"}
-        </span>
-        {s.registeredAt && <span>ลงทะเบียนเอง {formatThaiDate(s.registeredAt)}</span>}
-      </p>
-      {created && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">เพิ่มบุคลากรแล้ว</p>}
+      <PageHeader
+        back={{ href: `/${schoolCode}/manage/staff`, label: "บุคลากร" }}
+        title={fullName(s.person)}
+        badge={<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STAFF_STATUS[s.status].cls}`}>{STAFF_STATUS[s.status].text}</span>}
+        description={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1">
+              <AppIcon name="key" className="h-4 w-4" /> {username ? <>บัญชีผู้ใช้ <span className="font-mono">{username}</span></> : "ไม่มีบัญชีผู้ใช้ (แสดงในทำเนียบเท่านั้น)"}
+            </span>
+            {s.registeredAt && <span>ลงทะเบียนเอง {formatThaiDate(s.registeredAt)}</span>}
+          </span>
+        }
+      />
+      {created && <Alert tone="success">เพิ่มบุคลากรแล้ว</Alert>}
       <StaffForm
         action={saveStaff.bind(null, schoolCode)}
         units={units}

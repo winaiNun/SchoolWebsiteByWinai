@@ -54,7 +54,9 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
 
   return (
     <div className="flex max-w-5xl flex-col gap-5">
-      <BackLink href={`/${schoolCode}/manage/students`}>นักเรียน</BackLink>
+      <BackLink href={`/${schoolCode}/manage/students`} className="-mb-1">
+        นักเรียน
+      </BackLink>
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end">
         <StudentPhotoField schoolCode={schoolCode} studentId={s.id} initialUrl={studentPhotoUrl(schoolCode, s.id, p.photoKey)} initials={p.firstName.slice(0, 1)} />
         <div className="flex flex-col items-center gap-2 pb-8 text-center sm:items-start sm:text-left">

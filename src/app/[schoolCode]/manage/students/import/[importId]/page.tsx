@@ -6,10 +6,11 @@ import { classify, ROW_KIND, type Planned, type RowKind } from "@/core/students/
 import type { DmcError, DmcRow } from "@/core/students/dmc-parse";
 import { classLabel } from "@/core/students/grades";
 import { formatThaiDate } from "@/core/thai-date";
-import { BackLink } from "@/components/back-link";
 import { AppIcon } from "@/components/icons/registry";
 import { cancelImport, updateDraftMeta } from "../../actions";
 import { ConfirmImportForm } from "./confirm-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
 
 const fmt = new Intl.NumberFormat("th-TH");
 const SHOW = 200;
@@ -56,19 +57,17 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
 
   return (
     <div className="flex max-w-5xl flex-col gap-5">
-      <BackLink href={`/${schoolCode}/manage/students/import`}>นำเข้าจาก DMC</BackLink>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">ตรวจก่อนนำเข้า</h1>
-          <p className="text-sm text-zinc-500">
-            {imp.fileName} · อ่านได้ {fmt.format(rows.length)} คน{errors.length > 0 && ` · อ่านไม่ได้ ${fmt.format(errors.length)} แถว`}
-          </p>
-        </div>
-        <form action={cancelImport.bind(null, schoolCode)}>
-          <input type="hidden" name="id" value={imp.id} />
-          <button className="text-sm text-red-700 hover:underline dark:text-red-400">ยกเลิกการนำเข้านี้</button>
-        </form>
-      </div>
+      <PageHeader
+        back={{ href: `/${schoolCode}/manage/students/import`, label: "นำเข้าจาก DMC" }}
+        title="ตรวจก่อนนำเข้า"
+        description={`${imp.fileName} · อ่านได้ ${fmt.format(rows.length)} คน${errors.length > 0 ? ` · อ่านไม่ได้ ${fmt.format(errors.length)} แถว` : ""}`}
+        actions={
+          <form action={cancelImport.bind(null, schoolCode)}>
+            <input type="hidden" name="id" value={imp.id} />
+            <button className={btn("danger", "sm")}>ยกเลิกการนำเข้านี้</button>
+          </form>
+        }
+      />
 
       {/* Year / round */}
       <form action={updateDraftMeta.bind(null, schoolCode)} className="flex flex-wrap items-end gap-3 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">

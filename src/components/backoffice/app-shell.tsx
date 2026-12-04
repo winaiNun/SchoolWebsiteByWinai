@@ -249,7 +249,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sig
             <AppIcon name="menu" className="h-5 w-5" />
           </button>
           <nav aria-label="ตำแหน่งปัจจุบัน" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-            {active?.group.label && (
+            {active?.group.label && active.group.label !== active.item.label && (
               <>
                 <span className="hidden truncate text-zinc-500 sm:inline dark:text-zinc-400">{active.group.label}</span>
                 <AppIcon name="chevron" className="hidden h-3.5 w-3.5 shrink-0 text-zinc-300 sm:block dark:text-zinc-600" />
@@ -270,7 +270,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sig
           )}
           <UserMenu user={user} menuLinks={menuLinks} signOutRedirect={signOutRedirect} themeTexts={themeTexts} />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="bo-main mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );

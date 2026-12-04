@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSite } from "@/core/site/data";
-import { BackLink } from "@/components/back-link";
 import { saveStaff } from "../actions";
 import { StaffForm } from "../staff-form";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 export default function NewStaffPage(props: PageProps<"/[schoolCode]/manage/staff/new">) {
   return (
@@ -22,9 +22,7 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/staff/new">) 
   const units = await tenantDb(school.id).orgUnit.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, kind: true } });
   return (
     <div className="flex flex-col gap-4">
-      <BackLink href={`/${schoolCode}/manage/staff`}>บุคลากร</BackLink>
-      <h1 className="text-xl font-bold">เพิ่มบุคลากร</h1>
-      <p className="text-sm text-zinc-500">เพิ่มเพื่อแสดงในทำเนียบ (ไม่สร้างบัญชีผู้ใช้) — ถ้าต้องการให้เข้าสู่ระบบได้ ให้ครูลงทะเบียนเองด้วยรหัสโรงเรียน</p>
+      <PageHeader back={{ href: `/${schoolCode}/manage/staff`, label: "บุคลากร" }} title="เพิ่มบุคลากร" description="เพิ่มเพื่อแสดงในทำเนียบ (ไม่สร้างบัญชีผู้ใช้) — ถ้าต้องการให้เข้าสู่ระบบได้ ให้ครูลงทะเบียนเองด้วยรหัสโรงเรียน" />
       <StaffForm
         action={saveStaff.bind(null, schoolCode)}
         units={units}

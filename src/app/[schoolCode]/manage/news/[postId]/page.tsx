@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { ViewSiteLink } from "@/components/view-site-link";
-import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -12,6 +11,7 @@ import { deletePost } from "../actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { sanitizeDoc, textToDoc } from "@/core/content/doc";
 import { toBangkokLocal } from "@/core/thai-date";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 type Params = PageProps<"/[schoolCode]/manage/news/[postId]">["params"];
 
@@ -37,16 +37,14 @@ async function EditPost({ params }: { params: Params }) {
   const canDelete = isAdmin || (isAuthor && post.status !== "PUBLISHED");
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <BackLink href={`/${schoolCode}/manage/news`}>ข่าวทั้งหมด</BackLink>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">แก้ไขข่าว</h1>
-        <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_LABEL[post.status].cls}`}>{STATUS_LABEL[post.status].text}</span>
-        <span className="text-sm text-zinc-500">โดย {post.author.name}</span>
-        {post.status === "PUBLISHED" && (
-          <ViewSiteLink href={`/${schoolCode}/news/${post.id}`}>ดูบนเว็บไซต์</ViewSiteLink>
-        )}
-      </div>
+    <div className="flex max-w-4xl flex-col gap-4">
+      <PageHeader
+        back={{ href: `/${schoolCode}/manage/news`, label: "ข่าวทั้งหมด" }}
+        title="แก้ไขข่าว"
+        badge={<span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_LABEL[post.status].cls}`}>{STATUS_LABEL[post.status].text}</span>}
+        description={`โดย ${post.author.name}`}
+        actions={post.status === "PUBLISHED" && <ViewSiteLink href={`/${schoolCode}/news/${post.id}`}>ดูบนเว็บไซต์</ViewSiteLink>}
+      />
 
       {post.status === "REJECTED" && post.reviewNote && (
         <p className="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">

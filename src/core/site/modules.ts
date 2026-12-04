@@ -71,7 +71,11 @@ export const MODULES = {
     icon: "student",
     category: "school",
     default: false,
-    manageNav: [{ path: "/students", label: "นักเรียน", icon: "student", group: "academic", roles: STAFF_ROLES }],
+    manageNav: [
+      { path: "/students", label: "นักเรียน", icon: "student", group: "academic", roles: STAFF_ROLES },
+      { path: "/students/years", label: "ปีการศึกษา / ภาคเรียน", icon: "calendar", group: "academic", roles: ADMIN },
+      { path: "/students/import", label: "นำเข้าจาก DMC", icon: "download", group: "academic", roles: ADMIN },
+    ],
     labelGroups: ["studentStats"],
     tables: ["academic_years", "terms", "classrooms", "students", "student_enrollments", "student_events", "student_contacts", "student_snapshots", "dmc_imports"],
   },

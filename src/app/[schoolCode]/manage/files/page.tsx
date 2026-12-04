@@ -6,6 +6,8 @@ import { mediaUrl } from "@/core/site/urls";
 import { formatThaiDate } from "@/core/thai-date";
 import { AppIcon } from "@/components/icons/registry";
 import { rescan } from "./actions";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Alert } from "@/components/backoffice/ui";
 
 const AREA_COLOR: Record<FileArea, string> = {
   news: "bg-blue-500",
@@ -42,14 +44,13 @@ async function Files({ params, searchParams }: PageProps<"/[schoolCode]/manage/f
   const files = recent.length;
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="mb-1 text-xl font-bold">ไฟล์และพื้นที่เก็บข้อมูล</h1>
-      <p className="mb-5 text-sm text-zinc-500">ทุกภาพ ไฟล์แนบ และวิดีโอที่โรงเรียนอัปโหลด รวมพื้นที่ที่ใช้และโควตา</p>
+    <div className="max-w-4xl">
+      <PageHeader title="ไฟล์และพื้นที่เก็บข้อมูล" description="ทุกภาพ ไฟล์แนบ และวิดีโอที่โรงเรียนอัปโหลด รวมพื้นที่ที่ใช้และโควตา" />
 
       {sp.scanned && (
-        <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <Alert tone="success" className="mb-4">
           ตรวจนับจากที่เก็บจริงแล้ว: {String(sp.scanned)} ไฟล์ (เพิ่มรายการ {String(sp.added)} · ลบรายการที่ไม่มีไฟล์ {String(sp.removed)})
-        </p>
+        </Alert>
       )}
 
       <section className="mb-5 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">

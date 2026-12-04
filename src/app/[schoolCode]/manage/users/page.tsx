@@ -3,6 +3,8 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { AddUserForm } from "./add-user-form";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { Badge, Card } from "@/components/backoffice/ui";
 
 export default function UsersPage({ params }: PageProps<"/[schoolCode]/manage/users">) {
   return (
@@ -21,25 +23,25 @@ async function Users({ params }: { params: PageProps<"/[schoolCode]/manage/users
   });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="mb-3 font-semibold">เพิ่มผู้ใช้</h2>
+    <div className="flex max-w-3xl flex-col gap-5">
+      <PageHeader title="ผู้ใช้" description="บัญชีที่เข้าหลังบ้านโรงเรียนนี้ได้ และบทบาทของแต่ละคน" />
+      <Card title="เพิ่มผู้ใช้" icon="add" description="บัญชีนักเรียนจะสร้างจากการนำเข้าข้อมูล DMC ในระยะถัดไป">
         <AddUserForm schoolCode={schoolCode} />
-        <p className="mt-3 text-xs text-zinc-500">บัญชีนักเรียนจะสร้างจากการนำเข้าข้อมูล DMC ในระยะถัดไป</p>
-      </section>
-      <section>
-        <h2 className="mb-2 font-semibold">ผู้ใช้ในโรงเรียน ({members.length})</h2>
-        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+      </Card>
+      <Card title={`ผู้ใช้ในโรงเรียน (${members.length})`} icon="staff" bodyClassName="">
+        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {members.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-              <span className="min-w-0 truncate">{m.user.name}</span>
-              <span className="shrink-0 text-zinc-500">
-                <code>{m.user.username?.slice(school.code.length + 1)}</code> · {ROLE_LABEL[m.role]}
+            <li key={m.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{m.user.name.slice(0, 1)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{m.user.name}</span>
+                <code className="text-xs text-zinc-500">{m.user.username?.slice(school.code.length + 1)}</code>
               </span>
+              <Badge tone={m.role === "SCHOOL_ADMIN" ? "blue" : m.role === "TEACHER" ? "green" : "gray"}>{ROLE_LABEL[m.role]}</Badge>
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
     </div>
   );
 }

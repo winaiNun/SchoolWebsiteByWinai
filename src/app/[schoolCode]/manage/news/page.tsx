@@ -9,6 +9,9 @@ import type { PostStatus } from "@/generated/prisma/client";
 import { STATUS_LABEL } from "@/core/site/post-status";
 import { formatThaiDate } from "@/core/thai-date";
 import { AppIcon } from "@/components/icons/registry";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { btn } from "@/components/backoffice/styles";
+import { Alert, EmptyState } from "@/components/backoffice/ui";
 
 
 const SAVED_MSG: Record<string, string> = {
@@ -58,20 +61,23 @@ async function NewsAdmin({ params, searchParams }: PageProps<"/[schoolCode]/mana
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">{isAdmin ? "ข่าวทั้งหมด" : "ข่าวของฉัน"}</h1>
-        <Link href={`${base}/new`} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
-          + เขียนข่าว
-        </Link>
-      </div>
-      {saved && <p className="mb-3 rounded-md bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">{saved}</p>}
+      <PageHeader
+        title={isAdmin ? "ข่าวทั้งหมด" : "ข่าวของฉัน"}
+        description={isAdmin ? "เขียน ตรวจ และเผยแพร่ข่าวประชาสัมพันธ์ของโรงเรียน" : "ข่าวที่คุณเขียน ส่งตรวจ และสถานะการเผยแพร่"}
+        actions={
+          <Link href={`${base}/new`} className={btn("primary")}>
+            <AppIcon name="add" className="h-4 w-4" /> เขียนข่าว
+          </Link>
+        }
+      />
+      {saved && <Alert tone="success" className="mb-4">{saved}</Alert>}
 
-      <nav className="mb-3 flex gap-1 overflow-x-auto text-sm">
+      <nav className="mb-4 flex gap-1.5 overflow-x-auto pb-1 text-sm">
         {FILTERS.map((f) => (
           <Link
             key={f.key}
             href={f.key === "ALL" ? base : `${base}?status=${f.key}`}
-            className={`shrink-0 rounded-full px-3 py-1 ${f.key === filter.key ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-white hover:bg-zinc-100 dark:bg-zinc-900"}`}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 font-medium transition-colors ${f.key === filter.key ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900" : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"}`}
           >
             {f.label}
           </Link>
@@ -79,9 +85,9 @@ async function NewsAdmin({ params, searchParams }: PageProps<"/[schoolCode]/mana
       </nav>
 
       {posts.length === 0 ? (
-        <p className="rounded-xl border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">ไม่มีข่าว</p>
+        <EmptyState icon="news" title="ยังไม่มีข่าวในหมวดนี้" description="เขียนข่าวใหม่ แล้วส่งตรวจหรือเผยแพร่ได้ทันที" />
       ) : (
-        <ul className="divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+        <ul className="divide-y divide-zinc-100 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {posts.map((p) => (
             <li key={p.id}>
               <Link href={`${base}/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800">

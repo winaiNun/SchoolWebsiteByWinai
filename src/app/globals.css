@@ -295,3 +295,14 @@ body {
 @keyframes bo-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 .bo-pop { animation: bo-pop 0.14s ease-out; transform-origin: top right; }
 @media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast, .bo-pop { animation: none; } }
+
+/* Back office: consistent focus ring and control accent for every form, even ones not yet on the shared input style */
+@layer base {
+  .bo-main :where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), select, textarea):focus-visible {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 4px rgb(59 130 246 / 0.15);
+  }
+  .bo-main :where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: #2563eb; }
+  .bo-main :where(h1, h2, h3) { text-wrap: balance; }
+}

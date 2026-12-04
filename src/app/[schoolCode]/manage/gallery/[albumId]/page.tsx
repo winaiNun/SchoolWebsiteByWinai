@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { ViewSiteLink } from "@/components/view-site-link";
-import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -9,6 +8,7 @@ import { AppIcon } from "@/components/icons/registry";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteAlbum, photoAction } from "../actions";
 import { AlbumForm, DrivePanel, MultiPhotoUploader } from "./album-client";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 type Params = PageProps<"/[schoolCode]/manage/gallery/[albumId]">["params"];
 
@@ -33,15 +33,15 @@ async function AlbumEdit({ params }: { params: Params }) {
   const cover = album.coverKey ?? album.photos[0]?.key;
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <BackLink href={`/${schoolCode}/manage/gallery`}>แกลเลอรี</BackLink>
-        {album.status === "PUBLISHED" && (
-          <ViewSiteLink href={`/${schoolCode}/gallery/${album.id}`}>ดูบนเว็บไซต์</ViewSiteLink>
-        )}
-      </div>
+    <div className="flex max-w-5xl flex-col gap-5">
+      <PageHeader
+        back={{ href: `/${schoolCode}/manage/gallery`, label: "แกลเลอรี" }}
+        title={album.title}
+        description="แก้ไขรายละเอียดอัลบั้ม อัปโหลด/เรียงภาพ และเผยแพร่"
+        actions={album.status === "PUBLISHED" && <ViewSiteLink href={`/${schoolCode}/gallery/${album.id}`}>ดูบนเว็บไซต์</ViewSiteLink>}
+      />
 
-      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <AlbumForm
           schoolCode={schoolCode}
           isAdmin={isAdmin}

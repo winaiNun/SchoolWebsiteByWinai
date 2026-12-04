@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { AnnouncementForm, type AnnouncementValues } from "../announcement-form";
 import { loadTargetChoices } from "../form-data";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 const EMPTY: AnnouncementValues = {
   id: "",
@@ -37,9 +37,8 @@ async function Content() {
   await requireSuperAdmin();
   const choices = await loadTargetChoices();
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
-      <h1 className="mb-4 mt-2 text-xl font-bold">สร้างประกาศ</h1>
+    <div className="w-full max-w-4xl">
+      <PageHeader back={{ href: "/admin/announcements", label: "ประกาศถึงโรงเรียน" }} title="สร้างประกาศ" description="เลือกกลุ่มเป้าหมาย ช่วงเวลาแสดง และปุ่มที่ให้โรงเรียนกด" />
       <AnnouncementForm values={EMPTY} {...choices} />
     </div>
   );

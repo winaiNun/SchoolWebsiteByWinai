@@ -7,6 +7,7 @@ import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
 import { mediaUrl } from "@/core/site/urls";
 import { SettingsForm } from "./settings-form";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 export default function SettingsPage({ params }: PageProps<"/[schoolCode]/manage/settings">) {
   return (
@@ -25,11 +26,11 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   const slideshows = await tenantDb(site.school.id).slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="mb-4 text-xl font-bold">ตั้งค่าเว็บไซต์</h1>
+    <div className="max-w-4xl">
+      <PageHeader title="ตั้งค่าเว็บไซต์" description="ข้อมูลโรงเรียน ธีม สี ฟอนต์ ภาพหัวเว็บ และส่วนต่าง ๆ ของแต่ละหน้า" />
       <Link
         href={`/${schoolCode}/manage/labels`}
-        className="mb-5 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:hover:bg-blue-900"
+        className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-500/10 dark:hover:bg-blue-500/15"
       >
         <AppIcon name="tag" className="h-6 w-6 shrink-0 text-blue-700 dark:text-blue-300" />
         <span className="flex-1">

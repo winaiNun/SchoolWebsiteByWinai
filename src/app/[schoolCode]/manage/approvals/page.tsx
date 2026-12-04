@@ -8,6 +8,8 @@ import { formatThaiDate } from "@/core/thai-date";
 import { AppIcon } from "@/components/icons/registry";
 import { ConfirmButton } from "@/components/confirm-button";
 import { decide } from "./actions";
+import { PageHeader } from "@/components/backoffice/page-header";
+import { EmptyState } from "@/components/backoffice/ui";
 
 const fmt = new Intl.NumberFormat("th-TH");
 
@@ -27,18 +29,11 @@ async function Approvals({ params }: PageProps<"/[schoolCode]/manage/approvals">
   const { groups, total } = await approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules: site.modules });
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="mb-1 text-xl font-bold">งานรออนุมัติ</h1>
-      <p className="mb-5 text-sm text-zinc-500">รวมทุกเรื่องที่รอคุณตรวจหรืออนุมัติจากทุกระบบไว้ที่เดียว</p>
+    <div className="max-w-4xl">
+      <PageHeader title="งานรออนุมัติ" description="รวมทุกเรื่องที่รอคุณตรวจหรืออนุมัติจากทุกระบบไว้ที่เดียว" />
 
       {total === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-12 text-center dark:border-zinc-700 dark:bg-zinc-900">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-            <AppIcon name="check" className="h-6 w-6" />
-          </span>
-          <p className="font-semibold">ไม่มีงานค้าง</p>
-          <p className="text-sm text-zinc-500">เมื่อมีข่าวส่งตรวจ ครูลงทะเบียน หรือคำขออนุมัติใหม่ จะแสดงที่นี่</p>
-        </div>
+        <EmptyState icon="check" title="ไม่มีงานค้าง" description="เมื่อมีข่าวส่งตรวจ ครูลงทะเบียน หรือคำขออนุมัติใหม่ จะแสดงที่นี่" />
       ) : (
         <div className="flex flex-col gap-4">
           {groups.map((g) => (

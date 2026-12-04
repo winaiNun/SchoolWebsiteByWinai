@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
@@ -11,6 +10,7 @@ import { isSlideAspect } from "@/core/slideshow/meta";
 import { contrastText } from "@/core/site/themes";
 import { getLinkTargets, isInternalLinkBroken } from "@/core/site/link-targets";
 import { SlideshowEditor, type EditorSlide } from "./editor";
+import { PageHeader } from "@/components/backoffice/page-header";
 
 export default function SlideshowPage({ params }: PageProps<"/[schoolCode]/manage/slideshows/[slideshowId]">) {
   return (
@@ -58,7 +58,7 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <BackLink href={`/${schoolCode}/manage/slideshows`}>ชุดสไลด์ทั้งหมด</BackLink>
+      <PageHeader back={{ href: `/${schoolCode}/manage/slideshows`, label: "ชุดสไลด์ทั้งหมด" }} title={show.name} description="ตั้งค่าชุด เพิ่ม/เรียงสไลด์ และดูตัวอย่างบนคอมและมือถือ" />
       <SlideshowEditor
         schoolCode={schoolCode}
         show={{
