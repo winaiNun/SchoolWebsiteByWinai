@@ -141,6 +141,8 @@ model SchoolSettings {
   headerImageDarkKey String? @map("header_image_dark_key")
   /// Footer links to related offices: [{ "label": "สพฐ.", "url": "https://..." }] (src/core/site/footer-links.ts)
   footerLinks  Json?    @map("footer_links")
+  /// site menu incl. dropdowns / mega menus (src/core/site/menu.ts); null = default menu
+  navMenu      Json?    @map("nav_menu")
   /// PWA short name (<= 12 chars shows best on home screens)
   appShortName String?  @map("app_short_name")
   /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]

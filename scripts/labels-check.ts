@@ -17,7 +17,7 @@ function walk(dir: string, out: string[] = []) {
 }
 
 const used = new Map<string, string[]>();
-const re = /\blabel(?:Icon|Color)?\(\s*[\w.]+\s*,\s*"([^"]+)"\s*[,)]|\blabelKey="([^"]+)"/g;
+const re = /\blabel(?:Icon|Color)?\(\s*[\w.]+\s*,\s*"([^"]+)"\s*[,)]|\blabelKey(?:=|:\s*)"([^"]+)"/g; // labelKey: "…" = registry-driven lists (e.g. SYSTEM_PAGES in menu.ts)
 for (const file of walk("src")) {
   const src = readFileSync(file, "utf8");
   for (const m of src.matchAll(re)) {

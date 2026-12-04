@@ -294,7 +294,10 @@ body {
 .app-toast.is-closing { opacity: 0; transform: translate(-50%, 8px); }
 @keyframes bo-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 .bo-pop { animation: bo-pop 0.14s ease-out; transform-origin: top right; }
-@media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast, .bo-pop { animation: none; } }
+/* site dropdown / mega menu panels */
+@keyframes nav-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.nav-pop { animation: nav-pop 0.16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast, .bo-pop, .nav-pop { animation: none; } }
 
 /* Back office: consistent focus ring and control accent for every form, even ones not yet on the shared input style */
 @layer base {

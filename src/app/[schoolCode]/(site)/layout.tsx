@@ -11,7 +11,9 @@ import { FacebookIcon } from "@/components/icons/brand-icons";
 import { PwaSupport } from "@/components/pwa-support";
 import { label, themeTexts } from "@/core/site/label";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { SiteNav, type NavItem } from "@/components/site-nav";
+import { SiteNav } from "@/components/site-nav";
+import { siteMenu } from "@/core/site/menu-server";
+import type { NavLink } from "@/core/site/menu";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { AppIcon } from "@/components/icons/registry";
 
@@ -43,22 +45,13 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   const { schoolCode } = await params;
   const site = await getSite(schoolCode);
   if (!site) notFound();
-  const { school, settings, modules } = site;
+  const { school, settings } = site;
   const brandFg = contrastText(settings.primaryColor);
   // Header picture mode falls back to logo + name when no picture was uploaded
   const headerImage = settings.layout.headerBrand === "image" && settings.headerImageKey ? mediaUrl(school.code, settings.headerImageKey) : null;
   const headerImageDark = headerImage && settings.headerImageDarkKey ? mediaUrl(school.code, settings.headerImageDarkKey) : null;
 
-  const nav = [
-    { href: `/${school.code}`, label: label(site, "nav.home"), icon: "home", on: true },
-    { href: `/${school.code}/news`, label: label(site, "nav.news"), icon: "news", on: modules.news },
-    { href: `/${school.code}/gallery`, label: label(site, "nav.gallery"), icon: "gallery", on: modules.gallery },
-    { href: `/${school.code}/about`, label: label(site, "nav.about"), icon: "about", on: modules.about },
-    { href: `/${school.code}/staff`, label: label(site, "nav.staff"), icon: "staff", on: modules.staff },
-    { href: `/${school.code}/contact`, label: label(site, "nav.contact"), icon: "phone", on: modules.contact },
-  ]
-    .filter((n) => n.on)
-    .map(({ href, label, icon }) => ({ href, label, icon }) as NavItem);
+  const menu = await siteMenu(site);
 
   return (
     <div
@@ -94,7 +87,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
               </>
             )}
           </Link>
-          <SiteNav items={nav} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
+          <SiteNav entries={menu.entries} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
         </div>
       </header>
 
@@ -106,7 +99,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
         <main className="site-main mx-auto w-full max-w-[var(--site-max)] flex-1 px-4 pb-6 sm:px-6 sm:pb-8">{children}</main>
       )}
 
-      <SiteFooter site={site} nav={nav} />
+      <SiteFooter site={site} nav={menu.footer} />
       {devQuickLoginEnabled() && (
         // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
         <Link
@@ -151,7 +144,7 @@ function TopBar({ site }: { site: Site }) {
   );
 }
 
-function SiteFooter({ site, nav }: { site: Site; nav: NavItem[] }) {
+function SiteFooter({ site, nav }: { site: Site; nav: NavLink[] }) {
   const { school, settings, modules } = site;
   const links = settings.footerLinks;
   const year = new Date().getFullYear() + 543;
@@ -194,11 +187,17 @@ function SiteFooter({ site, nav }: { site: Site; nav: NavItem[] }) {
 
         <nav className="flex flex-col gap-2.5 text-sm" aria-label={label(site, "footer.menuTitle")}>
           <p className="site-footer-title">{label(site, "footer.menuTitle")}</p>
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className={linkCls}>
-              {n.label}
-            </Link>
-          ))}
+          {nav.map((n) =>
+            n.external || n.newTab ? (
+              <a key={n.id} href={n.href} target={n.newTab ? "_blank" : undefined} rel="noopener noreferrer" className={linkCls}>
+                {n.label}
+              </a>
+            ) : (
+              <Link key={n.id} href={n.href} className={linkCls}>
+                {n.label}
+              </Link>
+            ),
+          )}
         </nav>
 
         {links.length > 0 && (

@@ -10,6 +10,7 @@ import { DEFAULT_FONT, isFont } from "./fonts-meta";
 import { normalizeLayout } from "./layout";
 import { normalizeLabels } from "./labels";
 import { normalizeFooterLinks } from "./footer-links";
+import { normalizeMenu } from "./menu";
 import { isIconName } from "@/components/icons/registry";
 
 /** Everything the public site and PWA need for one school (cached per school, see core/tenant/cache). */
@@ -46,6 +47,7 @@ async function loadSite(school: { id: string; code: string; name: string; status
       headerImageKey: settings?.headerImageKey ?? null,
       headerImageDarkKey: settings?.headerImageDarkKey ?? null,
       footerLinks: normalizeFooterLinks(settings?.footerLinks),
+      navMenu: normalizeMenu(settings?.navMenu, school.code),
       appShortName: settings?.appShortName ?? null,
       pageSections: normalizePageSections(settings?.pageSections, settings?.homeSections),
       layout: normalizeLayout(settings?.layout),
