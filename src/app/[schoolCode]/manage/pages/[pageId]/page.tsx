@@ -70,7 +70,7 @@ async function EditPage({ params, searchParams }: PageProps<"/[schoolCode]/manag
           slug: page.slug,
           title: page.title,
           summary: page.summary ?? "",
-          content: sanitizeDoc(page.content, schoolCode),
+          content: sanitizeDoc(page.content, schoolCode, { html: "keep" }),
           cover: page.coverKey ? { key: page.coverKey, url: mediaUrl(schoolCode, page.coverKey) } : null,
           layout: isPageLayout(page.layout) ? page.layout : "standard",
           header: isPageHeader(page.header) ? page.header : "plain",

@@ -197,6 +197,7 @@ export const LABELS = {
   "common.openNewTab": { group: "common", default: "เปิดในแท็บใหม่", where: "ลิงก์ใต้เอกสาร Google ที่ฝังในข่าว", max: 30 },
   "common.fullscreen": { group: "common", default: "เต็มจอ", where: "ปุ่มดูเอกสาร/สไลด์/Canva ที่ฝังแบบเต็มจอ", max: 20 },
   "common.albumMore": { group: "common", default: "ดูทั้งอัลบั้ม ({count} ภาพ)", where: "ลิงก์ใต้อัลบั้มภาพที่ฝังในหน้าเนื้อหา/ข่าว — {count} = จำนวนภาพ", max: 40 },
+  "common.htmlFrame": { group: "common", default: "เนื้อหาฝังในหน้า", where: "ชื่อกรอบเนื้อหา HTML สำหรับโปรแกรมอ่านหน้าจอ (ใช้เมื่อผู้เขียนไม่ได้ตั้งชื่อ)", max: 40 },
   "common.openMaps": { group: "common", default: "เปิดใน Google Maps", where: "ลิงก์ใต้แผนที่ที่ฝังในข่าว", max: 40 },
   "common.fbNotice": { group: "common", default: "เนื้อหานี้มาจาก Facebook ซึ่งอาจเก็บข้อมูลการเข้าชมของคุณ", where: "คำเตือนก่อนแสดงโพสต์ Facebook ที่ฝังในข่าว", max: 120 },
   "common.fbShow": { group: "common", default: "แสดงโพสต์ Facebook", where: "ปุ่มแสดงโพสต์ Facebook", max: 40 },

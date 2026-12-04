@@ -75,7 +75,7 @@ async function PageContent({ params, searchParams }: PageProps<"/[schoolCode]/p/
 function PageBody({ site, page, preview }: { site: Site; page: PageView; preview: boolean }) {
   const code = site.school.code;
   const texts = commonTexts(site);
-  const doc = sanitizeDoc(page.content as never, code); // stored JSON is never rendered unchecked
+  const doc = sanitizeDoc(page.content as never, code, { html: "keep" }); // stored JSON is never rendered unchecked
   const coverUrl = page.coverKey ? mediaUrl(code, page.coverKey) : null;
   const cover = coverUrl ? [{ src: coverUrl, alt: page.title }] : [];
   const images = [...cover, ...docImages(doc)];

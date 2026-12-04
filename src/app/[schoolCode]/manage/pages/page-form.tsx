@@ -85,7 +85,7 @@ export function PageForm({ schoolCode, page }: Props) {
 
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">เนื้อหา</span>
-          <RichTextEditor name="content" initial={page.content} uploadUrl={`/${schoolCode}/manage/upload`} placeholder="พิมพ์เนื้อหาของหน้า…" />
+          <RichTextEditor name="content" initial={page.content} uploadUrl={`/${schoolCode}/manage/upload`} placeholder="พิมพ์เนื้อหาของหน้า…" allowHtml />
         </div>
       </div>
 

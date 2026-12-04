@@ -5,6 +5,7 @@ import { isEmbedRatio } from "@/core/content/embeds";
 import { CALLOUT_TONES, isCalloutTone } from "@/core/content/blocks";
 import { AppIcon, isIconName } from "@/components/icons/registry";
 import { AlbumEmbedBlock } from "@/components/album-embed-block";
+import { HtmlBlock } from "@/components/html-block";
 import { ZoomImage } from "@/components/lightbox";
 import { EmbedBlock } from "@/components/embed-block";
 import { AttachmentBlock } from "@/components/attachment-block";
@@ -233,6 +234,16 @@ export function RichContent({ doc, imageOffset = 0, schoolCode, texts, albumsFor
       }
       case "linkCard":
         return <div key={key} className="rc-cards is-single">{linkCard(n, 0)}</div>;
+      case "htmlEmbed":
+        return (
+          <HtmlBlock
+            key={key}
+            html={String(n.attrs?.html ?? "")}
+            title={n.attrs?.title ? String(n.attrs.title) : null}
+            height={typeof n.attrs?.height === "number" ? n.attrs.height : null}
+            fallbackTitle={texts.htmlFrame}
+          />
+        );
       case "spacer":
         return <div key={key} aria-hidden className={`rc-spacer s-${String(n.attrs?.size ?? "md")}`} />;
       case "albumEmbed":

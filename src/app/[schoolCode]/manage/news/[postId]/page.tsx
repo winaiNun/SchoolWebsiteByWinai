@@ -58,7 +58,7 @@ async function EditPost({ params }: { params: Params }) {
         <PostForm
           schoolCode={schoolCode}
           isAdmin={isAdmin}
-          post={{ id: post.id, title: post.title, content: post.content ? sanitizeDoc(post.content, schoolCode) : textToDoc(post.body), status: post.status, cover: post.coverKey ? { key: post.coverKey, url: mediaUrl(schoolCode, post.coverKey) } : null, publishedAt: post.publishedAt ? toBangkokLocal(post.publishedAt) : null, externalUrl: post.externalUrl }}
+          post={{ id: post.id, title: post.title, content: post.content ? sanitizeDoc(post.content, schoolCode, { html: "keep" }) : textToDoc(post.body), status: post.status, cover: post.coverKey ? { key: post.coverKey, url: mediaUrl(schoolCode, post.coverKey) } : null, publishedAt: post.publishedAt ? toBangkokLocal(post.publishedAt) : null, externalUrl: post.externalUrl }}
         />
       ) : (
         <p className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-800">ข่าวที่เผยแพร่แล้ว แก้ไขได้โดยแอดมินโรงเรียน</p>

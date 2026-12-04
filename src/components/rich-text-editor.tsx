@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
@@ -20,6 +20,8 @@ import { BLOCK_TEMPLATES, LAYOUT_NODES, findBlock, setCalloutTone, setColumnsLay
 import { BLOCK_LIMITS, BUTTON_STYLES, CALLOUT_TONES, COLUMN_LAYOUTS, SPACER_SIZES, type BlockAlign, type ButtonStyle, type CalloutTone, type ColumnLayout, type SpacerSize } from "@/core/content/blocks";
 import { IconPicker } from "@/components/icons/icon-picker";
 import type { IconName } from "@/components/icons/registry";
+import { HtmlBlock } from "@/components/html-block";
+import { HTML_HEIGHT, MAX_HTML_CHARS } from "@/core/content/doc";
 
 type DialogState =
   | { kind: "link"; href: string; newTab: boolean | null }
@@ -33,6 +35,7 @@ type DialogState =
   | { kind: "button"; edit: boolean; label: string; href: string; newTab: boolean; style: ButtonStyle; align: BlockAlign }
   | { kind: "linkCard"; edit: boolean; title: string; text: string; href: string; newTab: boolean; icon: IconName | null }
   | { kind: "album"; edit: boolean; albumId: string }
+  | { kind: "html"; edit: boolean; html: string; title: string; height: number | null }
   | null;
 
 function withTrailingParagraph(doc: Doc): Doc {
@@ -65,7 +68,20 @@ async function detectPdfRatio(f: File): Promise<EmbedRatio> {
  * Rich-text editor (Tiptap, MIT packages only). Writes the document JSON into a hidden
  * input so it posts with the surrounding <form>; the server re-sanitizes it.
  */
-export function RichTextEditor({ name, initial, uploadUrl, placeholder = "พิมพ์เนื้อหาข่าว…" }: { name: string; initial: Doc | null; uploadUrl: string; placeholder?: string }) {
+/** `allowHtml` = may add/edit raw-HTML blocks (school admins only; the server enforces it too). */
+export function RichTextEditor({
+  name,
+  initial,
+  uploadUrl,
+  placeholder = "พิมพ์เนื้อหาข่าว…",
+  allowHtml = false,
+}: {
+  name: string;
+  initial: Doc | null;
+  uploadUrl: string;
+  placeholder?: string;
+  allowHtml?: boolean;
+}) {
   const [json, setJson] = useState(() => JSON.stringify(initial ?? { type: "doc", content: [] }));
   const [dialog, setDialog] = useState<DialogState>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -166,6 +182,7 @@ export function RichTextEditor({ name, initial, uploadUrl, placeholder = "พิ
           fileBusy={fileBusy}
           openDialog={setDialog}
           hasAlbums={targets.some((g) => g.key === "albums")}
+          allowHtml={allowHtml}
         />
       )}
       <input
@@ -207,6 +224,7 @@ function Toolbar({
   fileBusy,
   openDialog,
   hasAlbums,
+  allowHtml,
 }: {
   editor: Editor;
   onPickImage: () => void;
@@ -215,6 +233,7 @@ function Toolbar({
   fileBusy: boolean;
   openDialog: (d: DialogState) => void;
   hasAlbums: boolean;
+  allowHtml: boolean;
 }) {
   // Re-render the toolbar when the selection's formatting changes
   const s = useEditorState({
@@ -249,6 +268,7 @@ function Toolbar({
       spacer: e.isActive("spacer"),
       spacerSize: (e.getAttributes("spacer").size as SpacerSize | undefined) ?? null,
       album: e.isActive("albumEmbed"),
+      html: e.isActive("htmlEmbed"),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -342,12 +362,7 @@ function Toolbar({
         <Btn label="ฝังจากลิงก์ (YouTube, Drive/PDF, Slides, Canva, Facebook, Maps)" onClick={() => openDialog({ kind: "embed" })}>
           <Svg d="M4 5h16v14H4zM10 9.5v5l4-2.5z" />
         </Btn>
-        <InsertMenu
-          editor={editor}
-          inColumns={s.columns}
-          hasAlbums={hasAlbums}
-          openDialog={openDialog}
-        />
+        <InsertMenu editor={editor} inColumns={s.columns} hasAlbums={hasAlbums} allowHtml={allowHtml} openDialog={openDialog} />
         <span className="ml-auto flex">
           <Btn label="เลิกทำ" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
             <Svg d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
@@ -466,6 +481,24 @@ function Toolbar({
           >
             แก้ไข
           </Chip>
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบ</Chip>
+        </div>
+      )}
+      {s.html && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">HTML:</span>
+          {allowHtml ? (
+            <Chip
+              onClick={() => {
+                const a = editor.getAttributes("htmlEmbed");
+                openDialog({ kind: "html", edit: true, html: a.html ?? "", title: a.title ?? "", height: typeof a.height === "number" ? a.height : null });
+              }}
+            >
+              แก้ไขโค้ด
+            </Chip>
+          ) : (
+            <span className="text-zinc-500">แก้ไขได้เฉพาะแอดมินโรงเรียน</span>
+          )}
           <Chip danger onClick={() => chain().deleteSelection().run()}>ลบ</Chip>
         </div>
       )}
@@ -596,7 +629,19 @@ function FontSizePicker({ current, onPick }: { current: string | null; onPick: (
 }
 
 /** "+ Block" menu: layout blocks (P3b). */
-function InsertMenu({ editor, inColumns, hasAlbums, openDialog }: { editor: Editor; inColumns: boolean; hasAlbums: boolean; openDialog: (d: DialogState) => void }) {
+function InsertMenu({
+  editor,
+  inColumns,
+  hasAlbums,
+  allowHtml,
+  openDialog,
+}: {
+  editor: Editor;
+  inColumns: boolean;
+  hasAlbums: boolean;
+  allowHtml: boolean;
+  openDialog: (d: DialogState) => void;
+}) {
   const { open, setOpen, ref } = usePopover();
   const insert = (content: JSONContent) => {
     const chain = editor.chain().focus();
@@ -631,6 +676,13 @@ function InsertMenu({ editor, inColumns, hasAlbums, openDialog }: { editor: Edit
     { label: "การ์ดลิงก์", hint: "การ์ดมีไอคอน วางติดกันเป็นตาราง", icon: "M4 6h7v5H4zM13 6h7v5h-7zM4 13h7v5H4zM13 13h7v5h-7z", run: () => dialog({ kind: "linkCard", edit: false, title: "", text: "", href: "", newTab: false, icon: null }) },
     { label: "อัลบั้มภาพ", hint: "แสดงภาพจากอัลบั้มที่เผยแพร่แล้ว", icon: "M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5", run: () => dialog({ kind: "album", edit: false, albumId: "" }), hidden: !hasAlbums },
     { label: "ช่องว่าง", hint: "เว้นระยะระหว่างส่วน", icon: "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4", run: () => insert(BLOCK_TEMPLATES.spacer) },
+    {
+      label: "HTML (โค้ดเอง)",
+      hint: "วางโค้ด HTML ทั้งหน้า แสดงในกรอบแยกที่ปลอดภัย",
+      icon: "m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14",
+      run: () => dialog({ kind: "html", edit: false, html: "", title: "", height: null }),
+      hidden: !allowHtml,
+    },
   ];
   return (
     <div ref={ref} className="relative">
@@ -683,6 +735,10 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
   // embed dialog shape options
   const [ratio, setRatio] = useState<EmbedRatio>("auto");
   const [preview, setPreview] = useState(false);
+  // raw HTML dialog: code + height (null = automatic); the preview follows the code
+  const [htmlDraft, setHtmlDraft] = useState("");
+  const [htmlHeight, setHtmlHeight] = useState<number | null>(null);
+  const htmlPreview = useDeferredValue(htmlDraft);
   // reset the fields whenever a dialog opens (state adjusted during render, not in an effect)
   const [seen, setSeen] = useState<DialogState>(null);
   if (state !== seen) {
@@ -694,6 +750,10 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
     if (state?.kind === "button" || state?.kind === "linkCard") {
       setHref(state.href);
       setNewTab(state.newTab);
+    }
+    if (state?.kind === "html") {
+      setHtmlDraft(state.html);
+      setHtmlHeight(state.height);
     }
     if (state?.kind === "embed") setRatio("auto");
     if (state?.kind === "embedSettings") setRatio(state.ratio);
@@ -800,6 +860,20 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
       else editor.chain().focus().updateAttributes("attachment", { title, ...opts }).run();
       return done();
     }
+    if (state?.kind === "html") {
+      const code = htmlDraft;
+      if (!code.trim()) return setError("วางโค้ด HTML ก่อน");
+      if (code.length > MAX_HTML_CHARS) return setError(`โค้ดยาวเกิน ${MAX_HTML_CHARS.toLocaleString("th-TH")} ตัวอักษร — ภาพให้อัปโหลดเข้าระบบแล้วใช้ลิงก์แทนการฝังเป็นข้อมูล`);
+      if (htmlHeight !== null && (htmlHeight < HTML_HEIGHT.min || htmlHeight > HTML_HEIGHT.max)) return setError(`ความสูงต้องอยู่ระหว่าง ${HTML_HEIGHT.min}–${HTML_HEIGHT.max} px`);
+      const attrs = { html: code, title: String(form.get("title") ?? "").trim() || null, height: htmlHeight };
+      const c = editor.chain().focus();
+      if (state.edit) c.updateAttributes("htmlEmbed", attrs).run();
+      else {
+        if (editor.state.selection instanceof NodeSelection) c.setTextSelection(editor.state.selection.to);
+        c.insertContent({ type: "htmlEmbed", attrs }).run();
+      }
+      return done();
+    }
     if (state?.kind === "button" || state?.kind === "linkCard" || state?.kind === "album") {
       let node: { type: string; attrs: Record<string, unknown> };
       if (state.kind === "album") {
@@ -844,7 +918,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
       ref={ref}
       onClose={done}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100"
+      className={`m-auto max-h-[calc(100dvh-2rem)] ${state?.kind === "html" ? "w-[min(64rem,calc(100vw-2rem))]" : "w-[min(30rem,calc(100vw-2rem))]"} overflow-y-auto rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100`}
     >
       {state && (
         <form
@@ -857,7 +931,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
           className="flex flex-col gap-3 p-5"
         >
           <h2 className="text-lg font-semibold">
-            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedSettings: "ขนาดและคำบรรยายสื่อฝัง", attachmentTitle: "ไฟล์แนบ", button: "ปุ่มลิงก์", linkCard: "การ์ดลิงก์", album: "อัลบั้มภาพ" }[state.kind]}
+            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedSettings: "ขนาดและคำบรรยายสื่อฝัง", attachmentTitle: "ไฟล์แนบ", button: "ปุ่มลิงก์", linkCard: "การ์ดลิงก์", album: "อัลบั้มภาพ", html: "โค้ด HTML" }[state.kind]}
           </h2>
 
           {state.kind === "link" && (
@@ -1076,6 +1150,70 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
             </>
           )}
 
+          {state.kind === "html" && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-3">
+                <label className="flex flex-col gap-1 text-sm">
+                  โค้ด HTML (วางทั้งหน้า หรือบางส่วนก็ได้)
+                  <textarea
+                    autoFocus
+                    rows={14}
+                    value={htmlDraft}
+                    onChange={(e) => {
+                      setHtmlDraft(e.target.value);
+                      setError(null);
+                    }}
+                    spellCheck={false}
+                    className={`${field} font-mono text-xs leading-relaxed`}
+                    placeholder={"<h2>หัวข้อ</h2>\n<p>ข้อความ…</p>\n<style>h2{color:#1d4ed8}</style>"}
+                  />
+                  <span className="text-xs text-zinc-500">
+                    {htmlDraft.length.toLocaleString("th-TH")} / {MAX_HTML_CHARS.toLocaleString("th-TH")} ตัวอักษร
+                  </span>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  ชื่อเนื้อหา (สำหรับโปรแกรมอ่านหน้าจอ ไม่บังคับ)
+                  <input name="title" defaultValue={state.title} maxLength={150} className={field} placeholder="เช่น ตารางสอนภาคเรียนที่ 1" />
+                </label>
+                <fieldset className="flex flex-col gap-1 text-sm">
+                  <legend className="mb-1">ความสูง</legend>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" checked={htmlHeight === null} onChange={() => setHtmlHeight(null)} /> อัตโนมัติ (ยืดตามเนื้อหา — แนะนำ)
+                  </label>
+                  <label className="flex flex-wrap items-center gap-2">
+                    <input type="radio" checked={htmlHeight !== null} onChange={() => setHtmlHeight(600)} /> กำหนดเอง
+                    {htmlHeight !== null && (
+                      <span className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={HTML_HEIGHT.min}
+                          max={HTML_HEIGHT.max}
+                          value={htmlHeight}
+                          onChange={(e) => setHtmlHeight(Number(e.target.value) || HTML_HEIGHT.min)}
+                          className={`${field} w-28 py-1`}
+                        />
+                        px (เลื่อนดูในกรอบ)
+                      </span>
+                    )}
+                  </label>
+                </fieldset>
+                <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  โค้ดทำงานในกรอบแยก เข้าถึงข้อมูลผู้ใช้หรือหน้าเว็บโรงเรียนไม่ได้ · ลิงก์ในโค้ดเปิดแท็บใหม่ · ถ้าโค้ดโหลดสคริปต์/ตัวนับจากเว็บอื่น (เช่น โฆษณา สถิติ) เว็บนั้นอาจเก็บข้อมูลผู้เข้าชม — ใช้เฉพาะโค้ดที่เชื่อถือได้ (PDPA)
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1 text-sm">
+                ตัวอย่าง (ความกว้างจริงขึ้นกับรูปแบบหน้า)
+                <div className="max-h-[60vh] overflow-auto rounded-lg border border-dashed border-zinc-300 p-2 dark:border-zinc-700">
+                  {htmlPreview.trim() ? (
+                    <HtmlBlock html={htmlPreview} height={htmlHeight} fallbackTitle="ตัวอย่างโค้ด HTML" />
+                  ) : (
+                    <p className="p-6 text-center text-xs text-zinc-500">วางโค้ดทางซ้ายเพื่อดูตัวอย่าง</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {state.kind === "album" && (
             <label className="flex flex-col gap-1 text-sm">
               อัลบั้ม (เฉพาะที่เผยแพร่แล้ว)
@@ -1100,7 +1238,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
               ยกเลิก
             </button>
             <button disabled={checking} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
-              {checking ? "กำลังตรวจสอบ…" : state?.kind === "embed" || ((state?.kind === "button" || state?.kind === "linkCard" || state?.kind === "album") && !state.edit) ? "แทรก" : "บันทึก"}
+              {checking ? "กำลังตรวจสอบ…" : state?.kind === "embed" || ((state?.kind === "button" || state?.kind === "linkCard" || state?.kind === "album" || state?.kind === "html") && !state.edit) ? "แทรก" : "บันทึก"}
             </button>
           </div>
         </form>

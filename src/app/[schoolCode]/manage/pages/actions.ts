@@ -82,7 +82,7 @@ export async function savePage(_prev: PageFormState, form: FormData): Promise<Pa
 
   let doc: Doc;
   try {
-    doc = sanitizeDoc(String(form.get("content") ?? ""), schoolCode);
+    doc = sanitizeDoc(String(form.get("content") ?? ""), schoolCode, { html: "keep" }); // admin only (raw HTML runs sandboxed)
   } catch (e) {
     return { error: e instanceof SyntaxError ? "รูปแบบเนื้อหาไม่ถูกต้อง" : (e as Error).message };
   }

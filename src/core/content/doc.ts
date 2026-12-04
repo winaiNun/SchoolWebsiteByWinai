@@ -22,7 +22,7 @@ export type DocNode = {
 export type Doc = DocNode & { type: "doc"; content: DocNode[] };
 
 /** Layout blocks (P3b) — containers and atoms; see blocks.ts. */
-const LAYOUT_BLOCKS = ["columns", "callout", "faq", "button", "linkCard", "spacer", "albumEmbed"];
+const LAYOUT_BLOCKS = ["columns", "callout", "faq", "button", "linkCard", "spacer", "albumEmbed", "htmlEmbed"];
 const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed", "attachment", ...LAYOUT_BLOCKS]);
 /** Only valid inside their parent. */
 const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader", "column", "faqQuestion", "faqAnswer"]);
@@ -81,6 +81,16 @@ function cellSpan(v: unknown) {
 }
 
 export const MAX_DOC_CHARS = 300_000;
+/** Raw HTML block (P4): rendered only inside a sandboxed iframe (components/html-block.tsx). */
+export const MAX_HTML_CHARS = 100_000;
+export const HTML_HEIGHT = { min: 80, max: 4000 } as const;
+
+/**
+ * What to do with raw-HTML blocks: "drop" (default — anyone who may not write HTML), "keep" (school
+ * admins, and when reading stored content to show it), or a set of HTML strings that may stay
+ * (a teacher editing a post keeps the blocks an admin placed, but cannot add or change one).
+ */
+export type HtmlPolicy = "drop" | "keep" | ReadonlySet<string>;
 const MAX_DEPTH = 12;
 
 /** Links: http(s), mailto, tel, or site-relative paths. */
@@ -103,7 +113,7 @@ export function safeImageSrc(v: unknown, schoolCode: string): string | null {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
 
-function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | null {
+function cleanNode(node: unknown, schoolCode: string, depth: number, html: HtmlPolicy): DocNode | null {
   if (!node || typeof node !== "object" || depth > MAX_DEPTH) return null;
   const n = node as DocNode;
 
@@ -201,6 +211,21 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
       attrs: { title, href, ...(text ? { text } : {}), ...(isIconName(n.attrs?.icon) ? { icon: n.attrs.icon } : {}), ...(n.attrs?.newTab === true ? { newTab: true } : {}) },
     };
   }
+  if (n.type === "htmlEmbed") {
+    const code = typeof n.attrs?.html === "string" ? n.attrs.html : "";
+    if (!code.trim() || code.length > MAX_HTML_CHARS) return null;
+    if (html === "drop" || (html !== "keep" && !html.has(code))) return null;
+    const h = Number(n.attrs?.height);
+    return {
+      type: "htmlEmbed",
+      attrs: {
+        html: code,
+        title: str(n.attrs?.title, 150)?.trim() || null,
+        // null = grow to fit the content (reported by the frame); a number = fixed height with scrolling
+        height: Number.isInteger(h) && h >= HTML_HEIGHT.min && h <= HTML_HEIGHT.max ? h : null,
+      },
+    };
+  }
   if (n.type === "spacer") return { type: "spacer", attrs: { size: isSpacerSize(n.attrs?.size) ? n.attrs.size : "md" } };
   if (n.type === "albumEmbed") {
     const albumId = n.attrs?.albumId;
@@ -211,7 +236,7 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
   if (!BLOCKS.has(n.type) && !TABLE_PARTS.has(n.type)) return null;
 
   const children = (Array.isArray(n.content) ? n.content : [])
-    .map((c) => cleanNode(c, schoolCode, depth + 1))
+    .map((c) => cleanNode(c, schoolCode, depth + 1, html))
     .filter((c): c is DocNode => c !== null);
 
   const out: DocNode = { type: n.type };
@@ -267,13 +292,13 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
 }
 
 /** Throws on malformed input; returns a document that only contains allowed content. */
-export function sanitizeDoc(input: unknown, schoolCode: string): Doc {
+export function sanitizeDoc(input: unknown, schoolCode: string, opts: { html?: HtmlPolicy } = {}): Doc {
   const raw = typeof input === "string" ? input : JSON.stringify(input ?? null);
   if (raw.length > MAX_DOC_CHARS) throw new Error("เนื้อหายาวเกินไป");
   const parsed = typeof input === "string" ? JSON.parse(input) : input;
   if (!parsed || parsed.type !== "doc" || !Array.isArray(parsed.content)) throw new Error("รูปแบบเนื้อหาไม่ถูกต้อง");
   const content = (parsed.content as unknown[])
-    .map((c) => cleanNode(c, schoolCode, 1))
+    .map((c) => cleanNode(c, schoolCode, 1, opts.html ?? "drop"))
     .filter((c): c is DocNode => c !== null && BLOCKS.has(c.type));
   return { type: "doc", content };
 }
@@ -346,7 +371,14 @@ function allNodes(doc: DocNode): DocNode[] {
 }
 
 export function isDocEmpty(doc: DocNode) {
-  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !allNodes(doc).some((n) => ["embed", "attachment", "albumEmbed"].includes(n.type));
+  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !allNodes(doc).some((n) => ["embed", "attachment", "albumEmbed", "htmlEmbed"].includes(n.type));
+}
+
+/** HTML strings of all raw-HTML blocks (for the "keep what an admin placed" policy). */
+export function htmlBlocks(doc: DocNode): string[] {
+  return allNodes(doc)
+    .filter((n) => n.type === "htmlEmbed" && typeof n.attrs?.html === "string")
+    .map((n) => String(n.attrs!.html));
 }
 
 /** Storage keys this document owns: uploaded inline images and attached files. */

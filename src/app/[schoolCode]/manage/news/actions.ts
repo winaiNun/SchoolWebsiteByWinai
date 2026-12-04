@@ -6,7 +6,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { deleteSchoolFile } from "@/core/files";
-import { docToText, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc } from "@/core/content/doc";
+import { docToText, htmlBlocks, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc, type HtmlPolicy } from "@/core/content/doc";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import { parseBangkokLocal } from "@/core/thai-date";
 import type { Prisma } from "@/generated/prisma/client";
@@ -32,7 +32,13 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   const title = String(form.get("title") ?? "").trim();
   let doc: Doc;
   try {
-    doc = sanitizeDoc(String(form.get("content") ?? ""), schoolCode);
+    // raw HTML: admins may write it; teachers keep only the blocks already in their post (placed by an admin)
+    let html: HtmlPolicy = "keep";
+    if (!isAdmin) {
+      const prev = postId && /^[0-9a-f-]{36}$/i.test(postId) ? await tdb.post.findUnique({ where: { id: postId }, select: { content: true } }) : null;
+      html = new Set(prev?.content ? htmlBlocks(sanitizeDoc(prev.content, schoolCode, { html: "keep" })) : []);
+    }
+    doc = sanitizeDoc(String(form.get("content") ?? ""), schoolCode, { html });
   } catch (e) {
     return { error: e instanceof SyntaxError ? "รูปแบบเนื้อหาไม่ถูกต้อง" : (e as Error).message };
   }

@@ -122,7 +122,13 @@ export const LinkCardNode = atom("linkCard", "การ์ดลิงก์", {
 export const SpacerNode = atom("spacer", "ช่องว่าง", { size: "md" }, (a) => `ขนาด${isSpacerSize(a.size) ? SPACER_SIZES[a.size].label : ""}`);
 export const AlbumEmbedNode = atom("albumEmbed", "อัลบั้มภาพ", { albumId: null, title: "" }, (a) => String(a.title || "อัลบั้ม"));
 
-export const LAYOUT_NODES = [Columns, Column, Callout, Faq, FaqQuestion, FaqAnswer, ButtonNode, LinkCardNode, SpacerNode, AlbumEmbedNode];
+export const HtmlEmbedNode = atom("htmlEmbed", "HTML", { html: "", title: null, height: null }, (a) => {
+  const code = String(a.html ?? "");
+  const preview = code.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  return `${a.title || preview || "(โค้ด HTML)"} · ${code.length.toLocaleString("th-TH")} ตัวอักษร${a.height ? ` · สูง ${a.height}px` : " · สูงอัตโนมัติ"}`;
+});
+
+export const LAYOUT_NODES = [Columns, Column, Callout, Faq, FaqQuestion, FaqAnswer, ButtonNode, LinkCardNode, SpacerNode, AlbumEmbedNode, HtmlEmbedNode];
 
 /* ---------------- commands used by the toolbar ---------------- */
 

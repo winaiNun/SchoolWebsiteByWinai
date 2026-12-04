@@ -50,7 +50,7 @@ async function PostContent({ params }: { params: Params }) {
   const texts = commonTexts(found.site);
 
   // Re-sanitize on read too: stored JSON is never rendered unchecked
-  const doc = post.content ? sanitizeDoc(post.content, schoolCode) : null;
+  const doc = post.content ? sanitizeDoc(post.content, schoolCode, { html: "keep" }) : null;
   const cover = post.coverKey ? [{ src: mediaUrl(schoolCode, post.coverKey), alt: post.title }] : [];
   const gallery = [...cover, ...(doc ? docImages(doc) : [])];
 

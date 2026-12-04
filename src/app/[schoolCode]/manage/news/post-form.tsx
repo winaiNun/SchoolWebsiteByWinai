@@ -44,7 +44,7 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
 
       <div className="flex flex-col gap-1 text-sm">
         <span>เนื้อหา <span className="text-xs text-zinc-500">(ไม่บังคับเมื่อใส่ลิงก์ภายนอก)</span></span>
-        <RichTextEditor name="content" initial={post?.content ?? null} uploadUrl={`/${schoolCode}/manage/upload`} />
+        <RichTextEditor name="content" initial={post?.content ?? null} uploadUrl={`/${schoolCode}/manage/upload`} allowHtml={isAdmin} />
       </div>
 
       <ImageField
