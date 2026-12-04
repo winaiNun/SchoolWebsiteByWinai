@@ -460,9 +460,11 @@ article > div > .page-toc {
 .page-sections > .full-bleed + .full-bleed { margin-top: calc(-1 * var(--sec-gap)); }
 
 /* ---- Section backgrounds (§7.4, src/components/page-sections.tsx) — fixed palette, each with a dark-mode shade ---- */
-.sec-bg { --bgc: var(--brand, #1d4ed8); position: relative; isolation: isolate; overflow: hidden; }
-.sec-bg.bgc-blue { --bgc: #2563eb; } .sec-bg.bgc-sky { --bgc: #0284c7; } .sec-bg.bgc-green { --bgc: #16a34a; }
-.sec-bg.bgc-amber { --bgc: #d97706; } .sec-bg.bgc-rose { --bgc: #e11d48; } .sec-bg.bgc-violet { --bgc: #7c3aed; } .sec-bg.bgc-gray { --bgc: #475569; }
+/* colour / pattern / veil classes are shared by sections, the menu bar and the mega panel (bgClasses()) */
+.sec-bg { position: relative; isolation: isolate; overflow: hidden; }
+.bgc-brand { --bgc: var(--brand, #1d4ed8); }
+.bgc-blue { --bgc: #2563eb; } .bgc-sky { --bgc: #0284c7; } .bgc-green { --bgc: #16a34a; }
+.bgc-amber { --bgc: #d97706; } .bgc-rose { --bgc: #e11d48; } .bgc-violet { --bgc: #7c3aed; } .bgc-gray { --bgc: #475569; }
 .sec-bg-inner { position: relative; padding-block: 2.5rem; }
 /* a section with nothing to show (e.g. no albums yet) leaves no empty band */
 .sec-bg:has(> .sec-bg-inner:empty) { display: none; }
@@ -475,6 +477,7 @@ article > div > .page-toc {
 /* a band touching the next band, or the banner, sits flush like other full-width sections */
 .page-sections > .full-bleed + .sec-bg.full-bleed, .page-sections > .sec-bg.full-bleed + .full-bleed { margin-top: calc(-1 * var(--sec-gap)); }
 
+.sec-bg-plain { background: var(--surface); }
 .sec-bg-soft { background: color-mix(in srgb, var(--bgc) 9%, var(--page)); }
 .sec-bg-gradient { background: linear-gradient(160deg, color-mix(in srgb, var(--bgc) 16%, var(--page)), color-mix(in srgb, var(--bgc) 3%, var(--page)) 70%); }
 .sec-bg-pattern { --pat: color-mix(in srgb, var(--bgc) 20%, transparent); background-color: color-mix(in srgb, var(--bgc) 6%, var(--page)); }
@@ -486,11 +489,11 @@ article > div > .page-toc {
 [data-theme="dark"] .sec-bg-solid { background: linear-gradient(135deg, color-mix(in srgb, var(--bgc) 70%, black), color-mix(in srgb, var(--bgc) 45%, black)); }
 [data-theme="dark"] .sec-bg-solid.bgc-brand { color: #fff; }
 
-.sec-bg.pat-dots { background-image: radial-gradient(var(--pat) 1.6px, transparent 1.8px); background-size: 20px 20px; }
-.sec-bg.pat-grid { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 28px 28px; }
-.sec-bg.pat-diagonal { background-image: repeating-linear-gradient(45deg, var(--pat) 0 1.5px, transparent 1.5px 14px); }
-.sec-bg.pat-scales { background-image: radial-gradient(circle at 50% 100%, transparent 11px, var(--pat) 12px, var(--pat) 13px, transparent 14px); background-size: 28px 14px; }
-.sec-bg.pat-plus::before {
+.pat-dots { background-image: radial-gradient(var(--pat) 1.6px, transparent 1.8px); background-size: 20px 20px; }
+.pat-grid { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 28px 28px; }
+.pat-diagonal { background-image: repeating-linear-gradient(45deg, var(--pat) 0 1.5px, transparent 1.5px 14px); }
+.pat-scales { background-image: radial-gradient(circle at 50% 100%, transparent 11px, var(--pat) 12px, var(--pat) 13px, transparent 14px); background-size: 28px 14px; }
+.pat-plus::before {
   content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pat);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M12 7h2v12h-2zM7 12h12v2H7z'/%3E%3C/svg%3E") 0 0 / 26px 26px;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M12 7h2v12h-2zM7 12h12v2H7z'/%3E%3C/svg%3E") 0 0 / 26px 26px;
@@ -511,6 +514,15 @@ article > div > .page-toc {
 .sec-bg.on-dark .section-heading-icon { background: rgb(255 255 255 / 0.18); color: inherit; }
 .sec-bg.on-dark a:not(.card, .card *) { color: inherit; }
 .sec-bg.on-dark .card { color: var(--foreground); }
+
+/* menu bar with a chosen background (settings → หน้าตาเว็บไซต์): solid, no see-through blur */
+.site-header.has-bg { isolation: isolate; backdrop-filter: none; }
+.site-header.has-bg.on-dark { color: #fff; border-bottom-color: transparent; }
+.site-header.has-bg.sec-bg-solid.bgc-brand { color: var(--brand-fg, #fff); }
+[data-theme="dark"] .site-header.has-bg.sec-bg-solid.bgc-brand { color: #fff; }
+.site-header.has-bg > .sec-bg-img { z-index: -2; }
+/* mega panel background lives on its own layer so the panel itself is not clipped */
+.mega-bg-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
 
 /* Header picture: separate dark-mode version when the school uploads one */
 .header-img-dark { display: none; }

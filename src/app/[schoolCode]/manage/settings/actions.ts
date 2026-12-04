@@ -53,8 +53,21 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
 
   const current = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id } });
   // section background pictures: new ones must exist in this school's storage (uploaded with preset sectionBg)
-  const oldBgKeys = current ? sectionBgKeys(normalizePageSections(current.pageSections, current.homeSections)) : [];
-  const bgKeys = sectionBgKeys(pageSections);
+  // menu bar / mega panel backgrounds (same picture rules as sections)
+  const jsonOr = (name: string) => {
+    try {
+      return JSON.parse(String(form.get(name) || "null"));
+    } catch {
+      return null;
+    }
+  };
+  const barBgs = normalizeLayout({ headerBg: jsonOr("headerBg"), megaBg: jsonOr("megaBg") });
+  const layoutBgKeys = (l: { headerBg?: { imageKey?: string }; megaBg?: { imageKey?: string } }) =>
+    [l.headerBg?.imageKey, l.megaBg?.imageKey].filter((k): k is string => Boolean(k));
+  const oldBgKeys = current
+    ? [...new Set([...sectionBgKeys(normalizePageSections(current.pageSections, current.homeSections)), ...layoutBgKeys(normalizeLayout(current.layout))])]
+    : [];
+  const bgKeys = [...new Set([...sectionBgKeys(pageSections), ...layoutBgKeys(barBgs)])];
   for (const k of bgKeys.filter((k) => !oldBgKeys.includes(k))) {
     if (!(await objectExists(schoolKeyPrefix(school.id) + k))) return { error: "ไม่พบไฟล์ภาพพื้นหลัง กรุณาอัปโหลดใหม่" };
   }
@@ -118,6 +131,8 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       heroFocus: { x: Number(form.get("heroFocusX") ?? 50), y: Number(form.get("heroFocusY") ?? 50) },
       hero: heroOptions,
       headerBrand: String(form.get("headerBrand") ?? "logoText"),
+      headerBg: barBgs.headerBg,
+      megaBg: barBgs.megaBg,
     }),
     logoKey,
     heroImageKey,

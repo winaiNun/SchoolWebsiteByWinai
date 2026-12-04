@@ -6,6 +6,8 @@ import { saveSettings, type SettingsState } from "./actions";
 import { THEMES, type ThemeKey } from "@/core/site/themes";
 import type { PageSections } from "@/core/site/sections";
 import { PageSectionsEditor } from "./page-sections-editor";
+import { SectionBgPicker } from "./section-bg-picker";
+import { HEADER_BG_STYLES, MEGA_BG_STYLES, type SectionBg } from "@/core/site/sections";
 import { FocalPointPicker } from "@/components/media/focal-point-picker";
 import { VideoField } from "@/components/media/video-field";
 import { HeaderBrandField } from "./header-brand-field";
@@ -59,6 +61,8 @@ export function SettingsForm({
   const [heroKind, setHeroKind] = useState<"image" | "video">(values.heroVideo ? "video" : "image");
   const [heroOpts, setHeroOpts] = useState<HeroOptions>(values.layout.hero);
   const [focus, setFocus] = useState(values.layout.heroFocus);
+  const [headerBg, setHeaderBg] = useState<SectionBg | undefined>(values.layout.headerBg);
+  const [megaBg, setMegaBg] = useState<SectionBg | undefined>(values.layout.megaBg);
   const opt = (k: keyof HeroOptions, v: boolean | string) => setHeroOpts({ ...heroOpts, [k]: v });
 
   return (
@@ -69,6 +73,8 @@ export function SettingsForm({
       <input type="hidden" name="heroImageKey" value={hero?.key ?? ""} />
       <input type="hidden" name="heroVideoKey" value={heroKind === "video" ? (heroVideo?.key ?? "") : ""} />
       <input type="hidden" name="heroOptions" value={JSON.stringify(heroOpts)} />
+      <input type="hidden" name="headerBg" value={headerBg ? JSON.stringify(headerBg) : ""} />
+      <input type="hidden" name="megaBg" value={megaBg ? JSON.stringify(megaBg) : ""} />
 
       <Section title="หน้าตาเว็บไซต์">
         <div className="grid gap-2 sm:grid-cols-3">
@@ -134,6 +140,18 @@ export function SettingsForm({
           brandColor={color}
           classic={values.theme === "classic"}
         />
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+          <legend className="px-1 text-sm font-medium">พื้นหลังแถบเมนูและเมนูขยาย</legend>
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span>แถบเมนูด้านบน</span>
+            <span className="text-xs text-zinc-500">“ไม่มี” = ตามธีมที่เลือก · พื้นสีเข้มหรือภาพที่ทับชั้นมืด ตัวอักษรเมนูจะเป็นสีขาวให้อัตโนมัติ</span>
+            <SectionBgPicker schoolCode={schoolCode} brand={color} value={headerBg} onChange={setHeaderBg} kind="header" styles={HEADER_BG_STYLES} />
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span>แผงเมนูขยาย (เมก้าเมนู) — ใช้ค่าเดียวกันทุกแผง</span>
+            <SectionBgPicker schoolCode={schoolCode} brand={color} value={megaBg} onChange={setMegaBg} kind="mega" styles={MEGA_BG_STYLES} />
+          </div>
+        </fieldset>
         <fieldset className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
           <legend className="px-1 text-sm font-medium">แบนเนอร์หัวเว็บ (หน้าแรก)</legend>
           <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label="ชนิดสื่อของแบนเนอร์">

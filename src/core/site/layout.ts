@@ -2,6 +2,8 @@
  * Per-school layout choices (client-safe): content width, news grid sizes and the
  * hero photo's focal point. Stored in school_settings.layout (JSON, no migration needed).
  */
+import { HEADER_BG_STYLES, MEGA_BG_STYLES, normalizeSectionBg, type SectionBg } from "./sections";
+
 export type GridCols = 2 | 3 | 4 | 5 | 6;
 export type GridSize = { cols: GridCols; rows: number };
 export type SiteWidth = "standard" | "wide" | "full";
@@ -20,7 +22,18 @@ export type HeroOptions = {
 };
 /** Site header: logo + name + motto, or one picture instead of all three */
 export type HeaderBrand = "logoText" | "image";
-export type SiteLayout = { width: SiteWidth; homeNews: GridSize; newsArchive: GridSize; heroFocus: FocalPoint; hero: HeroOptions; headerBrand: HeaderBrand };
+export type SiteLayout = {
+  width: SiteWidth;
+  homeNews: GridSize;
+  newsArchive: GridSize;
+  heroFocus: FocalPoint;
+  hero: HeroOptions;
+  headerBrand: HeaderBrand;
+  /** menu bar background (undefined = the theme's own look) */
+  headerBg?: SectionBg;
+  /** background of every mega menu panel (undefined = plain surface); pictures always get a light veil */
+  megaBg?: SectionBg;
+};
 
 export const HERO_DEFAULTS: HeroOptions = {
   showLogo: true,
@@ -80,7 +93,12 @@ export function normalizeFocus(v: unknown): FocalPoint {
 
 export function normalizeLayout(v: unknown): SiteLayout {
   const o = (v ?? {}) as Partial<Record<keyof SiteLayout, unknown>>;
+  const headerBg = normalizeSectionBg(o.headerBg, HEADER_BG_STYLES);
+  const megaRaw = normalizeSectionBg(o.megaBg, MEGA_BG_STYLES);
+  const megaBg = megaRaw ? { ...megaRaw, ...(megaRaw.imageKey ? { overlay: "light" as const } : {}) } : undefined;
   return {
+    ...(headerBg ? { headerBg: { ...headerBg, width: "full" as const } } : {}),
+    ...(megaBg ? { megaBg: { ...megaBg, width: "full" as const } } : {}),
     width: o.width === "wide" || o.width === "full" ? o.width : "standard",
     homeNews: grid(o.homeNews, LAYOUT_DEFAULTS.homeNews, ROW_OPTIONS.homeNews),
     newsArchive: grid(o.newsArchive, LAYOUT_DEFAULTS.newsArchive, ROW_OPTIONS.newsArchive),

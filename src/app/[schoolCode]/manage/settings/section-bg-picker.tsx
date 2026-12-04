@@ -2,22 +2,27 @@
 
 import { ImageField } from "@/components/media/image-field";
 import { mediaUrl } from "@/core/site/urls";
-import { BG_COLORS, BG_OVERLAYS, BG_PATTERNS, BG_STYLES, bgIsDark, type BgColor, type BgOverlay, type BgPattern, type BgStyle, type SectionBg } from "@/core/site/sections";
+import { BG_COLORS, BG_OVERLAYS, BG_PATTERNS, BG_STYLES, bgClasses, SECTION_BG_STYLES, type BgColor, type BgOverlay, type BgPattern, type BgStyle, type SectionBg } from "@/core/site/sections";
 
 /**
  * Background of one page section (§7.4): style → colour / pattern / picture → width, with a live
  * preview drawn by the same CSS classes as the site (inside a `.site` wrapper with the school colour).
+ * Also used for the menu bar and mega panels (`kind`), which allow other styles and have no width choice.
  */
 export function SectionBgPicker({
   schoolCode,
   brand,
   value,
   onChange,
+  kind = "section",
+  styles = SECTION_BG_STYLES,
 }: {
   schoolCode: string;
   brand: string;
   value: SectionBg | undefined;
   onChange: (v: SectionBg | undefined) => void;
+  kind?: "section" | "header" | "mega";
+  styles?: readonly BgStyle[];
 }) {
   const style: BgStyle = value?.style ?? "none";
   const color: BgColor = value?.color ?? "brand";
@@ -26,7 +31,7 @@ export function SectionBgPicker({
     const next: Draft = { ...(value ?? { style: "soft", color: "brand", width: "full" }), ...patch };
     if (next.style === "none") return onChange(undefined);
     if (next.style === "pattern" && !next.pattern) next.pattern = "dots";
-    if (next.style === "image" && !next.overlay) next.overlay = "light";
+    if (next.style === "image" && (!next.overlay || kind === "mega")) next.overlay = "light";
     onChange(next as SectionBg);
   };
   const chip = (on: boolean) =>
@@ -37,7 +42,7 @@ export function SectionBgPicker({
     <div className="flex flex-col gap-3 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900/60">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="w-16 text-xs text-zinc-500 dark:text-zinc-400">รูปแบบ</span>
-        {(Object.keys(BG_STYLES) as BgStyle[]).map((k) => (
+        {styles.map((k) => (
           <button key={k} type="button" onClick={() => set({ style: k })} className={chip(style === k)} aria-pressed={style === k}>
             {BG_STYLES[k].label}
           </button>
@@ -46,7 +51,7 @@ export function SectionBgPicker({
 
       {style !== "none" && (
         <>
-          {(style !== "image" || value?.overlay === "brand") && (
+          {style !== "plain" && (style !== "image" || value?.overlay === "brand") && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="w-16 text-xs text-zinc-500 dark:text-zinc-400">สี</span>
               {(Object.keys(BG_COLORS) as BgColor[]).map((k) => (
@@ -86,8 +91,11 @@ export function SectionBgPicker({
                 initial={null}
                 value={value?.imageKey ? { key: value.imageKey, url: mediaUrl(schoolCode, value.imageKey) } : null}
                 onChange={(v) => set({ imageKey: v?.key })}
-                previewClassName="aspect-[3/1] w-full max-w-sm object-cover"
+                previewClassName={`${kind === "header" ? "aspect-[6/1]" : "aspect-[3/1]"} w-full max-w-sm object-cover`}
               />
+              {kind === "mega" ? (
+                <p className="text-xs text-zinc-500">ภาพในเมนูขยายจะถูกทับด้วยชั้นสีอ่อนเสมอ เพื่อให้อ่านรายการเมนูได้ชัด</p>
+              ) : (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="w-16 text-xs text-zinc-500 dark:text-zinc-400">ชั้นทับภาพ</span>
                 {(Object.keys(BG_OVERLAYS) as BgOverlay[]).map((k) => (
@@ -96,9 +104,11 @@ export function SectionBgPicker({
                   </button>
                 ))}
               </div>
+              )}
             </div>
           )}
 
+          {kind === "section" && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="w-16 text-xs text-zinc-500 dark:text-zinc-400">ความกว้าง</span>
             <button type="button" onClick={() => set({ width: "full" })} className={chip(value?.width !== "box")}>
@@ -108,11 +118,12 @@ export function SectionBgPicker({
               กล่องมุมโค้ง
             </button>
           </div>
+          )}
 
           {needsImage ? (
             <p className="text-xs text-amber-700 dark:text-amber-400">อัปโหลดภาพก่อน — ถ้ายังไม่มีภาพ ส่วนนี้จะไม่มีพื้นหลัง</p>
           ) : (
-            value && <Preview schoolCode={schoolCode} brand={brand} bg={value} />
+            value && <Preview schoolCode={schoolCode} brand={brand} bg={value} kind={kind} />
           )}
         </>
       )}
@@ -121,15 +132,46 @@ export function SectionBgPicker({
 }
 
 /** Mini band drawn with the site's own classes. */
-function Preview({ schoolCode, brand, bg }: { schoolCode: string; brand: string; bg: SectionBg }) {
-  const cls = ["sec-bg", `sec-bg-${bg.style}`, `bgc-${bg.color}`, bg.pattern ? `pat-${bg.pattern}` : "", bg.overlay ? `veil-${bg.overlay}` : "", bgIsDark(bg) ? "on-dark" : "", bg.width === "box" ? "sec-bg-box" : ""].join(" ");
+function Preview({ schoolCode, brand, bg, kind }: { schoolCode: string; brand: string; bg: SectionBg; kind: "section" | "header" | "mega" }) {
+  const cls = `sec-bg ${bgClasses(bg)} ${kind === "section" && bg.width === "box" ? "sec-bg-box" : ""}`;
+  const img = bg.imageKey && (
+    // eslint-disable-next-line @next/next/no-img-element -- preview of our media
+    <img src={mediaUrl(schoolCode, bg.imageKey)} alt="" className="sec-bg-img" />
+  );
+  const wrap = "site overflow-hidden rounded-md border border-zinc-200 p-2 dark:border-zinc-700";
+  const vars = { "--brand": brand, "--brand-fg": "#fff" } as React.CSSProperties;
+  if (kind === "header")
+    return (
+      <div className={wrap} style={vars}>
+        <div className={`${cls} flex items-center gap-4 px-4 py-3 text-sm font-medium`}>
+          {img}
+          <span className="h-7 w-7 rounded-full bg-current opacity-30" aria-hidden />
+          <span className="flex-1 font-bold">ชื่อโรงเรียน</span>
+          <span>หน้าแรก</span>
+          <span>ข้อมูลทั่วไป</span>
+          <span>ข่าวสาร</span>
+        </div>
+      </div>
+    );
+  if (kind === "mega")
+    return (
+      <div className={wrap} style={vars}>
+        <div className={`${cls} grid grid-cols-3 gap-4 px-4 py-4 text-sm`}>
+          {img}
+          {["เกี่ยวกับโรงเรียน", "ข้อมูลพื้นฐาน", "บริการ"].map((h) => (
+            <div key={h}>
+              <p className="text-xs font-semibold text-zinc-500">{h}</p>
+              <p className="mt-2">รายการเมนู</p>
+              <p className="mt-1">รายการเมนู</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   return (
-    <div className="site overflow-hidden rounded-md border border-zinc-200 p-2 dark:border-zinc-700" style={{ "--brand": brand, "--brand-fg": "#fff" } as React.CSSProperties}>
+    <div className={wrap} style={vars}>
       <div className={cls}>
-        {bg.imageKey && (
-          // eslint-disable-next-line @next/next/no-img-element -- preview of our media
-          <img src={mediaUrl(schoolCode, bg.imageKey)} alt="" className="sec-bg-img" />
-        )}
+        {img}
         <div className="sec-bg-inner !px-4 !py-5">
           <p className="section-heading text-sm font-bold">ตัวอย่างหัวข้อ</p>
           <div className="mt-2 grid grid-cols-3 gap-2">

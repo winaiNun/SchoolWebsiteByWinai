@@ -49,6 +49,7 @@ export type SectionType = keyof typeof SECTIONS;
 /** How the band behind a section looks. Colours come from fixed palettes with dark-mode pairs (globals.css). */
 export const BG_STYLES = {
   none: { label: "ไม่มี" },
+  plain: { label: "พื้นทึบเรียบ" },
   soft: { label: "สีอ่อน" },
   gradient: { label: "ไล่สีอ่อน" },
   pattern: { label: "ลวดลาย" },
@@ -93,9 +94,14 @@ export const SECTION_BG_KEY = /^sections\/bg\/[\w-]+\.(webp|png|jpe?g)$/;
 
 const inKeys = <T extends string>(o: Record<T, unknown>, v: unknown): v is T => typeof v === "string" && v in o;
 
-export function normalizeSectionBg(v: unknown): SectionBg | undefined {
+/** Styles each place offers ("none" = default look). */
+export const SECTION_BG_STYLES: BgStyle[] = ["none", "soft", "gradient", "pattern", "solid", "image"];
+export const HEADER_BG_STYLES: BgStyle[] = ["none", "plain", "soft", "gradient", "pattern", "solid", "image"];
+export const MEGA_BG_STYLES: BgStyle[] = ["none", "soft", "gradient", "pattern", "image"];
+
+export function normalizeSectionBg(v: unknown, allowed: readonly BgStyle[] = SECTION_BG_STYLES): SectionBg | undefined {
   const r = (v ?? {}) as Record<string, unknown>;
-  if (!inKeys(BG_STYLES, r.style) || r.style === "none") return undefined;
+  if (!inKeys(BG_STYLES, r.style) || r.style === "none" || !allowed.includes(r.style)) return undefined;
   const style = r.style;
   const out: SectionBg = { style, color: inKeys(BG_COLORS, r.color) ? r.color : "brand", width: r.width === "box" ? "box" : "full" };
   if (style === "pattern") out.pattern = inKeys(BG_PATTERNS, r.pattern) ? r.pattern : "dots";
@@ -105,6 +111,11 @@ export function normalizeSectionBg(v: unknown): SectionBg | undefined {
     out.overlay = inKeys(BG_OVERLAYS, r.overlay) ? r.overlay : "light";
   }
   return out;
+}
+
+/** CSS classes of a background (shared by sections, the header and the mega panel — globals.css). */
+export function bgClasses(bg: SectionBg) {
+  return [`sec-bg-${bg.style}`, `bgc-${bg.color}`, bg.pattern ? `pat-${bg.pattern}` : "", bg.overlay ? `veil-${bg.overlay}` : "", bgIsDark(bg) ? "on-dark" : ""].filter(Boolean).join(" ");
 }
 
 /** Text on the band is white (dark colour or dark/brand veil). */

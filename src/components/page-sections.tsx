@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { Site } from "@/core/site/data";
-import { bgIsDark, SECTIONS, type PageKey, type Section, type SectionBg } from "@/core/site/sections";
+import { bgClasses, SECTIONS, type PageKey, type Section, type SectionBg } from "@/core/site/sections";
 import { mediaUrl } from "@/core/site/urls";
 import { slideshowTexts } from "@/core/site/label";
 import { getLiveSlideshow } from "@/core/slideshow/public";
@@ -45,15 +45,7 @@ async function SlideshowSection({ site, section }: { site: Site; section: Sectio
  * The picture is decorative (alt=""), lazy, and never carries text.
  */
 function SectionBackground({ bg, code, children }: { bg: SectionBg; code: string; children: React.ReactNode }) {
-  const cls = [
-    "sec-bg",
-    `sec-bg-${bg.style}`,
-    `bgc-${bg.color}`,
-    bg.pattern ? `pat-${bg.pattern}` : "",
-    bg.overlay ? `veil-${bg.overlay}` : "",
-    bgIsDark(bg) ? "on-dark" : "",
-    bg.width === "full" ? "full-bleed" : "sec-bg-box",
-  ].join(" ");
+  const cls = `sec-bg ${bgClasses(bg)} ${bg.width === "full" ? "full-bleed" : "sec-bg-box"}`;
   return (
     <div className={cls}>
       {bg.imageKey && (

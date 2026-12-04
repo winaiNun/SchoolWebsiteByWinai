@@ -13,6 +13,10 @@ type Props = {
   loginHref: string;
   loginLabel: string;
   theme: string;
+  /** menu bar has a dark background (white text); defaults to the classic theme's brand bar */
+  onDark?: boolean;
+  /** background of mega panels (classes from bgClasses() + optional picture) */
+  megaBg?: { className: string; image: string | null };
   themeTexts: ThemeTexts;
   /** back-office preview: no page scroll lock, links don't navigate */
   preview?: boolean;
@@ -64,7 +68,7 @@ function PanelLink({ l, active, onPick }: { l: NavLink; active: boolean; onPick:
  * (short delay) or click, keyboard friendly, Esc/click-away closes. Phones/tablets: hamburger panel
  * with accordions for dropdown / mega items.
  */
-export function SiteNav({ entries, homeHref, loginHref, loginLabel, theme, themeTexts, preview = false }: Props) {
+export function SiteNav({ entries, homeHref, loginHref, loginLabel, theme, onDark, megaBg, themeTexts, preview = false }: Props) {
   const pathname = usePathname();
   const [mobile, setMobile] = useState(false);
   // open menu, remembered together with the page it was opened on → navigating closes it
@@ -74,7 +78,7 @@ export function SiteNav({ entries, homeHref, loginHref, loginLabel, theme, theme
   const panelId = useId();
   const navRef = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const onBrand = theme === "classic"; // header background is the brand colour
+  const onBrand = onDark ?? theme === "classic"; // header background is dark (brand bar or chosen background)
 
   const isActive = (href: string) => (href === homeHref ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   const entryActive = (e: NavEntry) => childLinks(e).some((l) => !l.external && isActive(l.href));
@@ -189,7 +193,13 @@ export function SiteNav({ entries, homeHref, loginHref, loginLabel, theme, theme
             <div key={e.id} {...hover}>
               {trigger}
               {isOpen && (
-                <div id={`${panelId}-${e.id}`} className={`absolute inset-x-0 top-full z-50 rounded-none border-x-0 ${panelSurface}`}>
+                <div id={`${panelId}-${e.id}`} className={`absolute inset-x-0 top-full z-50 isolate rounded-none border-x-0 ${panelSurface}`}>
+                  {megaBg && (
+                    <div aria-hidden className={`mega-bg-layer ${megaBg.className}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- decorative background, our media */}
+                      {megaBg.image && <img src={megaBg.image} alt="" className="sec-bg-img" />}
+                    </div>
+                  )}
                   {/* hover bridge between the trigger and the panel */}
                   <div aria-hidden className="absolute inset-x-0 -top-3 h-3" />
                   <div className={`mx-auto grid max-w-[var(--site-max)] gap-6 px-6 py-6 ${e.feature ? "grid-cols-[minmax(0,1fr)_18rem]" : ""}`}>

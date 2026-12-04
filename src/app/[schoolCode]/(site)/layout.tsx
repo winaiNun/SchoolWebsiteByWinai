@@ -16,6 +16,7 @@ import { siteMenu } from "@/core/site/menu-server";
 import type { NavLink } from "@/core/site/menu";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { AppIcon } from "@/components/icons/registry";
+import { bgClasses, bgIsDark } from "@/core/site/sections";
 
 type Params = LayoutProps<"/[schoolCode]">["params"];
 
@@ -50,6 +51,12 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   // Header picture mode falls back to logo + name when no picture was uploaded
   const headerImage = settings.layout.headerBrand === "image" && settings.headerImageKey ? mediaUrl(school.code, settings.headerImageKey) : null;
   const headerImageDark = headerImage && settings.headerImageDarkKey ? mediaUrl(school.code, settings.headerImageDarkKey) : null;
+  // menu bar: chosen background, or the theme's own (classic = brand colour)
+  const headerBg = settings.layout.headerBg;
+  const headerDark = headerBg ? bgIsDark(headerBg) : settings.theme === "classic";
+  const headerCls = headerBg ? `has-bg ${bgClasses(headerBg)}` : settings.theme === "classic" ? "is-brand" : "";
+  const megaBg = settings.layout.megaBg;
+  const mega = megaBg ? { className: bgClasses(megaBg), image: megaBg.imageKey ? mediaUrl(school.code, megaBg.imageKey) : null } : undefined;
 
   const menu = await siteMenu(site);
 
@@ -62,7 +69,11 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
       <meta name="theme-color" content={settings.primaryColor} />
 
       <TopBar site={site} />
-      <header className={`site-header sticky top-0 z-40 ${settings.theme === "classic" ? "is-brand" : ""}`}>
+      <header className={`site-header sticky top-0 z-40 ${headerCls}`}>
+        {headerBg?.imageKey && (
+          // eslint-disable-next-line @next/next/no-img-element -- decorative background, our media
+          <img src={mediaUrl(school.code, headerBg.imageKey)} alt="" aria-hidden className="sec-bg-img" />
+        )}
         <div className="mx-auto flex w-full max-w-[var(--site-max)] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <Link href={`/${school.code}`} className="flex min-w-0 flex-1 items-center gap-3">
             {headerImage ? (
@@ -77,7 +88,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
               </span>
             ) : (
               <>
-                <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={settings.theme === "classic"} />
+                <SchoolLogo site={site} className="h-11 w-11 text-lg sm:h-14 sm:w-14 sm:text-xl" onBrand={headerDark} />
                 <span className="min-w-0 flex-1">
                   <FitText className="text-base font-bold sm:text-xl" min={12}>
                     {school.name}
@@ -87,7 +98,7 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
               </>
             )}
           </Link>
-          <SiteNav entries={menu.entries} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} themeTexts={themeTexts(site)} />
+          <SiteNav entries={menu.entries} homeHref={`/${school.code}`} loginHref={`/${school.code}/login`} loginLabel={label(site, "nav.staffLogin")} theme={settings.theme} onDark={headerDark} megaBg={mega} themeTexts={themeTexts(site)} />
         </div>
       </header>
 

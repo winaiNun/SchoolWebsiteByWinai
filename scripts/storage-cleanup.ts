@@ -79,7 +79,7 @@ async function referencedKeys(pg: Client, schoolId: string) {
     nav_menu: string | null;
     sections: string | null;
   }>(
-    "SELECT logo_key, hero_image_key, hero_video_key, header_image_key, header_image_dark_key, labels::text AS labels, nav_menu::text AS nav_menu, coalesce(page_sections::text, '') AS sections FROM school_settings WHERE school_id = $1",
+    "SELECT logo_key, hero_image_key, hero_video_key, header_image_key, header_image_dark_key, labels::text AS labels, nav_menu::text AS nav_menu, coalesce(page_sections::text, '') || coalesce(layout::text, '') AS sections FROM school_settings WHERE school_id = $1",
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
@@ -114,7 +114,7 @@ async function referencedKeys(pg: Client, schoolId: string) {
   // heading pictures/banners are stored inside the labels JSON
   const contentText = [
     ...posts.rows.map((r) => r.content ?? ""),
-    ...settings.rows.map((r) => (r.labels ?? "") + (r.nav_menu ?? "") + (r.sections ?? "")), // + section background pictures
+    ...settings.rows.map((r) => (r.labels ?? "") + (r.nav_menu ?? "") + (r.sections ?? "")), // + section / menu bar / mega background pictures
     ...pages.rows.map((r) => r.text),
     ...revisions.rows.map((r) => r.text),
   ].join("\n");
