@@ -27,7 +27,7 @@ const EMPTY: AnnouncementValues = {
 
 export default function NewAnnouncementPage() {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<p className="text-zinc-500">กำลังโหลด…</p>}>
       <Content />
     </Suspense>
   );
@@ -37,10 +37,10 @@ async function Content() {
   await requireSuperAdmin();
   const choices = await loadTargetChoices();
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 p-6">
+    <div className="mx-auto w-full max-w-4xl">
       <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
       <h1 className="mb-4 mt-2 text-xl font-bold">สร้างประกาศ</h1>
       <AnnouncementForm values={EMPTY} {...choices} />
-    </main>
+    </div>
   );
 }

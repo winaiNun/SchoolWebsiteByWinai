@@ -292,4 +292,6 @@ body {
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .app-toast { animation: toast-in 0.2s ease-out; transition: opacity 0.3s, transform 0.3s; }
 .app-toast.is-closing { opacity: 0; transform: translate(-50%, 8px); }
-@media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast { animation: none; } }
+@keyframes bo-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.bo-pop { animation: bo-pop 0.14s ease-out; transform-origin: top right; }
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open], .confirm-dialog.is-closing, .app-toast, .bo-pop { animation: none; } }

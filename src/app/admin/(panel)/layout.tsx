@@ -1,0 +1,51 @@
+import { Suspense } from "react";
+import { requireSuperAdmin } from "@/core/auth/session";
+import { AppShell, type ShellNavGroup } from "@/components/backoffice/app-shell";
+import { AppIcon } from "@/components/icons/registry";
+
+const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
+
+const GROUPS: ShellNavGroup[] = [
+  { key: "main", label: "", items: [{ href: "/admin", label: "โรงเรียนทั้งหมด", icon: "school" }] },
+  { key: "comms", label: "สื่อสาร", items: [{ href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" }] },
+  {
+    key: "data",
+    label: "ข้อมูลกลาง",
+    items: [
+      { href: "/admin/education-areas", label: "เขตพื้นที่การศึกษา", icon: "map" },
+      { href: "/admin/icons", label: "คลังไอคอน", icon: "sparkles" },
+    ],
+  },
+];
+
+export default function AdminPanelLayout({ children }: LayoutProps<"/admin">) {
+  return (
+    <Suspense fallback={<div className="min-h-dvh flex-1 bg-zinc-50 dark:bg-zinc-950" aria-busy />}>
+      <Frame>{children}</Frame>
+    </Suspense>
+  );
+}
+
+async function Frame({ children }: { children: React.ReactNode }) {
+  const session = await requireSuperAdmin();
+  return (
+    <AppShell
+      brand={{
+        name: "แพลตฟอร์มเว็บโรงเรียน",
+        subtitle: "แอดมินใหญ่",
+        href: "/admin",
+        logo: (
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white">
+            <AppIcon name="building" className="h-5 w-5" />
+          </span>
+        ),
+      }}
+      groups={GROUPS}
+      user={{ name: session.user.name, detail: "แอดมินใหญ่ของแพลตฟอร์ม" }}
+      signOutRedirect="/admin/login"
+      themeTexts={THEME_TEXTS}
+    >
+      {children}
+    </AppShell>
+  );
+}

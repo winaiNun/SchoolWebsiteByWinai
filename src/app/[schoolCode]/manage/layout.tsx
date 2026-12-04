@@ -1,73 +1,82 @@
 import { Suspense } from "react";
-import { ViewSiteLink } from "@/components/view-site-link";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
-import { SignOutButton } from "@/components/sign-out-button";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { ManageNav } from "./manage-nav";
 import { ROLE_LABEL } from "@/core/auth/roles";
+import { moduleManageNav, NAV_GROUPS, resolveModules, type NavGroupKey } from "@/core/site/modules";
+import { approvalInbox } from "@/core/approvals";
+import { SchoolLogo } from "@/components/school-logo";
+import { ViewSiteLink } from "@/components/view-site-link";
+import { AppShell, type ShellNavGroup } from "@/components/backoffice/app-shell";
 import type { IconName } from "@/components/icons/registry";
-import { moduleManageNav, resolveModules } from "@/core/site/modules";
 
 const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
 
 export default function ManageLayout({ children, params }: LayoutProps<"/[schoolCode]/manage">) {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <ManageFrame params={params}>{children}</ManageFrame>
     </Suspense>
   );
 }
+
+function ShellSkeleton() {
+  return (
+    <div className="flex min-h-dvh flex-1 bg-zinc-50 dark:bg-zinc-950" aria-busy>
+      <div className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900" />
+      <div className="flex-1">
+        <div className="h-16 border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
+        <div className="mx-auto max-w-6xl space-y-4 p-8">
+          <div className="h-8 w-48 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-32 animate-pulse rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Item = { href: string; label: string; icon: IconName; group: NavGroupKey; on: boolean; badge?: number };
 
 async function ManageFrame({ children, params }: { children: React.ReactNode; params: LayoutProps<"/[schoolCode]/manage">["params"] }) {
   const { schoolCode } = await params;
   const { session, school, membership } = await requireSchoolMember(schoolCode);
   const site = await getSite(schoolCode);
   const isAdmin = membership.role === "SCHOOL_ADMIN";
+  const isStaff = membership.role !== "STUDENT";
   const base = `/${school.code}/manage`;
-
   const modules = site?.modules ?? resolveModules([]);
-  const nav = [
-    { href: base, label: "ภาพรวม", icon: "dashboard", on: true },
-    { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", on: membership.role !== "STUDENT" },
-    ...moduleManageNav(modules, membership.role).map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, on: true })),
-    { href: `${base}/files`, label: "ไฟล์และพื้นที่", icon: "folder", on: isAdmin },
-    { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", on: isAdmin },
-    { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", on: isAdmin },
-    { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", on: isAdmin },
-    { href: `${base}/modules`, label: "ระบบย่อย", icon: "modules", on: isAdmin },
-    { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", on: isAdmin },
-  ].filter((n) => n.on) as { href: string; label: string; icon: IconName }[];
+  const inbox = isStaff ? await approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules }) : null;
+
+  const items: Item[] = [
+    { href: base, label: "ภาพรวม", icon: "dashboard", group: "main", on: true },
+    { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff, badge: inbox?.total },
+    ...moduleManageNav(modules, membership.role).map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
+    { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
+    { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", group: "website", on: isAdmin },
+    { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", group: "website", on: isAdmin },
+    { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", group: "system", on: isAdmin },
+    { href: `${base}/modules`, label: "ระบบย่อย", icon: "modules", group: "system", on: isAdmin },
+    { href: `${base}/files`, label: "ไฟล์และพื้นที่", icon: "folder", group: "system", on: isAdmin },
+  ];
+  const groups: ShellNavGroup[] = (Object.keys(NAV_GROUPS) as NavGroupKey[])
+    .map((g) => ({ key: g, label: NAV_GROUPS[g], items: items.filter((i) => i.on && i.group === g).map(({ href, label, icon, badge }) => ({ href, label, icon, badge })) }))
+    .filter((g) => g.items.length > 0);
 
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm text-zinc-500">หลังบ้าน · {school.name}</p>
-            <p className="truncate font-semibold">
-              {session.user.name} <span className="font-normal text-zinc-500">({ROLE_LABEL[membership.role]})</span>
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <ViewSiteLink href={`/${school.code}`} compact>
-              ดูเว็บไซต์
-            </ViewSiteLink>
-            <span className="hidden sm:inline-flex">
-              <ThemeToggle texts={THEME_TEXTS} />
-            </span>
-            <SignOutButton redirectTo={`/${school.code}/login`} />
-          </div>
-        </div>
-        <nav className="mx-auto flex w-full max-w-5xl flex-wrap gap-1 px-2 pb-2 text-sm">
-          <ManageNav items={nav} home={base} />
-          {/* phones: the header row has no room, so the switch sits at the end of the menu */}
-          <span className="ml-auto flex items-center sm:hidden">
-            <ThemeToggle texts={THEME_TEXTS} />
-          </span>
-        </nav>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
-    </div>
+    <AppShell
+      brand={{ name: school.name, subtitle: "หลังบ้านโรงเรียน", href: base, logo: site ? <SchoolLogo site={site} className="h-9 w-9 text-base" /> : null }}
+      groups={groups}
+      user={{ name: session.user.name, detail: ROLE_LABEL[membership.role] }}
+      menuLinks={[{ href: `/${school.code}`, label: "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
+      inbox={inbox ? { href: `${base}/approvals`, count: inbox.total, label: "งานรออนุมัติ" } : undefined}
+      topAction={
+        <ViewSiteLink href={`/${school.code}`} compact>
+          ดูเว็บไซต์
+        </ViewSiteLink>
+      }
+      signOutRedirect={`/${school.code}/login`}
+      themeTexts={THEME_TEXTS}
+    >
+      {children}
+    </AppShell>
   );
 }

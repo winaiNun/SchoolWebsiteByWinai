@@ -15,7 +15,7 @@ const fmt = new Intl.NumberFormat("th-TH");
 
 export default function EditAnnouncementPage(props: PageProps<"/admin/announcements/[id]">) {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<p className="text-zinc-500">กำลังโหลด…</p>}>
       <Content {...props} />
     </Suspense>
   );
@@ -33,7 +33,7 @@ async function Content({ params, searchParams }: PageProps<"/admin/announcements
 
   const linkKind = !a.link ? "none" : a.link.startsWith("manage:") ? "manage" : "external";
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 p-6">
+    <div className="mx-auto w-full max-w-4xl">
       <BackLink href="/admin/announcements">ประกาศถึงโรงเรียน</BackLink>
       <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -71,6 +71,6 @@ async function Content({ params, searchParams }: PageProps<"/admin/announcements
         }}
         {...choices}
       />
-    </main>
+    </div>
   );
 }

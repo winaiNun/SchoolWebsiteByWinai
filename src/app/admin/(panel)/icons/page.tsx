@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import { requireSuperAdmin } from "@/core/auth/session";
 import { AppIcon, ICON_GROUPS, ICONS, type IconGroup, type IconName } from "@/components/icons/registry";
 import { FacebookIcon, LineIcon, YoutubeIcon } from "@/components/icons/brand-icons";
@@ -8,7 +7,7 @@ import { IconPicker } from "@/components/icons/icon-picker";
 // Icon library reference: keys to use when building modules, menus and section headings
 export default function IconsPage() {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<p className="text-zinc-500">กำลังโหลด…</p>}>
       <Icons />
     </Suspense>
   );
@@ -19,8 +18,7 @@ async function Icons() {
   const entries = Object.entries(ICONS) as [IconName, (typeof ICONS)[IconName]][];
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 p-6">
-      <BackLink href="/admin">แอดมินใหญ่</BackLink>
+    <div className="mx-auto w-full max-w-5xl">
       <h1 className="mt-2 text-2xl font-bold">คลังไอคอน</h1>
       <p className="mt-1 text-sm text-zinc-500">
         ไอคอนเส้นแบบคลีน (Lucide, ใบอนุญาต ISC) {entries.length} แบบ คัดสำหรับระบบโรงเรียน — ใช้ด้วย <code>{'<AppIcon name="key" />'}</code> หรือให้ผู้ใช้เลือกด้วย{" "}
@@ -60,6 +58,6 @@ async function Icons() {
         <p className="mb-3 text-sm text-zinc-500">แบบที่แอดมินโรงเรียนจะใช้เลือกไอคอนให้เมนูหรือหัวข้อในอนาคต</p>
         <IconPicker value="news" />
       </section>
-    </main>
+    </div>
   );
 }

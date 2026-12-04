@@ -11,6 +11,17 @@ import type { LabelGroup } from "@/core/site/labels";
 
 type Role = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
 export type ModuleCategory = "website" | "school";
+
+/** Back-office sidebar groups, in display order ("main" has no heading). */
+export const NAV_GROUPS = {
+  main: "",
+  website: "เว็บไซต์",
+  academic: "นักเรียนและวิชาการ",
+  people: "บุคลากร",
+  admin: "งานบริหาร",
+  system: "ระบบ",
+} as const;
+export type NavGroupKey = keyof typeof NAV_GROUPS;
 export type ModuleManifest = {
   label: string;
   description: string;
@@ -20,7 +31,7 @@ export type ModuleManifest = {
   /** other modules that must be on first */
   dependsOn?: readonly string[];
   /** back-office menu entries (path under /{code}/manage) */
-  manageNav?: readonly { path: string; label: string; icon: IconName; roles: readonly Role[] }[];
+  manageNav?: readonly { path: string; label: string; icon: IconName; group: NavGroupKey; roles: readonly Role[] }[];
   /** labels groups this module owns (shown together on the labels page) */
   labelGroups?: readonly LabelGroup[];
   /** school tables this module owns (all school_id + RLS) */
@@ -37,7 +48,7 @@ export const MODULES = {
     icon: "news",
     category: "website",
     default: true,
-    manageNav: [{ path: "/news", label: "ข่าว", icon: "news", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/news", label: "ข่าว", icon: "news", group: "website", roles: STAFF_ROLES }],
     labelGroups: ["news"],
     tables: ["posts", "post_stats"],
   },
@@ -47,7 +58,7 @@ export const MODULES = {
     icon: "gallery",
     category: "website",
     default: true,
-    manageNav: [{ path: "/gallery", label: "แกลเลอรี", icon: "gallery", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/gallery", label: "แกลเลอรี", icon: "gallery", group: "website", roles: STAFF_ROLES }],
     labelGroups: ["gallery"],
     tables: ["albums", "album_photos"],
   },
@@ -60,7 +71,7 @@ export const MODULES = {
     icon: "student",
     category: "school",
     default: false,
-    manageNav: [{ path: "/students", label: "นักเรียน", icon: "student", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/students", label: "นักเรียน", icon: "student", group: "academic", roles: STAFF_ROLES }],
     labelGroups: ["studentStats"],
     tables: ["academic_years", "terms", "classrooms", "students", "student_enrollments", "student_events", "student_contacts", "student_snapshots", "dmc_imports"],
   },
@@ -70,7 +81,7 @@ export const MODULES = {
     icon: "directory",
     category: "school",
     default: false,
-    manageNav: [{ path: "/staff", label: "บุคลากร", icon: "directory", roles: ADMIN }],
+    manageNav: [{ path: "/staff", label: "บุคลากร", icon: "directory", group: "people", roles: ADMIN }],
     labelGroups: ["staff"],
     tables: ["staff", "org_units", "staff_assignments"],
   },

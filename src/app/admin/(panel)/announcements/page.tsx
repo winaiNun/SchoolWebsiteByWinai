@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireSuperAdmin } from "@/core/auth/session";
@@ -12,7 +11,7 @@ const fmt = new Intl.NumberFormat("th-TH");
 
 export default function AnnouncementsPage() {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<p className="text-zinc-500">กำลังโหลด…</p>}>
       <Content />
     </Suspense>
   );
@@ -40,8 +39,7 @@ async function Content() {
   const schoolsSeen = (id: string) => seenBy.filter((r) => r.announcementId === id).length;
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 p-6">
-      <BackLink href="/admin">แอดมินใหญ่</BackLink>
+    <div className="mx-auto w-full max-w-5xl">
       <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">ประกาศถึงโรงเรียน ({list.length})</h1>
@@ -106,6 +104,6 @@ async function Content() {
           </table>
         </div>
       )}
-    </main>
+    </div>
   );
 }

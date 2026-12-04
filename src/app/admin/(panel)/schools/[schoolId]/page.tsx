@@ -9,7 +9,7 @@ import { SchoolInfoForm } from "./school-info-form";
 
 export default function SchoolInfoPage({ params }: PageProps<"/admin/schools/[schoolId]">) {
   return (
-    <Suspense fallback={<main className="p-8">กำลังโหลด…</main>}>
+    <Suspense fallback={<p className="text-zinc-500">กำลังโหลด…</p>}>
       <Content params={params} />
     </Suspense>
   );
@@ -29,7 +29,7 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
   const sub = school.subdistrictCode ? await getSubdistrict(school.subdistrictCode) : null;
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 p-6">
+    <div className="mx-auto w-full max-w-4xl">
       <BackLink href="/admin">โรงเรียนทั้งหมด</BackLink>
       <h1 className="mt-2 text-xl font-bold">{school.name}</h1>
       <p className="text-sm text-zinc-500">
@@ -63,6 +63,6 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
           }}
         />
       </section>
-    </main>
+    </div>
   );
 }
