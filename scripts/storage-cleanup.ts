@@ -1,6 +1,6 @@
 // Finds uploaded images that nothing references any more (uploaded in the editor or an
 // image field, then never saved) and deletes them.
-// Covered areas: news inline images, covers and attached files, school logos, gallery photos. A new module that stores
+// Covered areas: news + content pages (inline images, covers, attached files), school logos, gallery photos. A new module that stores
 // images must add its prefix to MANAGED_PREFIXES and its references to referencedKeys().
 //   npm run storage:cleanup            -> dry run, only lists what would be deleted
 //   npm run storage:cleanup -- --apply -> delete
@@ -86,6 +86,12 @@ async function referencedKeys(pg: Client, schoolId: string) {
     [schoolId],
   );
   const albums = await pg.query<{ cover_key: string | null }>("SELECT cover_key FROM albums WHERE school_id = $1", [schoolId]);
+  // content pages (PLAN §21): working copy + published snapshot + revisions
+  const pages = await pg.query<{ cover_key: string | null; text: string }>(
+    "SELECT cover_key, content::text || coalesce(published::text, '') AS text FROM pages WHERE school_id = $1",
+    [schoolId],
+  );
+  const revisions = await pg.query<{ text: string }>("SELECT snapshot::text AS text FROM page_revisions WHERE school_id = $1", [schoolId]);
   const exact = new Set<string>();
   for (const r of posts.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of photos.rows) exact.add(r.key);
@@ -95,6 +101,7 @@ async function referencedKeys(pg: Client, schoolId: string) {
     if (r.video_key) exact.add(r.video_key);
   }
   for (const r of albums.rows) if (r.cover_key) exact.add(r.cover_key);
+  for (const r of pages.rows) if (r.cover_key) exact.add(r.cover_key);
   for (const r of settings.rows) {
     if (r.logo_key) exact.add(r.logo_key);
     if (r.hero_image_key) exact.add(r.hero_image_key);
@@ -103,7 +110,12 @@ async function referencedKeys(pg: Client, schoolId: string) {
     if (r.header_image_dark_key) exact.add(r.header_image_dark_key);
   }
   // heading pictures/banners are stored inside the labels JSON
-  const contentText = [...posts.rows.map((r) => r.content ?? ""), ...settings.rows.map((r) => r.labels ?? "")].join("\n");
+  const contentText = [
+    ...posts.rows.map((r) => r.content ?? ""),
+    ...settings.rows.map((r) => r.labels ?? ""),
+    ...pages.rows.map((r) => r.text),
+    ...revisions.rows.map((r) => r.text),
+  ].join("\n");
   return { exact, contentText };
 }
 

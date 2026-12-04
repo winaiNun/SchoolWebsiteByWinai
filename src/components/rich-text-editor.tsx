@@ -31,7 +31,7 @@ type DialogState =
  * Rich-text editor (Tiptap, MIT packages only). Writes the document JSON into a hidden
  * input so it posts with the surrounding <form>; the server re-sanitizes it.
  */
-export function RichTextEditor({ name, initial, uploadUrl }: { name: string; initial: Doc | null; uploadUrl: string }) {
+export function RichTextEditor({ name, initial, uploadUrl, placeholder = "พิมพ์เนื้อหาข่าว…" }: { name: string; initial: Doc | null; uploadUrl: string; placeholder?: string }) {
   const [json, setJson] = useState(() => JSON.stringify(initial ?? { type: "doc", content: [] }));
   const [dialog, setDialog] = useState<DialogState>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -65,7 +65,7 @@ export function RichTextEditor({ name, initial, uploadUrl }: { name: string; ini
       TableKit.configure({ table: { resizable: false } }),
       EmbedNode,
       AttachmentNode,
-      Placeholder.configure({ placeholder: "พิมพ์เนื้อหาข่าว… (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)" }),
+      Placeholder.configure({ placeholder: `${placeholder} (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)` }),
     ],
     content: initial ?? "",
     editorProps: { attributes: { class: "rich-content min-h-72 px-4 py-3 focus:outline-none", "aria-label": "เนื้อหาข่าว" } },

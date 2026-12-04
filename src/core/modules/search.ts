@@ -35,6 +35,20 @@ const PROVIDERS: Partial<Record<ModuleKey, Provider>> = {
     });
     return { key: "news", title: "ข่าว", hits: rows.map((p) => ({ id: p.id, title: p.title, detail: POST_STATUS[p.status], href: `${base}/news/${p.id}`, icon: "news" })) };
   },
+  pages: async (c, words, base) => {
+    if (c.role !== "SCHOOL_ADMIN") return null;
+    const rows = await tenantDb(c.schoolId).page.findMany({
+      where: { AND: words.map((w) => ({ OR: [{ title: ci(w) }, { slug: ci(w) }] })) },
+      orderBy: { updatedAt: "desc" },
+      take: TAKE,
+      select: { id: true, title: true, slug: true, publishedAt: true },
+    });
+    return {
+      key: "pages",
+      title: "หน้าเนื้อหา",
+      hits: rows.map((p) => ({ id: p.id, title: p.title, detail: `/p/${p.slug}${p.publishedAt ? "" : " · ยังไม่เผยแพร่"}`, href: `${base}/pages/${p.id}`, icon: "document" })),
+    };
+  },
   gallery: async (c, words, base) => {
     if (c.role === "STUDENT") return null;
     const rows = await tenantDb(c.schoolId).album.findMany({

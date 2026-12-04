@@ -22,6 +22,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "approval.approve": "อนุมัติคำขอ",
   "approval.reject": "ไม่อนุมัติคำขอ",
   "file.download": "ดาวน์โหลดไฟล์ส่วนตัว",
+  "page.publish": "เผยแพร่หน้าเนื้อหา",
+  "page.unpublish": "ยกเลิกเผยแพร่หน้าเนื้อหา",
+  "page.delete": "ลบหน้าเนื้อหา",
 };
 
 export const ACTION_GROUPS: { key: string; label: string }[] = [
@@ -32,6 +35,7 @@ export const ACTION_GROUPS: { key: string; label: string }[] = [
   { key: "staff.", label: "บุคลากร" },
   { key: "approval.", label: "การอนุมัติ" },
   { key: "file.", label: "ไฟล์" },
+  { key: "page.", label: "หน้าเนื้อหา" },
 ];
 
 export const actionLabel = (a: string) => ACTION_LABELS[a] ?? a;

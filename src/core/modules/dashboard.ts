@@ -60,6 +60,15 @@ const PROVIDERS: Partial<Record<ModuleKey, Provider>> = {
     };
   },
 
+  pages: async (c, base) => {
+    if (c.role !== "SCHOOL_ADMIN") return null;
+    const db = tenantDb(c.schoolId);
+    const [total, unpublished] = await Promise.all([db.page.count(), db.page.count({ where: { OR: [{ publishedAt: null }, { dirty: true }] } })]);
+    return {
+      stats: [{ label: "หน้าเนื้อหา", value: total, href: `${base}/pages`, icon: "document", tone: "gray", note: unpublished ? `ร่าง/ยังไม่เผยแพร่ ${fmt.format(unpublished)}` : undefined }],
+      actions: [{ href: `${base}/pages/new`, label: "สร้างหน้าเนื้อหา", icon: "document" }],
+    };
+  },
   students: async (c, base) => {
     if (!isStaff(c.role)) return null;
     const db = tenantDb(c.schoolId);

@@ -80,6 +80,8 @@ model School {
   dmcImports         DmcImport[]
   studentSnapshots   StudentSnapshot[]
   auditLogs          AuditLog[]
+  pages              Page[]
+  pageRevisions      PageRevision[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -1028,4 +1030,59 @@ model Approval {
   @@index([schoolId, status])
   @@index([schoolId, module, refId])
   @@map("approvals")
+}
+
+// ---------------------------------------------------------------------------
+// Content pages (PLAN §21). Columns hold the working copy the admin edits;
+// `published` is the snapshot visitors see. RLS-protected.
+// ---------------------------------------------------------------------------
+
+model Page {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  /// URL part after /{code}/p/ — Thai/English letters, digits, "-"; unique per school
+  slug        String    @db.VarChar(80)
+  title       String    @db.VarChar(200)
+  summary     String?   @db.VarChar(300)
+  coverKey    String?   @map("cover_key")
+  /// sanitized Tiptap JSON (src/core/content/doc.ts)
+  content     Json
+  /// plain text of content (search, description)
+  body        String    @default("")
+  /// standard | wide | full (sidebar later, §21.2)
+  layout      String    @default("standard") @db.VarChar(20)
+  /// plain | banner
+  header      String    @default("plain") @db.VarChar(20)
+  showUpdated Boolean   @default(true) @map("show_updated")
+  /// snapshot visitors see: { title, summary, coverKey, content, body, layout, header, showUpdated }
+  published   Json?
+  publishedAt DateTime? @map("published_at")
+  /// working copy differs from the published snapshot
+  dirty       Boolean   @default(true)
+  updatedById String?   @map("updated_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  revisions PageRevision[]
+
+  @@unique([schoolId, slug])
+  @@index([schoolId, updatedAt])
+  @@map("pages")
+}
+
+/// Snapshot saved on every publish; the newest 20 per page are kept.
+model PageRevision {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  pageId      String   @map("page_id") @db.Uuid
+  snapshot    Json
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  page   Page   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, createdAt])
+  @@map("page_revisions")
 }

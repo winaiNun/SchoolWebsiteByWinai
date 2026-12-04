@@ -3,8 +3,9 @@ import { tenantTx } from "@/core/tenant/db";
 import { deleteSchoolFile } from "@/core/files";
 
 /**
- * Deletes inline images (relative keys like "posts/inline/x.webp") that no post of this
- * school references any more. Runs inside the school's RLS context. Best effort: a failed
+ * Deletes media (relative keys like "posts/inline/x.webp") that nothing of this school references
+ * any more — news posts (content, cover) and content pages (working copy, published snapshot,
+ * cover, revisions, PLAN §21). Runs inside the school's RLS context. Best effort: a failed
  * storage delete only leaves an orphan for `npm run storage:cleanup` to pick up later.
  */
 export async function deleteUnreferencedInline(schoolId: string, keys: string[]) {
@@ -13,9 +14,11 @@ export async function deleteUnreferencedInline(schoolId: string, keys: string[])
   const stillUsed = await tenantTx(schoolId, async (tx) => {
     const used = new Set<string>();
     for (const key of unique) {
+      const like = "%" + key + "%";
       const rows = await tx.$queryRaw<{ n: bigint }[]>`
-        SELECT count(*)::bigint AS n FROM posts
-        WHERE school_id = ${schoolId}::uuid AND content::text LIKE ${"%" + key + "%"}`;
+        SELECT (SELECT count(*) FROM posts WHERE school_id = ${schoolId}::uuid AND (content::text LIKE ${like} OR cover_key = ${key}))
+             + (SELECT count(*) FROM pages WHERE school_id = ${schoolId}::uuid AND (content::text LIKE ${like} OR published::text LIKE ${like} OR cover_key = ${key}))
+             + (SELECT count(*) FROM page_revisions WHERE school_id = ${schoolId}::uuid AND snapshot::text LIKE ${like}) AS n`;
       if (Number(rows[0]?.n ?? 0) > 0) used.add(key);
     }
     return used;

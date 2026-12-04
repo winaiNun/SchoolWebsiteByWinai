@@ -3,6 +3,7 @@ import { tenantDb } from "@/core/tenant/db";
 import type { Site } from "./data";
 import { label } from "./label";
 import { PAGE_KEYS, PAGES } from "./sections";
+import { publishedPageList } from "@/core/pages";
 
 /**
  * Places inside the school site that banners/slides can link to.
@@ -21,7 +22,8 @@ export async function getLinkTargets(site: Site): Promise<LinkTargetGroup[]> {
     return m === null || site.modules[m];
   }).map((p) => ({ label: label(site, PAGE_LABEL_KEY[p]), path: p === "home" ? `/${code}` : `/${code}/${p}` }));
 
-  const [posts, albums] = await Promise.all([
+  const [contentPages, posts, albums] = await Promise.all([
+    site.modules.pages ? publishedPageList(site.school.id) : Promise.resolve([]),
     site.modules.news
       ? db.post.findMany({ where: { status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, take: 100, select: { id: true, title: true } })
       : Promise.resolve([]),
@@ -32,14 +34,23 @@ export async function getLinkTargets(site: Site): Promise<LinkTargetGroup[]> {
 
   return [
     { key: "pages", label: "หน้าในเว็บไซต์", items: pages },
+    { key: "content", label: "หน้าเนื้อหา", items: contentPages.map((p) => ({ label: p.title, path: `/${code}/p/${p.slug}` })) },
     { key: "news", label: "ข่าว", items: posts.map((p) => ({ label: p.title, path: `/${code}/news/${p.id}` })) },
     { key: "albums", label: "อัลบั้มภาพ", items: albums.map((a) => ({ label: a.title, path: `/${code}/gallery/${a.id}` })) },
   ].filter((g) => g.items.length > 0);
 }
 
-/** For an internal link that points at a news post or album: does the target still exist and is it published? */
+/** For an internal link that points at a news post, album or content page: does the target still exist and is it published? */
 export async function isInternalLinkBroken(site: Site, path: string | null): Promise<boolean> {
   if (!path || !path.startsWith("/")) return false;
+  const page = path.match(new RegExp(`^/${site.school.code}/p/([^/?#]+)$`));
+  if (page) {
+    let slug = page[1];
+    try {
+      slug = decodeURIComponent(slug);
+    } catch {}
+    return (await tenantDb(site.school.id).page.count({ where: { slug, publishedAt: { not: null } } })) === 0;
+  }
   const m = path.match(new RegExp(`^/${site.school.code}/(news|gallery)/([0-9a-f-]{36})$`, "i"));
   if (!m) return false;
   const db = tenantDb(site.school.id);

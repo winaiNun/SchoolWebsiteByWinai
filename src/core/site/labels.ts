@@ -22,6 +22,7 @@ export const LABEL_GROUPS = {
   home: "หน้าแรก",
   news: "ข่าวสาร",
   gallery: "แกลเลอรี",
+  pages: "หน้าเนื้อหา",
   about: "เกี่ยวกับโรงเรียน",
   contact: "ติดต่อ",
   studentStats: "สารสนเทศนักเรียน",
@@ -132,6 +133,7 @@ export const LABELS = {
   "home.more": { group: "home", default: "ดูทั้งหมด", where: "ลิงก์ท้ายหัวข้อแต่ละส่วน", max: 30 },
   "home.readMore": { group: "home", default: "อ่านต่อ", where: "ลิงก์ในส่วนเกี่ยวกับ", max: 30 },
   // ข่าว
+  "pages.updated": { group: "pages", default: "อัปเดตล่าสุด {date}", where: "ใต้ชื่อหน้าเนื้อหา ({date} = วันที่แก้ไขล่าสุด)", max: 60 },
   "news.title": { group: "news", default: "ข่าวสาร", where: "หัวหน้าข่าวสารทั้งหมด + ชื่อแท็บ", max: 60, icon: "news" },
   "news.search": { group: "news", default: "พิมพ์คำค้น เช่น กีฬาสี, รับสมัคร…", where: "ช่องค้นหาข่าว", max: 80 },
   "news.empty": { group: "news", default: "ยังไม่มีข่าว", where: "เมื่อยังไม่มีข่าว", max: 80 },

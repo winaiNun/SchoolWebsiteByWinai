@@ -86,12 +86,12 @@ export function LightboxGroup({ images, children }: { images: LightboxImage[]; c
 }
 
 /** Clickable image that opens the surrounding LightboxGroup at `index`. */
-export function ZoomImage({ index, src, alt, className = "", badge }: { index: number; src: string; alt?: string; className?: string; badge?: string }) {
+export function ZoomImage({ index, src, alt, className = "", imgClassName = "w-full", badge }: { index: number; src: string; alt?: string; className?: string; imgClassName?: string; badge?: string }) {
   const open = useContext(Ctx);
   return (
     <button type="button" onClick={() => open?.(index)} className={`group relative block w-full cursor-zoom-in overflow-hidden ${className}`} aria-label={alt ? `ดูภาพ: ${alt}` : "ดูภาพขนาดใหญ่"}>
       {/* eslint-disable-next-line @next/next/no-img-element -- pre-resized or external media */}
-      <img src={src} alt={alt ?? ""} loading="lazy" className="w-full transition-transform duration-300 group-hover:scale-[1.02]" />
+      <img src={src} alt={alt ?? ""} loading="lazy" className={`${imgClassName} transition-transform duration-300 group-hover:scale-[1.02]`} />
       {badge && (
         <span className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1 text-xs text-white opacity-90">
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
