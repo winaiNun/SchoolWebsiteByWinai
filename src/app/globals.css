@@ -459,6 +459,59 @@ article > div > .page-toc {
 }
 .page-sections > .full-bleed + .full-bleed { margin-top: calc(-1 * var(--sec-gap)); }
 
+/* ---- Section backgrounds (§7.4, src/components/page-sections.tsx) — fixed palette, each with a dark-mode shade ---- */
+.sec-bg { --bgc: var(--brand, #1d4ed8); position: relative; isolation: isolate; overflow: hidden; }
+.sec-bg.bgc-blue { --bgc: #2563eb; } .sec-bg.bgc-sky { --bgc: #0284c7; } .sec-bg.bgc-green { --bgc: #16a34a; }
+.sec-bg.bgc-amber { --bgc: #d97706; } .sec-bg.bgc-rose { --bgc: #e11d48; } .sec-bg.bgc-violet { --bgc: #7c3aed; } .sec-bg.bgc-gray { --bgc: #475569; }
+.sec-bg-inner { position: relative; padding-block: 2.5rem; }
+/* a section with nothing to show (e.g. no albums yet) leaves no empty band */
+.sec-bg:has(> .sec-bg-inner:empty) { display: none; }
+@media (min-width: 640px) { .sec-bg-inner { padding-block: 3.5rem; } }
+.sec-bg.full-bleed > .sec-bg-inner { max-width: var(--site-max); margin-inline: auto; padding-inline: 1rem; }
+@media (min-width: 640px) { .sec-bg.full-bleed > .sec-bg-inner { padding-inline: 1.5rem; } }
+.sec-bg-box { border-radius: calc(var(--radius) * 2); }
+.sec-bg-box > .sec-bg-inner { padding-inline: 1rem; }
+@media (min-width: 640px) { .sec-bg-box > .sec-bg-inner { padding-inline: 2rem; padding-block: 2.5rem; } }
+/* a band touching the next band, or the banner, sits flush like other full-width sections */
+.page-sections > .full-bleed + .sec-bg.full-bleed, .page-sections > .sec-bg.full-bleed + .full-bleed { margin-top: calc(-1 * var(--sec-gap)); }
+
+.sec-bg-soft { background: color-mix(in srgb, var(--bgc) 9%, var(--page)); }
+.sec-bg-gradient { background: linear-gradient(160deg, color-mix(in srgb, var(--bgc) 16%, var(--page)), color-mix(in srgb, var(--bgc) 3%, var(--page)) 70%); }
+.sec-bg-pattern { --pat: color-mix(in srgb, var(--bgc) 20%, transparent); background-color: color-mix(in srgb, var(--bgc) 6%, var(--page)); }
+.sec-bg-solid { background: linear-gradient(135deg, var(--bgc), color-mix(in srgb, var(--bgc) 75%, black)); color: #fff; }
+.sec-bg-solid.bgc-brand { color: var(--brand-fg, #fff); }
+[data-theme="dark"] .sec-bg-soft { background: color-mix(in srgb, var(--bgc) 14%, var(--page)); }
+[data-theme="dark"] .sec-bg-gradient { background: linear-gradient(160deg, color-mix(in srgb, var(--bgc) 24%, var(--page)), color-mix(in srgb, var(--bgc) 5%, var(--page)) 70%); }
+[data-theme="dark"] .sec-bg-pattern { --pat: color-mix(in srgb, var(--bgc) 32%, transparent); background-color: color-mix(in srgb, var(--bgc) 10%, var(--page)); }
+[data-theme="dark"] .sec-bg-solid { background: linear-gradient(135deg, color-mix(in srgb, var(--bgc) 70%, black), color-mix(in srgb, var(--bgc) 45%, black)); }
+[data-theme="dark"] .sec-bg-solid.bgc-brand { color: #fff; }
+
+.sec-bg.pat-dots { background-image: radial-gradient(var(--pat) 1.6px, transparent 1.8px); background-size: 20px 20px; }
+.sec-bg.pat-grid { background-image: linear-gradient(var(--pat) 1px, transparent 1px), linear-gradient(90deg, var(--pat) 1px, transparent 1px); background-size: 28px 28px; }
+.sec-bg.pat-diagonal { background-image: repeating-linear-gradient(45deg, var(--pat) 0 1.5px, transparent 1.5px 14px); }
+.sec-bg.pat-scales { background-image: radial-gradient(circle at 50% 100%, transparent 11px, var(--pat) 12px, var(--pat) 13px, transparent 14px); background-size: 28px 14px; }
+.sec-bg.pat-plus::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pat);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M12 7h2v12h-2zM7 12h12v2H7z'/%3E%3C/svg%3E") 0 0 / 26px 26px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M12 7h2v12h-2zM7 12h12v2H7z'/%3E%3C/svg%3E") 0 0 / 26px 26px;
+}
+
+/* picture + veil */
+.sec-bg-img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.sec-bg-image::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.sec-bg-image.veil-light::after { background: rgb(255 255 255 / 0.8); }
+.sec-bg-image.veil-dark::after { background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.7)); }
+.sec-bg-image.veil-brand::after { background: color-mix(in srgb, var(--bgc) 85%, transparent); }
+[data-theme="dark"] .sec-bg-image.veil-brand::after { background: color-mix(in srgb, color-mix(in srgb, var(--bgc) 70%, black) 88%, transparent); }
+[data-theme="dark"] .sec-bg-image.veil-light::after { background: rgb(10 10 10 / 0.78); }
+.sec-bg-image.on-dark { color: #fff; }
+
+/* white text on dark bands: headings and links follow, cards keep their own colours */
+.sec-bg.on-dark .section-heading, .sec-bg.on-dark .section-heading.has-color { color: inherit; }
+.sec-bg.on-dark .section-heading-icon { background: rgb(255 255 255 / 0.18); color: inherit; }
+.sec-bg.on-dark a:not(.card, .card *) { color: inherit; }
+.sec-bg.on-dark .card { color: var(--foreground); }
+
 /* Header picture: separate dark-mode version when the school uploads one */
 .header-img-dark { display: none; }
 [data-theme="dark"] .header-img-light { display: none; }

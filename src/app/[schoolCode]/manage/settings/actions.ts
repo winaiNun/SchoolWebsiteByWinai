@@ -7,7 +7,7 @@ import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
 import { normalizeHero, normalizeLayout } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
-import { normalizePageSections, referencedSlideshowIds } from "@/core/site/sections";
+import { normalizePageSections, referencedSlideshowIds, sectionBgKeys } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
 import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { deleteSchoolFile } from "@/core/files";
@@ -52,6 +52,12 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   }
 
   const current = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id } });
+  // section background pictures: new ones must exist in this school's storage (uploaded with preset sectionBg)
+  const oldBgKeys = current ? sectionBgKeys(normalizePageSections(current.pageSections, current.homeSections)) : [];
+  const bgKeys = sectionBgKeys(pageSections);
+  for (const k of bgKeys.filter((k) => !oldBgKeys.includes(k))) {
+    if (!(await objectExists(schoolKeyPrefix(school.id) + k))) return { error: "ไม่พบไฟล์ภาพพื้นหลัง กรุณาอัปโหลดใหม่" };
+  }
   const logoKey = String(form.get("logoKey") ?? "").trim() || null;
   if (logoKey && logoKey !== current?.logoKey) {
     // A new logo must come from this school's upload pipeline (preset "logo")
@@ -127,6 +133,7 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   }
   if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteSchoolFile(school.id, current.heroVideoKey);
   if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteSchoolFile(school.id, current.heroImageKey);
+  for (const k of oldBgKeys.filter((k) => !bgKeys.includes(k))) await deleteSchoolFile(school.id, k);
 
   await refreshSite(schoolCode);
   return { ok: "บันทึกแล้ว" };

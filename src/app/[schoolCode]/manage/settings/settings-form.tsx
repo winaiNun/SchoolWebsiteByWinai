@@ -236,7 +236,7 @@ export function SettingsForm({
       </Section>
 
       <Section title="ส่วนต่าง ๆ ของแต่ละหน้า (เรียงจากบนลงล่าง)">
-        <PageSectionsEditor schoolCode={schoolCode} initial={values.pageSections} slideshows={slideshows} modules={modules} />
+        <PageSectionsEditor schoolCode={schoolCode} initial={values.pageSections} slideshows={slideshows} modules={modules} brand={color} />
       </Section>
 
       <Section title="เกี่ยวกับโรงเรียน">

@@ -12,7 +12,7 @@ import { Client } from "pg";
 import { createS3Client } from "../src/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
-const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/", "slides/", "videos/"];
+const MANAGED_PREFIXES = ["posts/", "branding/", "logo-", "files/", "gallery/", "labels/", "slides/", "videos/", "sections/"];
 const ageArg = process.argv.find((a) => a.startsWith("--min-age-hours="));
 const MIN_AGE_MS = (ageArg ? Number(ageArg.split("=")[1]) : 24) * 60 * 60 * 1000;
 
@@ -77,8 +77,9 @@ async function referencedKeys(pg: Client, schoolId: string) {
     header_image_dark_key: string | null;
     labels: string | null;
     nav_menu: string | null;
+    sections: string | null;
   }>(
-    "SELECT logo_key, hero_image_key, hero_video_key, header_image_key, header_image_dark_key, labels::text AS labels, nav_menu::text AS nav_menu FROM school_settings WHERE school_id = $1",
+    "SELECT logo_key, hero_image_key, hero_video_key, header_image_key, header_image_dark_key, labels::text AS labels, nav_menu::text AS nav_menu, coalesce(page_sections::text, '') AS sections FROM school_settings WHERE school_id = $1",
     [schoolId],
   );
   const photos = await pg.query<{ key: string }>("SELECT key FROM album_photos WHERE school_id = $1", [schoolId]);
@@ -113,7 +114,7 @@ async function referencedKeys(pg: Client, schoolId: string) {
   // heading pictures/banners are stored inside the labels JSON
   const contentText = [
     ...posts.rows.map((r) => r.content ?? ""),
-    ...settings.rows.map((r) => (r.labels ?? "") + (r.nav_menu ?? "")),
+    ...settings.rows.map((r) => (r.labels ?? "") + (r.nav_menu ?? "") + (r.sections ?? "")), // + section background pictures
     ...pages.rows.map((r) => r.text),
     ...revisions.rows.map((r) => r.text),
   ].join("\n");

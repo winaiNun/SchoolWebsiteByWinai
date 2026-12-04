@@ -16,6 +16,8 @@ export const IMAGE_PRESETS = {
   headerBrand: { label: "ภาพหัวเว็บ", maxSide: 1200, prefix: "branding/header/", aspects: ["original"], png: true },
   /** Home page banner photo behind the school name */
   hero: { label: "ภาพปกหน้าแรก", maxSide: 2400, prefix: "branding/hero/", aspects: ["16/9", "3/1"] },
+  /** Background picture behind a page section (§7.4) */
+  sectionBg: { label: "ภาพพื้นหลังส่วนของหน้า", maxSide: 2400, prefix: "sections/bg/", aspects: ["original", "16/9", "21/9", "3/1"] },
   /** Slideshow slide (the slideshow picks one aspect) */
   slide: { label: "ภาพสไลด์", maxSide: 2400, prefix: "slides/", aspects: ["16/9", "21/9", "3/1"] },
   /** Slideshow picture for phones (portrait) */

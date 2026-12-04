@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MAX_SLIDESHOWS_PER_PAGE, PAGE_KEYS, PAGES, SECTIONS, type PageKey, type PageSections, type Section } from "@/core/site/sections";
+import { BG_STYLES, MAX_SLIDESHOWS_PER_PAGE, PAGE_KEYS, PAGES, SECTIONS, type PageKey, type PageSections, type Section } from "@/core/site/sections";
+import { SectionBgPicker } from "./section-bg-picker";
 
 const btn = "rounded px-2 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800";
 
@@ -12,14 +13,18 @@ export function PageSectionsEditor({
   initial,
   slideshows,
   modules,
+  brand,
 }: {
   schoolCode: string;
+  /** school colour, for the background swatches and preview */
+  brand: string;
   initial: PageSections;
   slideshows: { id: string; name: string }[];
   modules: Record<string, boolean>;
 }) {
   const [pages, setPages] = useState(initial);
   const [tab, setTab] = useState<PageKey>("home");
+  const [bgOpen, setBgOpen] = useState<string | null>(null);
   const list = pages[tab];
   const setList = (next: Section[]) => setPages({ ...pages, [tab]: next });
   const update = (i: number, patch: Partial<Section>) => setList(list.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -78,6 +83,16 @@ export function PageSectionsEditor({
                   {def.label}
                   {off && <span className="ml-2 text-xs text-zinc-500">(ระบบย่อยปิดอยู่)</span>}
                 </span>
+                {"background" in def && def.background && (
+                  <button
+                    type="button"
+                    onClick={() => setBgOpen(bgOpen === s.id ? null : s.id)}
+                    aria-expanded={bgOpen === s.id}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs ${s.bg ? "border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300" : "border-zinc-300 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+                  >
+                    พื้นหลัง{s.bg ? `: ${BG_STYLES[s.bg.style].label}` : ""}
+                  </button>
+                )}
                 {"fullBleed" in def && def.fullBleed && (
                   <label className="flex items-center gap-1 text-xs text-zinc-600 dark:text-zinc-300">
                     <input type="checkbox" checked={Boolean(s.fullBleed)} onChange={(e) => update(i, { fullBleed: e.target.checked })} />
@@ -96,6 +111,9 @@ export function PageSectionsEditor({
                   </button>
                 )}
               </div>
+              {bgOpen === s.id && "background" in def && def.background && (
+                <SectionBgPicker schoolCode={schoolCode} brand={brand} value={s.bg} onChange={(bg) => update(i, { bg })} />
+              )}
               {s.type === "slideshow" && (
                 <label className="flex items-center gap-2 pl-6 text-xs">
                   ชุดสไลด์
