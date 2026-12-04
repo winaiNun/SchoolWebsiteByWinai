@@ -8,6 +8,7 @@ import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { getSite } from "@/core/site/data";
 import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { docToText, inlineMediaKeys, sanitizeDoc, type Doc } from "@/core/content/doc";
+import { isPageTemplate, templateDoc } from "@/core/pages/templates";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import { snapshotOf, type PageSnapshot } from "@/core/pages";
 import { isPageHeader, isPageLayout, SLUG_RE, slugify } from "@/core/pages/shared";
@@ -46,8 +47,12 @@ export async function createPage(_prev: PageFormState, form: FormData): Promise<
   if (!slug) return { error: "ที่อยู่หน้าใช้ได้เฉพาะตัวอักษรไทย/อังกฤษ ตัวเลข และขีด (-)" };
   if (await slugTaken(school.id, slug)) return { error: `ที่อยู่ “${slug}” มีหน้าอื่นใช้แล้ว` };
 
+  // optional ready-made template (sanitized like anything the editor sends)
+  const template = String(form.get("template") ?? "blank");
+  const start = isPageTemplate(template) && template !== "blank" ? sanitizeDoc(templateDoc(template, schoolCode), schoolCode) : null;
+  const content = start && start.content.length ? start : EMPTY_DOC;
   const page = await tenantDb(school.id).page.create({
-    data: { schoolId: school.id, slug, title, content: EMPTY_DOC, updatedById: session.user.id },
+    data: { schoolId: school.id, slug, title, content: content as unknown as Prisma.InputJsonValue, body: start ? docToText(start) : undefined, updatedById: session.user.id },
     select: { id: true },
   });
   redirect(`/${schoolCode}/manage/pages/${page.id}?created=1`);

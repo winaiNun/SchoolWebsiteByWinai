@@ -3,19 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NodeSelection } from "@tiptap/pm/state";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextStyle, Color, BackgroundColor, FontSize } from "@tiptap/extension-text-style";
 import { TableKit } from "@tiptap/extension-table";
-import { Placeholder } from "@tiptap/extensions";
+import { Placeholder, TrailingNode } from "@tiptap/extensions";
 import { FONT_SIZES, HIGHLIGHT_COLORS, TEXT_COLORS, type Doc } from "@/core/content/doc";
 import { EMBED_RATIOS, embedHint, parseEmbed, type EmbedRatio } from "@/core/content/embeds";
 import { EmbedNode } from "@/components/editor/embed-node";
 import { useImageUpload } from "@/components/media/use-image-upload";
 import { AttachmentNode } from "@/components/editor/attachment-node";
 import { ACCEPT_FILES, MAX_FILE_BYTES } from "@/core/media/files";
+import { BLOCK_TEMPLATES, LAYOUT_NODES, findBlock, setCalloutTone, setColumnsLayout, unwrapBlock } from "@/components/editor/layout-nodes";
+import { BLOCK_LIMITS, BUTTON_STYLES, CALLOUT_TONES, COLUMN_LAYOUTS, SPACER_SIZES, type BlockAlign, type ButtonStyle, type CalloutTone, type ColumnLayout, type SpacerSize } from "@/core/content/blocks";
+import { IconPicker } from "@/components/icons/icon-picker";
+import type { IconName } from "@/components/icons/registry";
 
 type DialogState =
   | { kind: "link"; href: string; newTab: boolean | null }
@@ -25,7 +29,16 @@ type DialogState =
   | { kind: "embedSettings"; url: string; caption: string; ratio: EmbedRatio; autoplay: boolean; loop: boolean }
   /** pending = just uploaded, not inserted yet (inserted on save or cancel) */
   | { kind: "attachmentTitle"; title: string; fileName: string; ext: string; preview: boolean; ratio: EmbedRatio; pending?: { key: string; name: string; size: number; ext: string } }
+  /** edit = change the selected block instead of inserting a new one */
+  | { kind: "button"; edit: boolean; label: string; href: string; newTab: boolean; style: ButtonStyle; align: BlockAlign }
+  | { kind: "linkCard"; edit: boolean; title: string; text: string; href: string; newTab: boolean; icon: IconName | null }
+  | { kind: "album"; edit: boolean; albumId: string }
   | null;
+
+function withTrailingParagraph(doc: Doc): Doc {
+  const last = doc.content.at(-1);
+  return last && last.type !== "paragraph" ? { ...doc, content: [...doc.content, { type: "paragraph", content: [] }] } : doc;
+}
 
 /** Places inside the school site, for the link dialog (from /manage/link-targets). */
 type LinkTargetGroup = { key: string; label: string; items: { label: string; path: string }[] };
@@ -104,9 +117,12 @@ export function RichTextEditor({ name, initial, uploadUrl, placeholder = "พิ
       TableKit.configure({ table: { resizable: false } }),
       EmbedNode,
       AttachmentNode,
+      ...LAYOUT_NODES,
+      TrailingNode, // always leave an empty line after a block, so the writer can keep typing
       Placeholder.configure({ placeholder: `${placeholder} (ใช้แถบเครื่องมือด้านบนเพื่อจัดรูปแบบ แทรกรูป หรือตาราง)` }),
     ],
-    content: initial ?? "",
+    // always end with an empty line, so the writer can click below a final block (FAQ, columns, card …)
+    content: initial ? withTrailingParagraph(initial) : "",
     editorProps: { attributes: { class: "rich-content min-h-72 px-4 py-3 focus:outline-none", "aria-label": "เนื้อหาข่าว" } },
     onUpdate: ({ editor }) => setJson(JSON.stringify(editor.getJSON())),
   });
@@ -142,7 +158,15 @@ export function RichTextEditor({ name, initial, uploadUrl, placeholder = "พิ
     <div className="rounded-md border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900" style={brand ? ({ "--brand": brand } as React.CSSProperties) : undefined}>
       <input type="hidden" name={name} value={json} />
       {editor && (
-        <Toolbar editor={editor} onPickImage={upload.pick} uploading={upload.busy} onPickFile={() => fileInputRef.current?.click()} fileBusy={fileBusy} openDialog={setDialog} />
+        <Toolbar
+          editor={editor}
+          onPickImage={upload.pick}
+          uploading={upload.busy}
+          onPickFile={() => fileInputRef.current?.click()}
+          fileBusy={fileBusy}
+          openDialog={setDialog}
+          hasAlbums={targets.some((g) => g.key === "albums")}
+        />
       )}
       <input
         ref={fileInputRef}
@@ -182,6 +206,7 @@ function Toolbar({
   onPickFile,
   fileBusy,
   openDialog,
+  hasAlbums,
 }: {
   editor: Editor;
   onPickImage: () => void;
@@ -189,6 +214,7 @@ function Toolbar({
   onPickFile: () => void;
   fileBusy: boolean;
   openDialog: (d: DialogState) => void;
+  hasAlbums: boolean;
 }) {
   // Re-render the toolbar when the selection's formatting changes
   const s = useEditorState({
@@ -213,6 +239,16 @@ function Toolbar({
       color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
       highlight: (e.getAttributes("textStyle").backgroundColor as string | undefined) ?? null,
       fontSize: (e.getAttributes("textStyle").fontSize as string | undefined) ?? null,
+      columns: e.isActive("columns"),
+      columnsLayout: (findBlock(e, "columns")?.node.attrs.layout as ColumnLayout | undefined) ?? null,
+      callout: e.isActive("callout"),
+      calloutTone: (findBlock(e, "callout")?.node.attrs.tone as CalloutTone | undefined) ?? null,
+      faq: e.isActive("faq"),
+      button: e.isActive("button"),
+      linkCard: e.isActive("linkCard"),
+      spacer: e.isActive("spacer"),
+      spacerSize: (e.getAttributes("spacer").size as SpacerSize | undefined) ?? null,
+      album: e.isActive("albumEmbed"),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -306,6 +342,12 @@ function Toolbar({
         <Btn label="ฝังจากลิงก์ (YouTube, Drive/PDF, Slides, Canva, Facebook, Maps)" onClick={() => openDialog({ kind: "embed" })}>
           <Svg d="M4 5h16v14H4zM10 9.5v5l4-2.5z" />
         </Btn>
+        <InsertMenu
+          editor={editor}
+          inColumns={s.columns}
+          hasAlbums={hasAlbums}
+          openDialog={openDialog}
+        />
         <span className="ml-auto flex">
           <Btn label="เลิกทำ" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
             <Svg d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
@@ -369,6 +411,73 @@ function Toolbar({
             {editor.getAttributes("attachment").ext === "pdf" ? "ชื่อ / แสดงในหน้า" : "ตั้งชื่อที่แสดง"}
           </Chip>
           <Chip danger onClick={() => chain().deleteSelection().run()}>ลบไฟล์แนบ</Chip>
+        </div>
+      )}
+      {s.columns && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">คอลัมน์:</span>
+          {(Object.keys(COLUMN_LAYOUTS) as ColumnLayout[]).map((l) => (
+            <Chip key={l} active={s.columnsLayout === l} onClick={() => setColumnsLayout(editor, l)}>
+              {COLUMN_LAYOUTS[l].label}
+            </Chip>
+          ))}
+          <Chip danger onClick={() => unwrapBlock(editor, "columns")}>เลิกแบ่งคอลัมน์ (เก็บเนื้อหา)</Chip>
+        </div>
+      )}
+      {s.callout && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">กล่องเน้น:</span>
+          {(Object.keys(CALLOUT_TONES) as CalloutTone[]).map((t) => (
+            <Chip key={t} active={s.calloutTone === t} onClick={() => setCalloutTone(editor, t)}>
+              {CALLOUT_TONES[t].label}
+            </Chip>
+          ))}
+          <Chip danger onClick={() => unwrapBlock(editor, "callout")}>เอากล่องออก (เก็บข้อความ)</Chip>
+        </div>
+      )}
+      {s.faq && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">คำถามพบบ่อย:</span>
+          <Chip
+            onClick={() => {
+              const f = findBlock(editor, "faq");
+              if (f) editor.chain().insertContentAt(f.pos + f.node.nodeSize, BLOCK_TEMPLATES.faq).focus().run();
+            }}
+          >
+            + คำถามถัดไป
+          </Chip>
+          <Chip danger onClick={() => unwrapBlock(editor, "faq")}>เลิกเป็นคำถาม (เก็บข้อความ)</Chip>
+          <span className="text-zinc-500">· บนเว็บ ผู้อ่านกดคำถามเพื่อดูคำตอบ</span>
+        </div>
+      )}
+      {(s.button || s.linkCard || s.album) && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">{s.button ? "ปุ่ม:" : s.linkCard ? "การ์ดลิงก์:" : "อัลบั้ม:"}</span>
+          <Chip
+            onClick={() => {
+              if (s.button) {
+                const a = editor.getAttributes("button");
+                openDialog({ kind: "button", edit: true, label: a.label ?? "", href: a.href ?? "", newTab: a.newTab === true, style: a.style ?? "solid", align: a.align ?? "left" });
+              } else if (s.linkCard) {
+                const a = editor.getAttributes("linkCard");
+                openDialog({ kind: "linkCard", edit: true, title: a.title ?? "", text: a.text ?? "", href: a.href ?? "", newTab: a.newTab === true, icon: a.icon ?? null });
+              } else openDialog({ kind: "album", edit: true, albumId: editor.getAttributes("albumEmbed").albumId ?? "" });
+            }}
+          >
+            แก้ไข
+          </Chip>
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบ</Chip>
+        </div>
+      )}
+      {s.spacer && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-zinc-200 px-2 py-1.5 text-xs dark:border-zinc-700">
+          <span className="mr-1 font-medium text-zinc-500">ช่องว่าง:</span>
+          {(Object.keys(SPACER_SIZES) as SpacerSize[]).map((k) => (
+            <Chip key={k} active={s.spacerSize === k} onClick={() => chain().updateAttributes("spacer", { size: k }).run()}>
+              {SPACER_SIZES[k].label}
+            </Chip>
+          ))}
+          <Chip danger onClick={() => chain().deleteSelection().run()}>ลบ</Chip>
         </div>
       )}
       {s.image && (
@@ -486,6 +595,78 @@ function FontSizePicker({ current, onPick }: { current: string | null; onPick: (
   );
 }
 
+/** "+ Block" menu: layout blocks (P3b). */
+function InsertMenu({ editor, inColumns, hasAlbums, openDialog }: { editor: Editor; inColumns: boolean; hasAlbums: boolean; openDialog: (d: DialogState) => void }) {
+  const { open, setOpen, ref } = usePopover();
+  const insert = (content: JSONContent) => {
+    const chain = editor.chain().focus();
+    if (editor.state.selection instanceof NodeSelection) chain.setTextSelection(editor.state.selection.to);
+    const from = editor.state.selection.from;
+    chain.insertContent(content).run();
+    // containers: put the cursor in the first box (columns → first column), not at the end
+    if (content.type === "columns" || content.type === "callout" || content.type === "faq") {
+      let target: number | null = null;
+      editor.state.doc.nodesBetween(Math.max(0, from - 2), editor.state.doc.content.size, (node, pos) => {
+        if (target !== null) return false;
+        if (node.type.name === content.type) {
+          target = pos;
+          return false;
+        }
+      });
+      if (target !== null) editor.commands.setTextSelection((target as number) + (content.type === "columns" ? 3 : 2));
+    }
+    setOpen(false);
+  };
+  const dialog = (d: DialogState) => {
+    setOpen(false);
+    openDialog(d);
+  };
+  const items: { label: string; hint: string; icon: string; run: () => void; hidden?: boolean }[] = [
+    { label: "2 คอลัมน์", hint: "วางเนื้อหาคู่กัน (มือถือเรียงลงมา)", icon: "M4 5h7v14H4zM13 5h7v14h-7z", run: () => insert(BLOCK_TEMPLATES.columns2), hidden: inColumns },
+    { label: "3 คอลัมน์", hint: "เช่น 3 จุดเด่นของโรงเรียน", icon: "M3 5h5v14H3zM9.5 5h5v14h-5zM16 5h5v14h-5z", run: () => insert(BLOCK_TEMPLATES.columns3), hidden: inColumns },
+    { label: "ภาพคู่ข้อความ", hint: "รูปด้านหนึ่ง ข้อความอีกด้าน", icon: "M3 5h8v14H3zM5 15l2-2 2 2M14 8h7M14 12h7M14 16h5", run: () => insert(BLOCK_TEMPLATES.imageText), hidden: inColumns },
+    { label: "กล่องเน้น", hint: "ข้อความสำคัญ ประกาศ ข้อควรระวัง", icon: "M4 5h16v14H4zM8 10h8M8 14h5", run: () => insert(BLOCK_TEMPLATES.callout) },
+    { label: "ปุ่ม", hint: "ปุ่มลิงก์ เช่น สมัครเรียน ดาวน์โหลดใบสมัคร", icon: "M4 8h16v8H4zM9 12h6", run: () => dialog({ kind: "button", edit: false, label: "", href: "", newTab: false, style: "solid", align: "left" }) },
+    { label: "คำถามพบบ่อย", hint: "กดคำถามแล้วคำตอบเปิดออก", icon: "M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .8-1 1.5V14M12 17.5h.01", run: () => insert(BLOCK_TEMPLATES.faq) },
+    { label: "การ์ดลิงก์", hint: "การ์ดมีไอคอน วางติดกันเป็นตาราง", icon: "M4 6h7v5H4zM13 6h7v5h-7zM4 13h7v5H4zM13 13h7v5h-7z", run: () => dialog({ kind: "linkCard", edit: false, title: "", text: "", href: "", newTab: false, icon: null }) },
+    { label: "อัลบั้มภาพ", hint: "แสดงภาพจากอัลบั้มที่เผยแพร่แล้ว", icon: "M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5", run: () => dialog({ kind: "album", edit: false, albumId: "" }), hidden: !hasAlbums },
+    { label: "ช่องว่าง", hint: "เว้นระยะระหว่างส่วน", icon: "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4", run: () => insert(BLOCK_TEMPLATES.spacer) },
+  ];
+  return (
+    <div ref={ref} className="relative">
+      <Btn label="แทรกบล็อกจัดหน้า (คอลัมน์ กล่องเน้น ปุ่ม คำถามพบบ่อย …)" active={open} onClick={() => setOpen((v) => !v)}>
+        <span className="flex items-center gap-1 text-sm font-medium">
+          <Svg d="M12 5v14M5 12h14" /> บล็อก
+        </span>
+      </Btn>
+      {open && (
+        <div role="menu" aria-label="แทรกบล็อก" className="absolute right-0 top-full z-20 mt-1 w-72 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-xl sm:left-0 sm:right-auto dark:border-zinc-700 dark:bg-zinc-900">
+          {items
+            .filter((i) => !i.hidden)
+            .map((i) => (
+              <button
+                key={i.label}
+                type="button"
+                role="menuitem"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={i.run}
+                className="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <span className="mt-0.5 text-zinc-500">
+                  <Svg d={i.icon} />
+                </span>
+                <span>
+                  <span className="block text-sm font-medium">{i.label}</span>
+                  <span className="block text-xs text-zinc-500">{i.hint}</span>
+                </span>
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Dialogs (replace window.prompt)
 // ---------------------------------------------------------------------------
@@ -508,6 +689,10 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
     setSeen(state);
     if (state?.kind === "link") {
       setHref(state.href || "");
+      setNewTab(state.newTab);
+    }
+    if (state?.kind === "button" || state?.kind === "linkCard") {
+      setHref(state.href);
       setNewTab(state.newTab);
     }
     if (state?.kind === "embed") setRatio("auto");
@@ -615,6 +800,34 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
       else editor.chain().focus().updateAttributes("attachment", { title, ...opts }).run();
       return done();
     }
+    if (state?.kind === "button" || state?.kind === "linkCard" || state?.kind === "album") {
+      let node: { type: string; attrs: Record<string, unknown> };
+      if (state.kind === "album") {
+        const albumId = String(form.get("albumId") ?? "");
+        const title = targets.flatMap((g) => (g.key === "albums" ? g.items : [])).find((i) => i.path.endsWith(`/${albumId}`))?.label ?? "";
+        if (!albumId) return setError("เลือกอัลบั้ม");
+        node = { type: "albumEmbed", attrs: { albumId, title } };
+      } else {
+        const url = href.trim();
+        if (!/^(https?:\/\/|mailto:|tel:|\/)/i.test(url)) return setError("เลือกหน้าในเว็บ หรือใส่ลิงก์ที่ขึ้นต้นด้วย https://");
+        if (state.kind === "button") {
+          const label = String(form.get("label") ?? "").trim();
+          if (!label) return setError("ใส่ข้อความบนปุ่ม");
+          node = { type: "button", attrs: { label, href: url, newTab: newTab === true, style: String(form.get("style") ?? "solid"), align: String(form.get("align") ?? "left") } };
+        } else {
+          const title = String(form.get("title") ?? "").trim();
+          if (!title) return setError("ใส่ชื่อการ์ด");
+          node = { type: "linkCard", attrs: { title, text: String(form.get("text") ?? "").trim(), href: url, newTab: newTab === true, icon: String(form.get("icon") ?? "") || null } };
+        }
+      }
+      const c = editor.chain().focus();
+      if (state.edit) c.updateAttributes(node.type, node.attrs).run();
+      else {
+        if (editor.state.selection instanceof NodeSelection) c.setTextSelection(editor.state.selection.to);
+        c.insertContent(node).run();
+      }
+      return done();
+    }
     if (state?.kind === "caption") {
       const title = String(form.get("title") ?? "").trim();
       const alt = String(form.get("alt") ?? "").trim();
@@ -631,7 +844,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
       ref={ref}
       onClose={done}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto rounded-xl bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100"
     >
       {state && (
         <form
@@ -644,7 +857,7 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
           className="flex flex-col gap-3 p-5"
         >
           <h2 className="text-lg font-semibold">
-            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedSettings: "ขนาดและคำบรรยายสื่อฝัง", attachmentTitle: "ไฟล์แนบ" }[state.kind]}
+            {{ link: "ใส่ลิงก์", imageUrl: "แทรกรูปจากลิงก์", caption: "คำบรรยายรูป", embed: "ฝังจากลิงก์", embedSettings: "ขนาดและคำบรรยายสื่อฝัง", attachmentTitle: "ไฟล์แนบ", button: "ปุ่มลิงก์", linkCard: "การ์ดลิงก์", album: "อัลบั้มภาพ" }[state.kind]}
           </h2>
 
           {state.kind === "link" && (
@@ -810,13 +1023,84 @@ function EditorDialog({ editor, state, onClose, embedCheckUrl, targets }: { edit
             </>
           )}
 
+          {(state.kind === "button" || state.kind === "linkCard") && (
+            <>
+              {state.kind === "button" ? (
+                <label className="flex flex-col gap-1 text-sm">
+                  ข้อความบนปุ่ม
+                  <input name="label" autoFocus required defaultValue={state.label} maxLength={BLOCK_LIMITS.buttonLabel} className={field} placeholder="เช่น สมัครเรียนออนไลน์" />
+                </label>
+              ) : (
+                <>
+                  <label className="flex flex-col gap-1 text-sm">
+                    ชื่อการ์ด
+                    <input name="title" autoFocus required defaultValue={state.title} maxLength={BLOCK_LIMITS.cardTitle} className={field} placeholder="เช่น ปฏิทินการศึกษา" />
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    คำอธิบายสั้น (ไม่บังคับ)
+                    <input name="text" defaultValue={state.text} maxLength={BLOCK_LIMITS.cardText} className={field} />
+                  </label>
+                </>
+              )}
+              <TargetInput targets={targets} href={href} setHref={(v) => (setHref(v), setError(null))} field={field} />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={newTab === true} onChange={(e) => setNewTab(e.target.checked)} /> เปิดในแท็บใหม่ (ลิงก์เว็บอื่นเปิดแท็บใหม่เสมอ)
+              </label>
+              {state.kind === "button" ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 text-sm">
+                    แบบปุ่ม
+                    <select name="style" defaultValue={state.style} className={field}>
+                      {(Object.keys(BUTTON_STYLES) as ButtonStyle[]).map((k) => (
+                        <option key={k} value={k}>
+                          {BUTTON_STYLES[k].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    ตำแหน่ง
+                    <select name="align" defaultValue={state.align} className={field}>
+                      <option value="left">ชิดซ้าย</option>
+                      <option value="center">กึ่งกลาง</option>
+                      <option value="right">ชิดขวา</option>
+                    </select>
+                  </label>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1 text-sm">
+                  ไอคอน
+                  <IconPicker name="icon" value={state.icon} />
+                </div>
+              )}
+            </>
+          )}
+
+          {state.kind === "album" && (
+            <label className="flex flex-col gap-1 text-sm">
+              อัลบั้ม (เฉพาะที่เผยแพร่แล้ว)
+              <select name="albumId" autoFocus defaultValue={state.albumId} className={field}>
+                <option value="">— เลือกอัลบั้ม —</option>
+                {targets
+                  .filter((g) => g.key === "albums")
+                  .flatMap((g) => g.items)
+                  .map((i) => (
+                    <option key={i.path} value={i.path.split("/").pop()}>
+                      {i.label}
+                    </option>
+                  ))}
+              </select>
+              <span className="text-xs text-zinc-500">แสดง 8 ภาพแรก + ลิงก์ไปดูทั้งอัลบั้ม · ถ้าอัลบั้มถูกซ่อน/ลบ ส่วนนี้จะหายจากหน้าเอง</span>
+            </label>
+          )}
+
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="mt-1 flex justify-end gap-2">
             <button type="button" onClick={() => ref.current?.close()} className="rounded-md px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800">
               ยกเลิก
             </button>
             <button disabled={checking} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60">
-              {checking ? "กำลังตรวจสอบ…" : state?.kind === "embed" ? "แทรก" : "บันทึก"}
+              {checking ? "กำลังตรวจสอบ…" : state?.kind === "embed" || ((state?.kind === "button" || state?.kind === "linkCard" || state?.kind === "album") && !state.edit) ? "แทรก" : "บันทึก"}
             </button>
           </div>
         </form>
@@ -848,14 +1132,18 @@ function Btn({ label, active, disabled, onClick, children }: { label: string; ac
   );
 }
 
-function Chip({ onClick, danger, children }: { onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+function Chip({ onClick, danger, active, children }: { onClick: () => void; danger?: boolean; active?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={`rounded-full border px-2.5 py-1 ${
-        danger ? "border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400" : "border-zinc-300 hover:bg-zinc-200 dark:border-zinc-600 dark:hover:bg-zinc-700"
+        danger
+          ? "border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400"
+          : active
+            ? "border-blue-600 bg-blue-600 text-white"
+            : "border-zinc-300 hover:bg-zinc-200 dark:border-zinc-600 dark:hover:bg-zinc-700"
       }`}
     >
       {children}
@@ -870,6 +1158,36 @@ function Svg({ d }: { d: string }) {
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
+  );
+}
+
+/** Destination: a page of the school site from the list, or any typed link. */
+function TargetInput({ targets, href, setHref, field }: { targets: LinkTargetGroup[]; href: string; setHref: (v: string) => void; field: string }) {
+  const known = targets.some((g) => g.items.some((i) => i.path === href));
+  return (
+    <>
+      {targets.length > 0 && (
+        <label className="flex flex-col gap-1 text-sm">
+          หน้าในเว็บไซต์โรงเรียน
+          <select value={known ? href : ""} onChange={(e) => setHref(e.target.value)} className={field}>
+            <option value="">— เลือกหน้า หรือพิมพ์ลิงก์ภายนอกด้านล่าง —</option>
+            {targets.map((g) => (
+              <optgroup key={g.key} label={g.label}>
+                {g.items.map((i) => (
+                  <option key={i.path} value={i.path}>
+                    {i.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="flex flex-col gap-1 text-sm">
+        ที่อยู่ลิงก์
+        <input name="href" value={href} onChange={(e) => setHref(e.target.value)} className={field} inputMode="url" placeholder="https://…" />
+      </label>
+    </>
   );
 }
 

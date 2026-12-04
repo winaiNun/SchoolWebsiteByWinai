@@ -1,4 +1,6 @@
 import { isEmbedRatio, parseEmbed } from "./embeds";
+import { BLOCK_LIMITS, isBlockAlign, isButtonStyle, isCalloutTone, isColumnLayout, isSpacerSize, COLUMN_LAYOUTS } from "./blocks";
+import { isIconName } from "@/components/icons/registry";
 import { ATTACHMENT_KEY, cleanFileName, isFileExt } from "@/core/media/files";
 
 /**
@@ -19,8 +21,12 @@ export type DocNode = {
 
 export type Doc = DocNode & { type: "doc"; content: DocNode[] };
 
-const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed", "attachment"]);
-const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader"]);
+/** Layout blocks (P3b) — containers and atoms; see blocks.ts. */
+const LAYOUT_BLOCKS = ["columns", "callout", "faq", "button", "linkCard", "spacer", "albumEmbed"];
+const BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "horizontalRule", "image", "table", "embed", "attachment", ...LAYOUT_BLOCKS]);
+/** Only valid inside their parent. */
+const TABLE_PARTS = new Set(["tableRow", "tableCell", "tableHeader", "column", "faqQuestion", "faqAnswer"]);
+const UUID_RE = /^[0-9a-f-]{36}$/i;
 const INLINE = new Set(["text", "hardBreak"]);
 const MARKS = new Set(["bold", "italic", "underline", "strike", "link", "textStyle"]);
 
@@ -170,6 +176,38 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
       },
     };
   }
+  if (n.type === "button") {
+    const href = safeHref(n.attrs?.href);
+    const label = str(n.attrs?.label, BLOCK_LIMITS.buttonLabel)?.trim();
+    if (!href || !label) return null;
+    return {
+      type: "button",
+      attrs: {
+        label,
+        href,
+        style: isButtonStyle(n.attrs?.style) ? n.attrs.style : "solid",
+        align: isBlockAlign(n.attrs?.align) ? n.attrs.align : "left",
+        ...(n.attrs?.newTab === true ? { newTab: true } : {}),
+      },
+    };
+  }
+  if (n.type === "linkCard") {
+    const href = safeHref(n.attrs?.href);
+    const title = str(n.attrs?.title, BLOCK_LIMITS.cardTitle)?.trim();
+    if (!href || !title) return null;
+    const text = str(n.attrs?.text, BLOCK_LIMITS.cardText)?.trim();
+    return {
+      type: "linkCard",
+      attrs: { title, href, ...(text ? { text } : {}), ...(isIconName(n.attrs?.icon) ? { icon: n.attrs.icon } : {}), ...(n.attrs?.newTab === true ? { newTab: true } : {}) },
+    };
+  }
+  if (n.type === "spacer") return { type: "spacer", attrs: { size: isSpacerSize(n.attrs?.size) ? n.attrs.size : "md" } };
+  if (n.type === "albumEmbed") {
+    const albumId = n.attrs?.albumId;
+    if (typeof albumId !== "string" || !UUID_RE.test(albumId)) return null;
+    // title = editor display only; the site always shows the album's current title
+    return { type: "albumEmbed", attrs: { albumId: albumId.toLowerCase(), title: str(n.attrs?.title, 200) ?? "" } };
+  }
   if (!BLOCKS.has(n.type) && !TABLE_PARTS.has(n.type)) return null;
 
   const children = (Array.isArray(n.content) ? n.content : [])
@@ -187,7 +225,34 @@ function cleanNode(node: unknown, schoolCode: string, depth: number): DocNode | 
     const start = Number(n.attrs?.start);
     out.attrs = { start: Number.isInteger(start) && start > 0 && start < 10_000 ? start : 1 };
   }
+  if (n.type === "columns") out.attrs = { layout: isColumnLayout(n.attrs?.layout) ? n.attrs.layout : "1-1" };
+  if (n.type === "callout") out.attrs = { tone: isCalloutTone(n.attrs?.tone) ? n.attrs.tone : "info" };
   // Lists must only hold list items; list items must hold blocks
+  // Layout containers: columns hold 2–3 columns; columns/callouts/answers hold ordinary blocks (no nesting of the same kind)
+  if (n.type === "columns") {
+    const count = COLUMN_LAYOUTS[out.attrs!.layout as keyof typeof COLUMN_LAYOUTS].count;
+    const cols = children.filter((c) => c.type === "column");
+    if (cols.length === 0) return null;
+    // fewer columns than the layout → fall back to equal columns; more → merge the extras into the last one
+    while (cols.length > count) cols[count - 1] = { ...cols[count - 1], content: [...(cols[count - 1].content ?? []), ...(cols.splice(count, 1)[0].content ?? [])] };
+    if (cols.length < count) out.attrs = { layout: "1-1" };
+    out.content = cols.length === 1 ? [...cols, { type: "column", content: [{ type: "paragraph", content: [] }] }] : cols;
+    return out;
+  }
+  if (n.type === "column" || n.type === "callout" || n.type === "faqAnswer") {
+    const banned = n.type === "column" ? ["columns"] : n.type === "callout" ? ["columns", "callout"] : ["columns", "faq"];
+    // a nested container that isn't allowed here keeps its content (flattened), so nothing the writer typed is lost
+    out.content = children.flatMap((c) => (banned.includes(c.type) ? (c.type === "columns" ? (c.content ?? []).flatMap((col) => col.content ?? []) : (c.content ?? [])) : [c])).filter((c) => BLOCKS.has(c.type) && !banned.includes(c.type));
+    if (out.content.length === 0) out.content = [{ type: "paragraph", content: [] }];
+    return out;
+  }
+  if (n.type === "faq") {
+    const q = children.find((c) => c.type === "faqQuestion");
+    const a = children.find((c) => c.type === "faqAnswer");
+    if (!q || !(q.content ?? []).length) return null;
+    out.content = [q, a ?? { type: "faqAnswer", content: [{ type: "paragraph", content: [] }] }];
+    return out;
+  }
   if (n.type === "bulletList" || n.type === "orderedList") out.content = children.filter((c) => c.type === "listItem");
   else if (n.type === "listItem" || n.type === "blockquote") out.content = children.filter((c) => BLOCKS.has(c.type) && c.type !== "table" && c.type !== "embed" && c.type !== "attachment");
   else if (n.type === "table") out.content = children.filter((c) => c.type === "tableRow");
@@ -226,8 +291,11 @@ export function docToText(doc: DocNode): string {
       if (c.type === "table") {
         const rows = (c.content ?? []).map((r) => (r.content ?? []).map((cell) => walk(cell).trim()).join(" | "));
         if (rows.some((r) => r.replace(/[|\s]/g, ""))) parts.push(rows.join("\n"));
-      } else if (c.type === "bulletList" || c.type === "orderedList" || c.type === "blockquote") blocks(c);
-      else if (c.type === "listItem") blocks(c);
+      } else if (["bulletList", "orderedList", "blockquote", "listItem", "columns", "column", "callout", "faq", "faqAnswer"].includes(c.type)) blocks(c);
+      else if (c.type === "button" || c.type === "linkCard") {
+        const t = [c.attrs?.label ?? c.attrs?.title, c.attrs?.text].filter(Boolean).join(" — ");
+        if (t) parts.push(String(t));
+      }
       else {
         const t = walk(c).trim();
         if (t) parts.push(t);
@@ -266,8 +334,19 @@ export function docImages(doc: DocNode): { src: string; alt: string }[] {
   return out;
 }
 
+/** Every node in document order (layout blocks nest content). */
+function allNodes(doc: DocNode): DocNode[] {
+  const out: DocNode[] = [];
+  const walk = (n: DocNode) => {
+    out.push(n);
+    n.content?.forEach(walk);
+  };
+  walk(doc);
+  return out;
+}
+
 export function isDocEmpty(doc: DocNode) {
-  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !(doc.content ?? []).some((n) => n.type === "embed" || n.type === "attachment");
+  return docToText(doc).trim() === "" && docImages(doc).length === 0 && !allNodes(doc).some((n) => ["embed", "attachment", "albumEmbed"].includes(n.type));
 }
 
 /** Storage keys this document owns: uploaded inline images and attached files. */
@@ -277,6 +356,8 @@ export function inlineMediaKeys(doc: DocNode, schoolCode: string): string[] {
     .map((i) => i.src)
     .filter((src) => src.startsWith(`${prefix}posts/inline/`))
     .map((src) => src.slice(prefix.length));
-  const files = (doc.content ?? []).filter((n) => n.type === "attachment" && typeof n.attrs?.key === "string").map((n) => String(n.attrs!.key));
+  const files = allNodes(doc)
+    .filter((n) => n.type === "attachment" && typeof n.attrs?.key === "string")
+    .map((n) => String(n.attrs!.key));
   return [...images, ...files];
 }

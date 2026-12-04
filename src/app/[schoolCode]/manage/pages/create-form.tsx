@@ -6,6 +6,7 @@ import { Alert, Field } from "@/components/backoffice/ui";
 import { btn, input } from "@/components/backoffice/styles";
 import { AppIcon } from "@/components/icons/registry";
 import { slugify } from "@/core/pages/shared";
+import { PAGE_TEMPLATES, type PageTemplate } from "@/core/pages/templates";
 import { createPage, type PageFormState } from "./actions";
 
 export function CreatePageForm({ schoolCode }: { schoolCode: string }) {
@@ -14,6 +15,7 @@ export function CreatePageForm({ schoolCode }: { schoolCode: string }) {
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const shownSlug = slugEdited ? slug : slugify(title);
+  const [template, setTemplate] = useState<PageTemplate>("blank");
 
   return (
     <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
@@ -37,6 +39,29 @@ export function CreatePageForm({ schoolCode }: { schoolCode: string }) {
           />
         </span>
       </Field>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">เริ่มจากแม่แบบ</legend>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {(Object.keys(PAGE_TEMPLATES) as PageTemplate[]).map((k) => (
+            <label
+              key={k}
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                template === k ? "border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-500/10" : "border-zinc-200 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600"
+              }`}
+            >
+              <input type="radio" name="template" value={k} checked={template === k} onChange={() => setTemplate(k)} className="sr-only" />
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${template === k ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                <AppIcon name={PAGE_TEMPLATES[k].icon} className="h-4.5 w-4.5" />
+              </span>
+              <span className="min-w-0">
+                <span className={`block text-sm font-semibold ${template === k ? "text-blue-800 dark:text-blue-200" : ""}`}>{PAGE_TEMPLATES[k].label}</span>
+                <span className="block text-xs text-zinc-500 dark:text-zinc-400">{PAGE_TEMPLATES[k].hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">แม่แบบเป็นแค่จุดเริ่มต้น — แก้ข้อความ ลบ หรือเพิ่มบล็อกได้ทั้งหมด</p>
+      </fieldset>
       {state.error && <Alert tone="error">{state.error}</Alert>}
       <div>
         <button disabled={pending} className={btn("primary")}>

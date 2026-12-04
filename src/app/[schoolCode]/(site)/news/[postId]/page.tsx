@@ -68,7 +68,7 @@ async function PostContent({ params }: { params: Params }) {
         {cover[0] && <ZoomImage index={0} src={cover[0].src} alt={post.title} className="card mt-4" badge={texts.zoom} />}
         <div className="mt-5">
           {doc ? (
-            <RichContent doc={doc} imageOffset={cover.length} schoolCode={schoolCode} texts={texts} />
+            <RichContent doc={doc} imageOffset={cover.length} schoolCode={schoolCode} texts={texts} albumsFor={found.site.modules.gallery ? found.site.school.id : undefined} />
           ) : (
             <div className="rich-content">
               {paragraphs(post.body).map((p, i) => (

@@ -45,6 +45,8 @@ export function commonTexts(site: Site) {
     openNewTab: label(site, "common.openNewTab"),
     openMaps: label(site, "common.openMaps"),
     fullscreen: label(site, "common.fullscreen"),
+    /** keeps {count}; the album embed fills it in */
+    albumMore: label(site, "common.albumMore"),
     fbNotice: label(site, "common.fbNotice"),
     fbShow: label(site, "common.fbShow"),
     fbOpen: label(site, "common.fbOpen"),

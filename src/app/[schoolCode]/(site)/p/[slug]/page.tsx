@@ -117,7 +117,7 @@ function PageBody({ site, page, preview }: { site: Site; page: PageView; preview
           </header>
         )}
 
-        <RichContent doc={doc} imageOffset={cover.length} schoolCode={code} texts={texts} />
+        <RichContent doc={doc} imageOffset={cover.length} schoolCode={code} texts={texts} albumsFor={site.modules.gallery ? site.school.id : undefined} />
       </article>
     </LightboxGroup>
   );
