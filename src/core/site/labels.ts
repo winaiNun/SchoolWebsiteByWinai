@@ -134,6 +134,9 @@ export const LABELS = {
   "home.readMore": { group: "home", default: "อ่านต่อ", where: "ลิงก์ในส่วนเกี่ยวกับ", max: 30 },
   // ข่าว
   "pages.updated": { group: "pages", default: "อัปเดตล่าสุด {date}", where: "ใต้ชื่อหน้าเนื้อหา ({date} = วันที่แก้ไขล่าสุด)", max: 60 },
+  "pages.toc": { group: "pages", default: "สารบัญ", where: "หัวกล่องสารบัญในหน้าเนื้อหา (เมื่อเปิดแสดงสารบัญ)", max: 30 },
+  "pages.sideNav": { group: "pages", default: "เมนูในหมวดนี้", where: "ชื่อเมนูข้างสำหรับโปรแกรมอ่านหน้าจอ (หน้าแบบมีเมนูข้าง)", max: 40 },
+  "pages.asideToggle": { group: "pages", default: "เมนูและสารบัญ", where: "ปุ่มเปิดเมนูข้างบนมือถือ (หน้าแบบมีเมนูข้าง)", max: 30 },
   "news.title": { group: "news", default: "ข่าวสาร", where: "หัวหน้าข่าวสารทั้งหมด + ชื่อแท็บ", max: 60, icon: "news" },
   "news.search": { group: "news", default: "พิมพ์คำค้น เช่น กีฬาสี, รับสมัคร…", where: "ช่องค้นหาข่าว", max: 80 },
   "news.empty": { group: "news", default: "ยังไม่มีข่าว", where: "เมื่อยังไม่มีข่าว", max: 80 },

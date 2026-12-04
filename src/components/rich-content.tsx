@@ -115,16 +115,19 @@ export function RichContent({ doc, imageOffset = 0, schoolCode, texts, albumsFor
             {inline(n.content)}
           </p>
         );
-      case "heading":
+      case "heading": {
+        // `anchor` is added by withAnchors() (core/content/toc.ts) for the table of contents
+        const anchor = typeof n.attrs?.anchor === "string" && /^[a-z0-9฀-๿-]{1,64}$/.test(n.attrs.anchor) ? n.attrs.anchor : undefined;
         return n.attrs?.level === 3 ? (
-          <h3 key={key} style={align(n)}>
+          <h3 key={key} id={anchor} style={align(n)}>
             {inline(n.content)}
           </h3>
         ) : (
-          <h2 key={key} style={align(n)}>
+          <h2 key={key} id={anchor} style={align(n)}>
             {inline(n.content)}
           </h2>
         );
+      }
       case "table":
         return (
           <div key={key} className="table-wrap" role="region" aria-label="ตาราง" tabIndex={0}>

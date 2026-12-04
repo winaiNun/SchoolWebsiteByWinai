@@ -90,6 +90,38 @@ body {
 .rich-content > * + * { margin-top: 1rem; }
 .rich-content h2 { font-size: 1.5rem; font-weight: 700; line-height: 1.35; margin-top: 2rem; }
 .rich-content h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.4; margin-top: 1.5rem; }
+.rich-content h2[id], .rich-content h3[id] { scroll-margin-top: 6rem; }
+
+/* content pages P5: table of contents + side menu */
+.page-toc, .page-sidenav { font-size: 0.95rem; }
+.page-toc-title, .page-sidenav-title { font-weight: 700; margin-bottom: 0.5rem; }
+.page-sidenav-group { margin: 0.75rem 0 0.25rem; padding: 0 0.75rem; font-size: 0.8rem; font-weight: 600; opacity: 0.6; }
+.page-toc ol, .page-sidenav ul { display: flex; flex-direction: column; gap: 1px; }
+.page-toc a, .page-sidenav a {
+  display: flex; align-items: center; gap: 0.5rem;
+  border-left: 3px solid transparent; border-radius: 0 0.4rem 0.4rem 0;
+  padding: 0.35rem 0.75rem; line-height: 1.45; opacity: 0.8;
+  transition: background-color .15s, opacity .15s;
+}
+.page-toc li.is-sub a { padding-left: 1.6rem; font-size: 0.9rem; }
+.page-toc a:hover, .page-sidenav a:hover { opacity: 1; background: color-mix(in srgb, currentColor 6%, transparent); }
+.page-toc a[aria-current], .page-sidenav a[aria-current] {
+  opacity: 1; font-weight: 600; border-left-color: var(--brand, #1d4ed8);
+  color: var(--brand-text, var(--brand)); background: color-mix(in srgb, var(--brand) 9%, transparent);
+}
+/* box above the content (layouts without a side column) */
+article > div > .page-toc {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem); padding: 0.875rem 1rem;
+  background: color-mix(in srgb, currentColor 2%, transparent);
+}
+.page-aside-mobile {
+  margin-bottom: 1.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--radius, 0.5rem); padding: 0.6rem 0.9rem;
+}
+.page-aside-mobile summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 600; list-style: none; }
+.page-aside-mobile summary::-webkit-details-marker { display: none; }
 .rich-content ul { list-style: disc; padding-left: 1.5rem; }
 .rich-content ol { list-style: decimal; padding-left: 1.5rem; }
 .rich-content li + li { margin-top: 0.35rem; }

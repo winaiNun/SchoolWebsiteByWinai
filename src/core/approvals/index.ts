@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { isModuleKey, MODULES, type ModuleKey } from "@/core/site/modules";
+import { decidePageApproval, PAGES_MODULE } from "@/core/pages/publish";
 
 /**
  * Approvals core (PLAN §18.5): one shared "ask → approve / reject" flow and one inbox, so new modules
@@ -36,7 +37,12 @@ export async function requestApproval(
 }
 
 /** Called inside the decision transaction so the module's own record changes together with it. */
-export const APPROVAL_HANDLERS: Partial<Record<string, (tx: Tx, approval: ApprovalRow) => Promise<void>>> = {};
+export const APPROVAL_HANDLERS: Partial<Record<string, (tx: Tx, approval: ApprovalRow) => Promise<void>>> = {
+  [PAGES_MODULE]: decidePageApproval,
+};
+
+/** Modules whose approval changes what visitors see — the caller refreshes the site cache after deciding. */
+export const SITE_VISIBLE_APPROVALS = new Set<string>([PAGES_MODULE]);
 
 export function canDecide(a: Pick<ApprovalRow, "approverId" | "approverRole" | "requestedById">, userId: string, role: Role) {
   if (a.requestedById === userId && role !== "SCHOOL_ADMIN") return false; // no self-approval
@@ -54,7 +60,7 @@ export async function decideApproval(schoolId: string, id: string, userId: strin
     });
     await APPROVAL_HANDLERS[a.module]?.(tx, done);
     await tx.auditLog.create({ data: { schoolId, userId, action: approve ? "approval.approve" : "approval.reject", detail: { id, module: a.module, refId: a.refId } } });
-    return { ok: true as const };
+    return { ok: true as const, module: a.module };
   });
 }
 

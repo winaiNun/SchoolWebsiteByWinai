@@ -1051,17 +1051,25 @@ model Page {
   content     Json
   /// plain text of content (search, description)
   body        String    @default("")
-  /// standard | wide | full (sidebar later, §21.2)
+  /// standard | wide | full | sidebar (§21.2)
   layout      String    @default("standard") @db.VarChar(20)
   /// plain | banner
   header      String    @default("plain") @db.VarChar(20)
   showUpdated Boolean   @default(true) @map("show_updated")
+  /// show a table of contents built from the page's headings
+  toc         Boolean   @default(false)
   /// snapshot visitors see: { title, summary, coverKey, content, body, layout, header, showUpdated }
   published   Json?
   publishedAt DateTime? @map("published_at")
   /// working copy differs from the published snapshot
   dirty       Boolean   @default(true)
   updatedById String?   @map("updated_by_id")
+  /// who created the page — a teacher may edit (never publish) only pages they own (P5)
+  ownerId     String?   @map("owner_id")
+  /// snapshot a teacher sent for approval (approvals core, module "pages"); published as-is on approve
+  submitted     Json?
+  submittedAt   DateTime? @map("submitted_at")
+  submittedById String?   @map("submitted_by_id")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 

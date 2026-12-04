@@ -16,7 +16,7 @@ export default function NewPagePage({ params }: PageProps<"/[schoolCode]/manage/
 
 async function NewPage({ params }: { params: PageProps<"/[schoolCode]/manage/pages/new">["params"] }) {
   const { schoolCode } = await params;
-  await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN", "TEACHER"]);
   const site = await getSite(schoolCode);
   if (!site?.modules.pages) notFound();
   return (

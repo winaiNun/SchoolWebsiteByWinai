@@ -17,11 +17,13 @@ export type PageSnapshot = {
   layout: PageLayout;
   header: PageHeaderStyle;
   showUpdated: boolean;
+  /** table of contents (P5); missing in snapshots published before it existed */
+  toc?: boolean;
 };
 
 type PageRow = Prisma.PageGetPayload<object>;
 
-export function snapshotOf(p: Pick<PageRow, "title" | "summary" | "coverKey" | "content" | "body" | "layout" | "header" | "showUpdated">): PageSnapshot {
+export function snapshotOf(p: Pick<PageRow, "title" | "summary" | "coverKey" | "content" | "body" | "layout" | "header" | "showUpdated" | "toc">): PageSnapshot {
   return {
     title: p.title,
     summary: p.summary,
@@ -31,6 +33,7 @@ export function snapshotOf(p: Pick<PageRow, "title" | "summary" | "coverKey" | "
     layout: p.layout as PageLayout,
     header: p.header as PageHeaderStyle,
     showUpdated: p.showUpdated,
+    toc: p.toc,
   };
 }
 
@@ -46,11 +49,23 @@ export async function getPublishedPage(schoolId: string, slug: string) {
   return { id: row.id, slug: row.slug, publishedAt: row.publishedAt, ...(row.published as PageSnapshot) };
 }
 
-/** Admin preview: the working copy, whether or not it is published. */
-export async function getDraftPage(schoolId: string, slug: string) {
-  const row = await tenantDb(schoolId).page.findFirst({ where: { slug } });
-  if (!row) return null;
-  return { id: row.id, slug: row.slug, publishedAt: row.updatedAt, ...snapshotOf(row) };
+export type PreviewKind = "draft" | "submitted" | { revision: string };
+
+/**
+ * Back-office preview of a page that visitors may not see yet: the working copy, the copy a teacher
+ * sent for approval, or an old published revision. `canSee` decides who may look (admins: all; teachers:
+ * pages they own).
+ */
+export async function getPreviewPage(schoolId: string, slug: string, kind: PreviewKind, canSee: (ownerId: string | null) => boolean) {
+  const db = tenantDb(schoolId);
+  const row = await db.page.findFirst({ where: { slug } });
+  if (!row || !canSee(row.ownerId)) return null;
+  const base = { id: row.id, slug: row.slug };
+  if (kind === "draft") return { ...base, publishedAt: row.updatedAt, ...snapshotOf(row) };
+  if (kind === "submitted") return row.submitted && row.submittedAt ? { ...base, publishedAt: row.submittedAt, ...(row.submitted as PageSnapshot) } : null;
+  if (!/^[0-9a-f-]{36}$/i.test(kind.revision)) return null;
+  const rev = await db.pageRevision.findFirst({ where: { id: kind.revision, pageId: row.id } });
+  return rev ? { ...base, publishedAt: rev.createdAt, ...(rev.snapshot as PageSnapshot) } : null;
 }
 
 export type PageView = NonNullable<Awaited<ReturnType<typeof getPublishedPage>>>;

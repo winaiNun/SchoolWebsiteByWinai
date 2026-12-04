@@ -36,9 +36,9 @@ const PROVIDERS: Partial<Record<ModuleKey, Provider>> = {
     return { key: "news", title: "ข่าว", hits: rows.map((p) => ({ id: p.id, title: p.title, detail: POST_STATUS[p.status], href: `${base}/news/${p.id}`, icon: "news" })) };
   },
   pages: async (c, words, base) => {
-    if (c.role !== "SCHOOL_ADMIN") return null;
+    if (c.role === "STUDENT") return null;
     const rows = await tenantDb(c.schoolId).page.findMany({
-      where: { AND: words.map((w) => ({ OR: [{ title: ci(w) }, { slug: ci(w) }] })) },
+      where: { AND: words.map((w) => ({ OR: [{ title: ci(w) }, { slug: ci(w) }] })), ...(c.role === "SCHOOL_ADMIN" ? {} : { ownerId: c.userId }) },
       orderBy: { updatedAt: "desc" },
       take: TAKE,
       select: { id: true, title: true, slug: true, publishedAt: true },

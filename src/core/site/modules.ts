@@ -65,11 +65,11 @@ export const MODULES = {
   },
   pages: {
     label: "หน้าเนื้อหา",
-    description: "สร้างหน้าเอง เช่น ประวัติ ITA รับสมัคร — ร่าง/เผยแพร่ ฝัง PDF สไลด์ วิดีโอ",
+    description: "สร้างหน้าเอง เช่น ประวัติ ITA รับสมัคร — ร่าง/เผยแพร่ ครูร่างแล้วส่งอนุมัติ ฝัง PDF สไลด์ วิดีโอ",
     icon: "document",
     category: "website",
     default: true,
-    manageNav: [{ path: "/pages", label: "หน้าเนื้อหา", icon: "document", group: "website", roles: ADMIN }],
+    manageNav: [{ path: "/pages", label: "หน้าเนื้อหา", icon: "document", group: "website", roles: STAFF_ROLES }],
     labelGroups: ["pages"],
     tables: ["pages", "page_revisions"],
   },

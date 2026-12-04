@@ -188,3 +188,16 @@ export function footerLinks(entries: NavEntry[]): NavLink[] {
   const ticked = all.filter((l) => l.footer);
   return ticked.length ? ticked : entries.flatMap((e) => (e.kind === "link" ? [e.link] : []));
 }
+
+/**
+ * The menu section a page belongs to (P5 side menu): the first dropdown / mega menu that links to
+ * `href`, with its links grouped like in the menu. null when no menu group links there.
+ */
+export function menuSectionFor(entries: NavEntry[], href: string): { label: string; groups: { id: string; title?: string; links: NavLink[] }[] } | null {
+  for (const e of entries) {
+    if (e.kind === "dropdown" && e.links.some((l) => l.href === href)) return { label: e.label, groups: [{ id: e.id, links: e.links }] };
+    if (e.kind === "mega" && e.columns.some((c) => c.links.some((l) => l.href === href)))
+      return { label: e.label, groups: e.columns.map((c) => ({ id: c.id, title: c.title, links: c.links })) };
+  }
+  return null;
+}

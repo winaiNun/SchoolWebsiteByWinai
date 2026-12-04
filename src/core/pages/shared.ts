@@ -4,6 +4,7 @@ export const PAGE_LAYOUTS = {
   standard: { label: "มาตรฐาน", hint: "ความกว้างอ่านสบาย เหมาะกับข้อความยาว" },
   wide: { label: "กว้าง", hint: "เหมาะกับตาราง PDF และภาพหลายภาพ" },
   full: { label: "เต็มความกว้าง", hint: "ใช้ทั้งความกว้างของเว็บ เหมาะกับสไลด์ Canva และ HTML" },
+  sidebar: { label: "มีเมนูข้าง", hint: "เมนูด้านซ้ายแสดงหน้าอื่นในหมวดเดียวกัน (จากเมนูหลักที่มีลิงก์มาหน้านี้) และสารบัญ" },
 } as const;
 export type PageLayout = keyof typeof PAGE_LAYOUTS;
 export const isPageLayout = (v: string): v is PageLayout => v in PAGE_LAYOUTS;

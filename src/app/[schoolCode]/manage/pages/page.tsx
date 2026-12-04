@@ -23,12 +23,14 @@ export default function PagesPage(props: PageProps<"/[schoolCode]/manage/pages">
 async function Pages({ params, searchParams }: PageProps<"/[schoolCode]/manage/pages">) {
   const { schoolCode } = await params;
   const sp = await searchParams;
-  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  const { school, session, membership } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN", "TEACHER"]);
+  const isAdmin = membership.role === "SCHOOL_ADMIN";
   const site = await getSite(schoolCode);
   if (!site?.modules.pages) notFound();
   const pages = await tenantDb(school.id).page.findMany({
+    where: isAdmin ? {} : { ownerId: session.user.id }, // teachers see the pages they created
     orderBy: { updatedAt: "desc" },
-    select: { id: true, slug: true, title: true, layout: true, publishedAt: true, dirty: true, updatedAt: true },
+    select: { id: true, slug: true, title: true, layout: true, publishedAt: true, dirty: true, updatedAt: true, submittedAt: true },
   });
   const base = `/${schoolCode}/manage/pages`;
 
@@ -36,7 +38,11 @@ async function Pages({ params, searchParams }: PageProps<"/[schoolCode]/manage/p
     <div className="flex w-full max-w-5xl flex-col">
       <PageHeader
         title="หน้าเนื้อหา"
-        description="หน้าที่โรงเรียนสร้างเอง เช่น ประวัติ วิสัยทัศน์ ITA รับสมัคร — ร่างไว้ก่อนแล้วค่อยเผยแพร่ได้"
+        description={
+          isAdmin
+            ? "หน้าที่โรงเรียนสร้างเอง เช่น ประวัติ วิสัยทัศน์ ITA รับสมัคร — ร่างไว้ก่อนแล้วค่อยเผยแพร่ได้ · ครูสร้างหน้าแล้วส่งให้อนุมัติได้"
+            : "หน้าที่คุณสร้าง — เขียนร่างแล้วส่งให้แอดมินโรงเรียนอนุมัติก่อนเผยแพร่"
+        }
         actions={
           <Link href={`${base}/new`} className={btn("primary")}>
             <AppIcon name="add" className="h-4 w-4" /> สร้างหน้าใหม่
@@ -84,7 +90,10 @@ async function Pages({ params, searchParams }: PageProps<"/[schoolCode]/manage/p
                       </td>
                       <td className={`${table.td} hidden text-zinc-600 md:table-cell dark:text-zinc-400`}>{isPageLayout(p.layout) ? PAGE_LAYOUTS[p.layout].label : p.layout}</td>
                       <td className={table.td}>
-                        <Badge tone={st.tone}>{st.text}</Badge>
+                        <span className="flex flex-wrap gap-1.5">
+                          <Badge tone={st.tone}>{st.text}</Badge>
+                          {p.submittedAt && <Badge tone="blue">รออนุมัติ</Badge>}
+                        </span>
                       </td>
                       <td className={`${table.td} hidden whitespace-nowrap text-zinc-600 sm:table-cell dark:text-zinc-400`}>{formatThaiDate(p.updatedAt, { short: true, time: true })}</td>
                       <td className={`${table.td} text-right`}>

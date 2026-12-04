@@ -87,9 +87,9 @@ async function referencedKeys(pg: Client, schoolId: string) {
     [schoolId],
   );
   const albums = await pg.query<{ cover_key: string | null }>("SELECT cover_key FROM albums WHERE school_id = $1", [schoolId]);
-  // content pages (PLAN §21): working copy + published snapshot + revisions
+  // content pages (PLAN §21): working copy + published snapshot + copy sent for approval + revisions
   const pages = await pg.query<{ cover_key: string | null; text: string }>(
-    "SELECT cover_key, content::text || coalesce(published::text, '') AS text FROM pages WHERE school_id = $1",
+    "SELECT cover_key, content::text || coalesce(published::text, '') || coalesce(submitted::text, '') AS text FROM pages WHERE school_id = $1",
     [schoolId],
   );
   const revisions = await pg.query<{ text: string }>("SELECT snapshot::text AS text FROM page_revisions WHERE school_id = $1", [schoolId]);
