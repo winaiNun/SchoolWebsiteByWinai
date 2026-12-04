@@ -195,6 +195,7 @@ export const LABELS = {
   "common.open": { group: "common", default: "เปิดดู", where: "ปุ่มเปิดไฟล์ PDF ที่แนบในข่าว", max: 20 },
   "common.download": { group: "common", default: "ดาวน์โหลด", where: "ปุ่มดาวน์โหลดไฟล์แนบ / ไฟล์ฝัง", max: 20 },
   "common.openNewTab": { group: "common", default: "เปิดในแท็บใหม่", where: "ลิงก์ใต้เอกสาร Google ที่ฝังในข่าว", max: 30 },
+  "common.fullscreen": { group: "common", default: "เต็มจอ", where: "ปุ่มดูเอกสาร/สไลด์/Canva ที่ฝังแบบเต็มจอ", max: 20 },
   "common.openMaps": { group: "common", default: "เปิดใน Google Maps", where: "ลิงก์ใต้แผนที่ที่ฝังในข่าว", max: 40 },
   "common.fbNotice": { group: "common", default: "เนื้อหานี้มาจาก Facebook ซึ่งอาจเก็บข้อมูลการเข้าชมของคุณ", where: "คำเตือนก่อนแสดงโพสต์ Facebook ที่ฝังในข่าว", max: 120 },
   "common.fbShow": { group: "common", default: "แสดงโพสต์ Facebook", where: "ปุ่มแสดงโพสต์ Facebook", max: 40 },

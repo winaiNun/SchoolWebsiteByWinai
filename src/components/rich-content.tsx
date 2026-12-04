@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { DocNode } from "@/core/content/doc";
-import { safeColor, safeHref } from "@/core/content/doc";
+import { colorKey, fontSizeKey, highlightKey, safeHref } from "@/core/content/doc";
+import { isEmbedRatio } from "@/core/content/embeds";
 import { ZoomImage } from "@/components/lightbox";
 import { EmbedBlock } from "@/components/embed-block";
 import { AttachmentBlock } from "@/components/attachment-block";
@@ -25,15 +26,20 @@ export function RichContent({ doc, imageOffset = 0, schoolCode, texts }: { doc: 
         else if (m.type === "underline") el = <u>{el}</u>;
         else if (m.type === "strike") el = <s>{el}</s>;
         else if (m.type === "textStyle") {
-          const color = safeColor(m.attrs?.color);
-          if (color) el = <span style={{ color }}>{el}</span>;
-        }
-        else if (m.type === "link") {
+          // classes, not inline colours: each has a dark-mode shade (globals.css)
+          const c = colorKey(m.attrs?.color);
+          const h = highlightKey(m.attrs?.backgroundColor);
+          const f = fontSizeKey(m.attrs?.fontSize);
+          const cls = [c && `tc-${c}`, h && `hl-${h}`, f && `fs-${f}`].filter(Boolean).join(" ");
+          if (cls) el = <span className={cls}>{el}</span>;
+        } else if (m.type === "link") {
           const href = safeHref(m.attrs?.href);
           if (href) {
             const external = /^https?:\/\//i.test(href);
+            const target = m.attrs?.target;
+            const newTab = target === "_blank" || (target !== "_self" && external);
             el = (
-              <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}>
+              <a href={href} {...(newTab ? { target: "_blank", rel: external ? "noopener noreferrer nofollow" : "noopener" } : {})}>
                 {el}
               </a>
             );
@@ -128,11 +134,21 @@ export function RichContent({ doc, imageOffset = 0, schoolCode, texts }: { doc: 
             title={n.attrs?.title ? String(n.attrs.title) : null}
             size={Number(n.attrs?.size ?? 0)}
             ext={String(n.attrs?.ext ?? "")}
+            preview={n.attrs?.preview === true}
+            ratio={isEmbedRatio(n.attrs?.ratio) ? n.attrs.ratio : "a4"}
             texts={texts}
           />
         );
       case "embed":
-        return <EmbedBlock key={key} url={String(n.attrs?.url ?? "")} caption={n.attrs?.caption ? String(n.attrs.caption) : null} texts={texts} />;
+        return (
+          <EmbedBlock
+            key={key}
+            url={String(n.attrs?.url ?? "")}
+            caption={n.attrs?.caption ? String(n.attrs.caption) : null}
+            options={{ ratio: isEmbedRatio(n.attrs?.ratio) ? n.attrs.ratio : null, autoplay: n.attrs?.autoplay === true, loop: n.attrs?.loop === true }}
+            texts={texts}
+          />
+        );
       default:
         return null;
     }

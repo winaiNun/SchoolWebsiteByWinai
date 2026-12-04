@@ -1,5 +1,5 @@
 import { Node } from "@tiptap/react";
-import { parseEmbed } from "@/core/content/embeds";
+import { EMBED_RATIOS, isEmbedRatio, parseEmbed } from "@/core/content/embeds";
 
 /**
  * Editor-side "embed" block: an atom that stores only a link (+ caption).
@@ -16,6 +16,9 @@ export const EmbedNode = Node.create({
     return {
       url: { default: null },
       caption: { default: null },
+      ratio: { default: null },
+      autoplay: { default: false },
+      loop: { default: false },
     };
   },
 
@@ -27,6 +30,8 @@ export const EmbedNode = Node.create({
     const e = parseEmbed(node.attrs.url);
     const label = e ? e.label : "สื่อฝัง (ลิงก์ไม่ถูกต้อง)";
     const detail = node.attrs.caption || node.attrs.url || "";
-    return ["div", { "data-embed": "", "data-url": node.attrs.url ?? "" }, `${label} · ${detail}`];
+    const shape = isEmbedRatio(node.attrs.ratio) && node.attrs.ratio !== "auto" ? ` · ${EMBED_RATIOS[node.attrs.ratio].label}` : "";
+    const play = node.attrs.autoplay ? " · เล่นอัตโนมัติ" : "";
+    return ["div", { "data-embed": "", "data-url": node.attrs.url ?? "" }, `${label}${shape}${play} · ${detail}`];
   },
 });

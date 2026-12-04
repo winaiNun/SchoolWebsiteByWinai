@@ -44,6 +44,7 @@ export function commonTexts(site: Site) {
     download: label(site, "common.download"),
     openNewTab: label(site, "common.openNewTab"),
     openMaps: label(site, "common.openMaps"),
+    fullscreen: label(site, "common.fullscreen"),
     fbNotice: label(site, "common.fbNotice"),
     fbShow: label(site, "common.fbShow"),
     fbOpen: label(site, "common.fbOpen"),
