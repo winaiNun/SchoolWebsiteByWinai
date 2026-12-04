@@ -6,6 +6,10 @@ import { listProvinces, getSubdistrict, formatThaiAddress } from "@/core/school-
 import { SchoolInfoForm } from "./school-info-form";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { ViewSiteLink } from "@/components/view-site-link";
+import { startViewAs } from "@/core/auth/view-as-actions";
+import { ConfirmButton } from "@/components/confirm-button";
+import { btn } from "@/components/backoffice/styles";
+import { AppIcon } from "@/components/icons/registry";
 
 export default function SchoolInfoPage({ params }: PageProps<"/admin/schools/[schoolId]">) {
   return (
@@ -31,7 +35,7 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
   return (
     <div className="w-full max-w-4xl">
       <PageHeader
-        back={{ href: "/admin", label: "โรงเรียนทั้งหมด" }}
+        back={{ href: "/admin/schools", label: "โรงเรียนทั้งหมด" }}
         title={school.name}
         description={
           <>
@@ -39,7 +43,24 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
             {sub && <> · {formatThaiAddress(sub, school.addressLine)}</>}
           </>
         }
-        actions={<ViewSiteLink href={`/${school.code}`}>เปิดเว็บไซต์</ViewSiteLink>}
+        actions={
+          <>
+            <ViewSiteLink href={`/${school.code}`}>เปิดเว็บไซต์</ViewSiteLink>
+            <form action={startViewAs}>
+              <input type="hidden" name="schoolId" value={school.id} />
+              <ConfirmButton
+                tone="warning"
+                icon="eye"
+                message="ดูหลังบ้านในฐานะโรงเรียนนี้?"
+                detail="เปิดหลังบ้านของโรงเรียนแบบอ่านอย่างเดียว 60 นาที (บันทึก/แก้ไขไม่ได้) และบันทึกการเข้าดูลงในประวัติการใช้งานของโรงเรียน — มีข้อมูลส่วนบุคคลของนักเรียนและบุคลากร ใช้เฉพาะเมื่อจำเป็นต่อการช่วยเหลือ"
+                confirmText="เข้าดู"
+                className={btn("secondary", "sm")}
+              >
+                <AppIcon name="eye" className="h-4 w-4" /> ดูหลังบ้านโรงเรียน
+              </ConfirmButton>
+            </form>
+          </>
+        }
       />
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <SchoolInfoForm

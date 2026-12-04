@@ -6,7 +6,14 @@ import { AppIcon } from "@/components/icons/registry";
 const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
 
 const GROUPS: ShellNavGroup[] = [
-  { key: "main", label: "", items: [{ href: "/admin", label: "โรงเรียนทั้งหมด", icon: "school" }] },
+  {
+    key: "main",
+    label: "",
+    items: [
+      { href: "/admin", label: "ภาพรวม", icon: "dashboard" },
+      { href: "/admin/schools", label: "โรงเรียนทั้งหมด", icon: "school" },
+    ],
+  },
   { key: "comms", label: "สื่อสาร", items: [{ href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" }] },
   {
     key: "data",
@@ -14,6 +21,14 @@ const GROUPS: ShellNavGroup[] = [
     items: [
       { href: "/admin/education-areas", label: "เขตพื้นที่การศึกษา", icon: "map" },
       { href: "/admin/icons", label: "คลังไอคอน", icon: "sparkles" },
+    ],
+  },
+  {
+    key: "system",
+    label: "ระบบ",
+    items: [
+      { href: "/admin/audit", label: "บันทึกการใช้งาน", icon: "checklist" },
+      { href: "/admin/system", label: "สถานะระบบ", icon: "stats" },
     ],
   },
 ];

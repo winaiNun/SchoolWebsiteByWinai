@@ -1,5 +1,5 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createS3Client } from "@/lib/s3";
 
 // Phase 2: platform S3 bucket only. Phase 3 turns this into the multi-provider
@@ -48,6 +48,16 @@ export async function* listObjects(prefix: string) {
     for (const o of res.Contents ?? []) if (o.Key) yield { key: o.Key, size: o.Size ?? 0 };
     ContinuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
   } while (ContinuationToken);
+}
+
+/** Can we reach the bucket? (system status page) */
+export async function storageReachable() {
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function objectExists(key: string) {

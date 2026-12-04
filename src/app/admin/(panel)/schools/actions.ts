@@ -72,6 +72,7 @@ export async function saveSchoolInfo(_prev: InfoState, form: FormData): Promise<
     },
   });
   revalidatePath("/admin");
+  revalidatePath("/admin/schools");
   revalidatePath(`/admin/schools/${id}`);
   await refreshSite(school.code); // name/status are part of the cached school identity
   return { ok: "บันทึกแล้ว" };
@@ -100,4 +101,5 @@ export async function deleteEducationArea(form: FormData) {
   await platformDb().educationArea.delete({ where: { id } }).catch(() => {});
   revalidatePath("/admin/education-areas");
   revalidatePath("/admin");
+  revalidatePath("/admin/schools");
 }

@@ -8,6 +8,9 @@ import { SchoolLogo } from "@/components/school-logo";
 import { ViewSiteLink } from "@/components/view-site-link";
 import { AppShell, type ShellNavGroup } from "@/components/backoffice/app-shell";
 import type { IconName } from "@/components/icons/registry";
+import { ReadOnlyGuard } from "@/components/backoffice/read-only-guard";
+import { stopViewAs } from "@/core/auth/view-as-actions";
+import { AppIcon } from "@/components/icons/registry";
 
 const THEME_TEXTS = { title: "โหมดการแสดงผล", light: "โหมดสว่าง", dark: "โหมดมืด", system: "ตามการตั้งค่าเครื่อง" };
 
@@ -38,7 +41,7 @@ type Item = { href: string; label: string; icon: IconName; group: NavGroupKey; o
 
 async function ManageFrame({ children, params }: { children: React.ReactNode; params: LayoutProps<"/[schoolCode]/manage">["params"] }) {
   const { schoolCode } = await params;
-  const { session, school, membership } = await requireSchoolMember(schoolCode);
+  const { session, school, membership, viewAs } = await requireSchoolMember(schoolCode);
   const site = await getSite(schoolCode);
   const isAdmin = membership.role === "SCHOOL_ADMIN";
   const isStaff = membership.role !== "STUDENT";
@@ -65,7 +68,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     <AppShell
       brand={{ name: school.name, subtitle: "หลังบ้านโรงเรียน", href: base, logo: site ? <SchoolLogo site={site} className="h-9 w-9 text-base" /> : null }}
       groups={groups}
-      user={{ name: session.user.name, detail: ROLE_LABEL[membership.role] }}
+      user={{ name: session.user.name, detail: viewAs ? "แอดมินใหญ่ (ดูอย่างเดียว)" : ROLE_LABEL[membership.role] }}
       menuLinks={[{ href: `/${school.code}`, label: "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
       inbox={inbox ? { href: `${base}/approvals`, count: inbox.total, label: "งานรออนุมัติ" } : undefined}
       topAction={
@@ -73,7 +76,23 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
           ดูเว็บไซต์
         </ViewSiteLink>
       }
-      signOutRedirect={`/${school.code}/login`}
+      signOutRedirect={viewAs ? "/admin/login" : `/${school.code}/login`}
+      notice={
+        viewAs && (
+          <div className="sticky top-16 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-6 lg:px-8 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            <ReadOnlyGuard />
+            <AppIcon name="eye" className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <b>กำลังดูในฐานะโรงเรียน (อ่านอย่างเดียว)</b> · บันทึกหรือแก้ไขไม่ได้ · การเข้าดูถูกบันทึกในประวัติการใช้งานของโรงเรียน
+            </span>
+            <form action={stopViewAs} data-view-as-allow>
+              <button className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-sm font-semibold text-white hover:bg-amber-700">
+                <AppIcon name="logout" className="h-4 w-4" /> ออกจากโหมดนี้
+              </button>
+            </form>
+          </div>
+        )
+      }
       themeTexts={THEME_TEXTS}
     >
       {children}

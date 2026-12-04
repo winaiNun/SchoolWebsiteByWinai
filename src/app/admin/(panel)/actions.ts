@@ -38,5 +38,6 @@ export async function createSchool(_prev: CreateSchoolState, form: FormData): Pr
 
   updateTag(schoolCodeTag(code)); // a cached "no such school" for this code must go
   revalidatePath("/admin");
+  revalidatePath("/admin/schools");
   return { ok: `เพิ่ม ${name} แล้ว — แอดมินเข้าสู่ระบบที่ /${code}/login ด้วยชื่อผู้ใช้ "${adminId}"` };
 }

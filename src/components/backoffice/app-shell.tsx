@@ -22,6 +22,8 @@ type Props = {
   topAction?: React.ReactNode;
   signOutRedirect: string;
   themeTexts: ThemeTexts;
+  /** full-width bar under the top bar (e.g. read-only mode) */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -193,7 +195,7 @@ function UserMenu({ user, menuLinks, signOutRedirect, themeTexts }: Pick<Props, 
  * grouped sidebar (narrow "rail" mode on desktop, slide-in drawer on phones/tablets),
  * sticky top bar with breadcrumb, inbox bell and user menu.
  */
-export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, signOutRedirect, themeTexts, children }: Props) {
+export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, signOutRedirect, themeTexts, notice, children }: Props) {
   const [drawer, setDrawer] = useState(false);
   const rail = useSyncExternalStore(subscribeRail, getRail, () => false);
   const active = useActiveHref(groups);
@@ -270,6 +272,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sig
           )}
           <UserMenu user={user} menuLinks={menuLinks} signOutRedirect={signOutRedirect} themeTexts={themeTexts} />
         </header>
+        {notice}
         <main className="bo-main mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
