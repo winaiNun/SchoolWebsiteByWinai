@@ -6,6 +6,7 @@ import { getSite, type Site } from "@/core/site/data";
 import { contrastText } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
 import { SchoolLogo } from "@/components/school-logo";
+import { EServicePopupSlot } from "@/components/e-service-sections";
 import { FitText } from "@/components/fit-text";
 import { FacebookIcon } from "@/components/icons/brand-icons";
 import { PwaSupport } from "@/components/pwa-support";
@@ -111,11 +112,12 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
       )}
 
       <SiteFooter site={site} nav={menu.footer} />
+      <EServicePopupSlot site={site} />
       {devQuickLoginEnabled() && (
         // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
         <Link
           href={`/${school.code}/manage`}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-full bg-amber-700 px-4 py-2 text-sm font-semibold text-white shadow-lg hover:bg-amber-800"
+          className="fixed bottom-20 right-5 z-40 flex items-center gap-1.5 rounded-full bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white shadow-lg hover:bg-amber-800"
         >
           <AppIcon name="settings" className="h-4 w-4" /> ทดสอบ: เข้าหลังบ้าน
         </Link>

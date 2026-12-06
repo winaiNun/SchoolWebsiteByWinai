@@ -27,6 +27,7 @@ const PLATFORM_TABLES: Record<string, string> = {
   central_media_collections: "platform-wide curated media collections managed by super admin",
   central_media_items: "platform-wide learning media catalog managed by super admin (per-school picks are in school_central_media_picks, RLS)",
   central_media_likes: "anonymous visitor likes on platform-wide central media items (school media likes are in school_media_likes, RLS)",
+  central_e_services: "platform-wide curated E-Service app catalog managed by super admin (per-school items/picks are in school_e_services, RLS)",
 };
 
 /** Reference data: app_user may SELECT but never change it. */

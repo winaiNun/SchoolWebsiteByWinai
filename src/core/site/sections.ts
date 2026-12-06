@@ -36,6 +36,7 @@ const OTHER_PAGES = ["news", "gallery", "resources", "about", "contact"] as cons
 export const SECTIONS = {
   hero: { label: "แบนเนอร์ชื่อโรงเรียน", module: null, pages: ["home"], unique: true, fullBleed: true },
   news: { label: "ข่าวล่าสุด", module: "news", pages: ["home"], unique: true, background: true },
+  eServices: { label: "บริการ E-Service (ไอคอนแอป)", module: "eServices", pages: ["home"], unique: true, background: true },
   mediaLibrary: { label: "คลังสื่อการเรียนรู้ (แถบเลื่อน)", module: "mediaLibrary", pages: ["home"], unique: true, background: true },
   gallery: { label: "อัลบั้มภาพล่าสุด", module: "gallery", pages: ["home"], unique: true, background: true },
   about: { label: "เกี่ยวกับโรงเรียน", module: "about", pages: ["home"], unique: true, background: true },
@@ -141,6 +142,7 @@ const def = (type: SectionType): SectionDef => SECTIONS[type];
 export const DEFAULT_PAGE_SECTIONS: PageSections = {
   home: [
     { id: "hero", type: "hero", enabled: true, fullBleed: true },
+    { id: "eServices", type: "eServices", enabled: true },
     { id: "news", type: "news", enabled: true },
     { id: "gallery", type: "gallery", enabled: true },
     { id: "about", type: "about", enabled: true },

@@ -25,6 +25,7 @@ export const LABEL_GROUPS = {
   mediaLibrary: "คลังสื่อการเรียนรู้",
   topicHub: "ศูนย์ข้อมูล / บอร์ดหัวข้อ (สมศ. / ลิงก์ / Drive)",
   orders: "คำสั่งโรงเรียน / ประกาศคำสั่ง",
+  eServices: "บริการ E-Service (ไอคอนแอป)",
   pages: "หน้าเนื้อหา",
   about: "เกี่ยวกับโรงเรียน",
   contact: "ติดต่อ",
@@ -282,6 +283,19 @@ export const LABELS = {
   "staffStats.female": { group: "staff", default: "หญิง", where: "ป้ายเพศหญิงในสารสนเทศบุคลากร", max: 20 },
   "staffStats.byPosition": { group: "staff", default: "แยกตามตำแหน่งและวิทยฐานะ", where: "หัวข้อกราฟแท่งแยกตามตำแหน่งบุคลากร", max: 50 },
   "staffStats.seeDirectory": { group: "staff", default: "ดูทำเนียบบุคลากรทั้งหมด", where: "ลิงก์เปิดหน้าทำเนียบบุคลากร", max: 40 },
+  "staffStats.spotlightNew": { group: "staff", default: "ยินดีต้อนรับบุคลากรใหม่", where: "ป้ายแนะนำบุคลากรที่เพิ่มใหม่ภายใน 30 วัน", max: 40 },
+  "staffStats.spotlightRandom": { group: "staff", default: "แนะนำบุคลากร", where: "ป้ายสุ่มแนะนำบุคลากรบนหน้าแรก", max: 40 },
+  "staffStats.shuffle": { group: "staff", default: "สุ่มแนะนำคนถัดไป", where: "ปุ่มสุ่มเปลี่ยนบุคลากรที่แนะนำ", max: 40 },
+  // บริการ E-Service
+  "eServices.title": { group: "eServices", default: "บริการออนไลน์ (E-Service)", where: "หัวข้อส่วนไอคอนบริการ E-Service บนหน้าแรกและป๊อปอัป", max: 60, icon: "modules" },
+  "eServices.button": { group: "eServices", default: "E-Service", where: "ข้อความบนปุ่มลอยเปิดเมนูป๊อปอัปมุมขวาล่าง", max: 30 },
+  "eServices.searchPlaceholder": { group: "eServices", default: "ค้นหาบริการ E-Service…", where: "ช่องค้นหาในป๊อปอัป E-Service", max: 60 },
+  "eServices.allCategories": { group: "eServices", default: "ทั้งหมด", where: "แท็บแสดงบริการ E-Service ทุกหมวด", max: 20 },
+  "eServices.authBadge": { group: "eServices", default: "ต้องเข้าสู่ระบบ", where: "คำอธิบายไอคอนแม่กุญแจสำหรับบริการที่ต้องล็อกอิน", max: 30 },
+  "eServices.empty": { group: "eServices", default: "ไม่พบบริการที่ค้นหา", where: "ข้อความเมื่อค้นหา E-Service แล้วไม่พบ", max: 60 },
+  "eServices.close": { group: "eServices", default: "ปิดหน้าต่าง", where: "ปุ่มปิดป๊อปอัป E-Service", max: 30 },
+  "eServices.openAll": { group: "eServices", default: "เปิดดูบริการทั้งหมด ({count})", where: "ปุ่มเปิดกางไอคอน E-Service บนหน้าแรกแบบพับเก็บ ({count})", max: 40 },
+  "eServices.collapse": { group: "eServices", default: "พับเก็บ", where: "ปุ่มพับเก็บไอคอน E-Service บนหน้าแรก", max: 30 },
 } satisfies Record<string, Entry>;
 
 export type LabelKey = keyof typeof LABELS;

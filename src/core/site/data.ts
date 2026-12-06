@@ -12,6 +12,7 @@ import { normalizeLabels } from "./labels";
 import { normalizeFooterLinks } from "./footer-links";
 import { normalizeMenu } from "./menu";
 import { isIconName } from "@/components/icons/registry";
+import { isEServiceHomeMode, isEServiceStyle } from "@/core/e-services/meta";
 
 /** Everything the public site and PWA need for one school (cached per school, see core/tenant/cache). */
 export const getSite = cache(async (code: string) => {
@@ -44,6 +45,8 @@ async function loadSite(school: {
       primaryColor: settings && HEX_COLOR.test(settings.primaryColor) ? settings.primaryColor : "#1d4ed8",
       motto: settings?.motto ?? null,
       ordersThaiNumerals: settings?.ordersThaiNumerals ?? true,
+      eServiceStyle: isEServiceStyle(settings?.eServiceStyle) ? settings.eServiceStyle : ("glass" as const),
+      eServiceHomeMode: isEServiceHomeMode(settings?.eServiceHomeMode) ? settings.eServiceHomeMode : ("compact" as const),
       about: settings?.about ?? null,
       address: settings?.address ?? null,
       phone: settings?.phone ?? null,

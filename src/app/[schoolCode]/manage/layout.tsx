@@ -75,7 +75,12 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     { href: `${base}/district-news`, label: "ข่าวจากโรงเรียน", icon: "news", group: "main", on: isDistrict && isAdmin, badge: pendingDistrictNews || undefined },
     { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff, badge: inbox?.total },
     ...moduleManageNav(modules, membership.role)
-      .filter((n) => (isSchool || n.group !== "academic") && (n.path !== "/orders" || isAdmin || membership.delegatedModules.includes("orders")))
+      .filter((n) => {
+        if (!isSchool && n.group === "academic") return false;
+        if (n.path === "/orders") return isAdmin || membership.delegatedModules.includes("orders");
+        if (n.path === "/e-services") return isAdmin || membership.delegatedModules.includes("eServices");
+        return true;
+      })
       .map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },

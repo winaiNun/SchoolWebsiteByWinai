@@ -20,6 +20,7 @@ const GROUPS: ShellNavGroup[] = [
     label: "บริการและสื่อสาร",
     items: [
       { href: "/admin/media-library", label: "คลังสื่อส่วนกลาง", icon: "library" },
+      { href: "/admin/e-services", label: "บริการ E-Service กลาง", icon: "modules" },
       { href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" },
     ],
   },

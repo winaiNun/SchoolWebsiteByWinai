@@ -104,6 +104,7 @@ model School {
   topicSections      TopicSection[]
   topicItems         TopicItem[]
   orders             SchoolOrder[]
+  eServices          SchoolEService[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -190,6 +191,10 @@ model SchoolSettings {
   orgChart            Json?    @map("org_chart")
   /// default numeral display for public orders page (true = Thai numerals ๑๒๓, false = Arabic 123)
   ordersThaiNumerals  Boolean  @default(true) @map("orders_thai_numerals")
+  /// E-Service icon visual theme: glass | vivid | soft | outline
+  eServiceStyle       String   @default("glass") @map("e_service_style") @db.VarChar(20)
+  /// E-Service homepage layout: compact (click to open) | expanded (always show all)
+  eServiceHomeMode    String   @default("compact") @map("e_service_home_mode") @db.VarChar(20)
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -1528,4 +1533,65 @@ model SchoolOrder {
   @@index([schoolId, published, orderYear(sort: Desc), orderDate(sort: Desc)])
   @@index([schoolId])
   @@map("school_orders")
+}
+
+/// Platform-wide E-Service catalog managed by super admin (/admin/e-services). Schools can pick into their own list.
+model CentralEService {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title       String   @db.VarChar(80)
+  description String?  @db.VarChar(200)
+  category    String   @default("บริการทั่วไป") @db.VarChar(60)
+  /// ICON (built-in iconName + iconColor) | IMAGE (uploaded iconKey)
+  iconType    String   @default("ICON") @map("icon_type") @db.VarChar(12)
+  iconName    String   @default("globe") @map("icon_name") @db.VarChar(40)
+  iconColor   String   @default("#2563eb") @map("icon_color") @db.VarChar(20)
+  iconKey     String?  @map("icon_key") @db.VarChar(200)
+  /// Internal site path (e.g. "/orders", "/manage/news") or external URL ("https://...")
+  url         String   @db.VarChar(600)
+  /// PUBLIC | AUTH_REQUIRED (redirects to /{schoolCode}/login?next=... when visitor is not signed in)
+  accessMode  String   @default("PUBLIC") @map("access_mode") @db.VarChar(20)
+  openNewTab  Boolean  @default(false) @map("open_new_tab")
+  sortOrder   Int      @default(0) @map("sort_order")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  schoolPicks SchoolEService[]
+
+  @@index([active, sortOrder])
+  @@map("central_e_services")
+}
+
+/// Per-school E-Service app icons (custom or picked from CentralEService). RLS-protected.
+model SchoolEService {
+  id               String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId         String           @map("school_id") @db.Uuid
+  centralServiceId String?          @map("central_service_id") @db.Uuid
+  title            String           @db.VarChar(80)
+  description      String?          @db.VarChar(200)
+  category         String           @default("บริการทั่วไป") @db.VarChar(60)
+  /// ICON | IMAGE
+  iconType         String           @default("ICON") @map("icon_type") @db.VarChar(12)
+  iconName         String           @default("globe") @map("icon_name") @db.VarChar(40)
+  iconColor        String           @default("#2563eb") @map("icon_color") @db.VarChar(20)
+  /// School storage key ("eservices/icons/...") or platform media key ("eservices/central/...")
+  iconKey          String?          @map("icon_key") @db.VarChar(200)
+  iconIsPlatform   Boolean          @default(false) @map("icon_is_platform")
+  url              String           @db.VarChar(600)
+  /// PUBLIC | AUTH_REQUIRED
+  accessMode       String           @default("PUBLIC") @map("access_mode") @db.VarChar(20)
+  openNewTab       Boolean          @default(false) @map("open_new_tab")
+  showOnHome       Boolean          @default(true) @map("show_on_home")
+  showInPopup      Boolean          @default(true) @map("show_in_popup")
+  sortOrder        Int              @default(0) @map("sort_order")
+  enabled          Boolean          @default(true)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  school         School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  centralService CentralEService? @relation(fields: [centralServiceId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, enabled, sortOrder])
+  @@index([schoolId])
+  @@map("school_e_services")
 }

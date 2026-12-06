@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { StudentStatsSection } from "@/components/student-stats";
 import { StaffStatsSection } from "@/components/staff-stats";
+import { EServiceHomeSection } from "@/components/e-service-sections";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
@@ -48,6 +49,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
               return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
             case "news":
               return <LatestNews site={site} />;
+            case "eServices":
+              return <EServiceHomeSection site={site} />;
             case "mediaLibrary":
               return <HomeMediaLibrary site={site} />;
             case "gallery":

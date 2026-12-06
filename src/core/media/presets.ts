@@ -30,6 +30,10 @@ export const IMAGE_PRESETS = {
   announcement: { label: "ภาพประกาศ", maxSide: 1200, prefix: "announcements/", aspects: ["16/9"] },
   /** Central media library cover picture (platform storage) */
   centralMediaCover: { label: "ภาพปกคลังสื่อกลาง", maxSide: 1200, prefix: "medialib/covers/", aspects: ["16/9"] },
+  /** E-Service app icon uploaded by a school (square PNG) */
+  eServiceIcon: { label: "ไอคอน E-Service", maxSide: 256, prefix: "eservices/icons/", aspects: ["1/1"], square: true, png: true },
+  /** Central E-Service app icon uploaded by super admin (platform storage) */
+  centralEServiceIcon: { label: "ไอคอน E-Service กลาง", maxSide: 256, prefix: "eservices/central/", aspects: ["1/1"], square: true, png: true },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
   /** Student photo — PRIVATE (PDPA §14/§19.7): only via the logged-in photo route, never /media */
