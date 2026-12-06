@@ -9,7 +9,8 @@ import { deleteSchoolFile } from "@/core/files";
 import { docToText, htmlBlocks, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc, type HtmlPolicy } from "@/core/content/doc";
 import { deleteUnreferencedInline } from "@/core/content/media-refs";
 import { parseBangkokLocal } from "@/core/thai-date";
-import type { Prisma } from "@/generated/prisma/client";
+import { getParentDistrict } from "@/core/district";
+import type { DistrictShareStatus, Prisma } from "@/generated/prisma/client";
 
 export type PostFormState = { error?: string };
 
@@ -74,6 +75,14 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   if (coverKey === "") coverKey = null;
 
   const status = intent === "publish" ? "PUBLISHED" : intent === "submit" ? "PENDING" : "DRAFT";
+  const wantDistrictShare = Boolean(school.parentSiteId) && form.get("shareToDistrict") === "on";
+  const prevShare = existing?.districtShareStatus ?? "NONE";
+  const districtShareStatus: DistrictShareStatus = wantDistrictShare
+    ? prevShare === "APPROVED"
+      ? "APPROVED"
+      : "PENDING"
+    : "NONE";
+
   const data = {
     title,
     body,
@@ -84,6 +93,10 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
     reviewNote: status === "DRAFT" ? existing?.reviewNote ?? null : null,
     // Chosen date wins (back-dated or scheduled); otherwise the moment it is first published
     publishedAt: publishedAtInput ?? (status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : existing?.publishedAt ?? null),
+    districtShareStatus,
+    districtSharedAt: wantDistrictShare ? existing?.districtSharedAt ?? new Date() : null,
+    districtReviewedAt: wantDistrictShare ? existing?.districtReviewedAt ?? null : null,
+    districtReviewedById: wantDistrictShare ? existing?.districtReviewedById ?? null : null,
   } as const;
 
   if (existing) {
@@ -100,6 +113,13 @@ export async function savePost(_prev: PostFormState, form: FormData): Promise<Po
   }
 
   await refreshSite(schoolCode);
+  if (school.parentSiteId && (wantDistrictShare || prevShare !== "NONE")) {
+    const parent = await getParentDistrict(school.parentSiteId);
+    if (parent) {
+      await refreshSite(parent.code);
+      if (parent.slug) await refreshSite(parent.slug);
+    }
+  }
   redirect(`/${schoolCode}/manage/news?saved=${status}`);
 }
 

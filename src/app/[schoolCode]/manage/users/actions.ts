@@ -17,6 +17,8 @@ export async function addUser(_prev: AddUserState, form: FormData): Promise<AddU
   const name = String(form.get("name") ?? "").trim();
   const role = String(form.get("role"));
   const password = String(form.get("password") ?? "");
+  const staffIdRaw = String(form.get("staffId") ?? "").trim();
+  const staffId = /^[0-9a-f-]{36}$/i.test(staffIdRaw) ? staffIdRaw : null;
 
   if (!LOCAL_ID_PATTERN.test(localId)) return { error: "ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่เกิน 40 ตัว)" };
   if (!name) return { error: "กรุณากรอกชื่อ-สกุล" };
@@ -24,15 +26,24 @@ export async function addUser(_prev: AddUserState, form: FormData): Promise<AddU
   if (password.length < 8) return { error: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" };
 
   const username = schoolUsername(school.code, localId);
-  // Membership is written under this school's RLS context only (no bypass)
-  const taken = await tenantTx(school.id, async (tx) => {
-    if (await tx.user.findUnique({ where: { username } })) return true;
+  // Membership and optional staff link are written under this school's RLS context only (no bypass)
+  const result = await tenantTx(school.id, async (tx) => {
+    if (await tx.user.findUnique({ where: { username } })) return { error: `มีชื่อผู้ใช้ "${localId}" ในโรงเรียนนี้แล้ว` };
+    if (staffId) {
+      const target = await tx.staff.findFirst({ where: { id: staffId, userId: null }, select: { id: true } });
+      if (!target) return { error: "บุคลากรที่เลือกถูกผูกบัญชีแล้วหรือไม่พบในโรงเรียนนี้" };
+    }
     const user = await createCredentialUser(tx, { name, username, password });
     await tx.membership.create({ data: { userId: user.id, schoolId: school.id, role: role as (typeof ROLES)[number] } });
-    return false;
+    if (staffId) {
+      await tx.staff.update({ where: { id: staffId }, data: { userId: user.id } });
+    }
+    return { ok: true as const };
   });
-  if (taken) return { error: `มีชื่อผู้ใช้ "${localId}" ในโรงเรียนนี้แล้ว` };
+  if ("error" in result) return { error: result.error };
 
   revalidatePath(`/${schoolCode}/manage/users`);
-  return { ok: `เพิ่ม ${name} แล้ว — เข้าสู่ระบบด้วยชื่อผู้ใช้ "${localId}"` };
+  revalidatePath(`/${schoolCode}/manage/staff`);
+  revalidatePath(`/${schoolCode}/manage/orders`);
+  return { ok: `เพิ่ม ${name}${staffId ? " และผูกกับทำเนียบบุคลากร" : ""}แล้ว — เข้าสู่ระบบด้วยชื่อผู้ใช้ "${localId}"` };
 }

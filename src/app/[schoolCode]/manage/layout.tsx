@@ -6,6 +6,7 @@ import { mediaUrl } from "@/core/site/urls";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { moduleManageNav, NAV_GROUPS, resolveModules, type NavGroupKey } from "@/core/site/modules";
 import { approvalInbox } from "@/core/approvals";
+import { getPendingDistrictShareCount, tenantPathSegment } from "@/core/district";
 import { SchoolLogo } from "@/components/school-logo";
 import { ViewSiteLink } from "@/components/view-site-link";
 import { AppShell, type ShellNavGroup } from "@/components/backoffice/app-shell";
@@ -47,18 +48,35 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const site = await getSite(schoolCode);
   const isAdmin = membership.role === "SCHOOL_ADMIN";
   const isStaff = membership.role !== "STUDENT";
-  const base = `/${school.code}/manage`;
+  const isDistrict = school.siteType === "EDUCATION_AREA";
+  const isSchool = school.siteType === "SCHOOL";
+  const siteSeg = tenantPathSegment(school);
+  const base = `/${siteSeg}/manage`;
   const modules = site?.modules ?? resolveModules([]);
-  const [inbox, staffProfile] = await Promise.all([
-    isStaff ? approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
+  const [inbox, staffProfile, pendingDistrictNews] = await Promise.all([
+    isStaff ? approvalInbox({ schoolId: school.id, code: siteSeg, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
     tenantDb(school.id).staff.findUnique({ where: { userId: session.user.id }, select: { photoKey: true, position: true } }),
+    isDistrict && isAdmin ? getPendingDistrictShareCount(school.id) : Promise.resolve(0),
   ]);
   const avatarUrl = staffProfile?.photoKey ? mediaUrl(school.code, staffProfile.photoKey) : session.user.image ?? null;
 
+  const siteSubtitle =
+    school.siteType === "EDUCATION_AREA"
+      ? "หลังบ้านเขตพื้นที่การศึกษา"
+      : school.siteType === "ORGANIZATION"
+        ? "หลังบ้านองค์กร"
+        : school.siteType === "PERSONAL"
+          ? "หลังบ้านเว็บไซต์ส่วนตัว"
+          : "หลังบ้านโรงเรียน";
+
   const items: Item[] = [
     { href: base, label: "ภาพรวม", icon: "dashboard", group: "main", on: true },
+    { href: `${base}/district-schools`, label: "โรงเรียนในสังกัด", icon: "globe", group: "main", on: isDistrict && isAdmin },
+    { href: `${base}/district-news`, label: "ข่าวจากโรงเรียน", icon: "news", group: "main", on: isDistrict && isAdmin, badge: pendingDistrictNews || undefined },
     { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff, badge: inbox?.total },
-    ...moduleManageNav(modules, membership.role).map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
+    ...moduleManageNav(modules, membership.role)
+      .filter((n) => (isSchool || n.group !== "academic") && (n.path !== "/orders" || isAdmin || membership.delegatedModules.includes("orders")))
+      .map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
     { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", group: "website", on: isAdmin },
@@ -73,22 +91,22 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
 
   return (
     <AppShell
-      brand={{ name: school.name, subtitle: "หลังบ้านโรงเรียน", href: base, logo: site ? <SchoolLogo site={site} className="h-9 w-9 text-base" /> : null }}
+      brand={{ name: school.name, subtitle: siteSubtitle, href: base, logo: site ? <SchoolLogo site={site} className="h-9 w-9 text-base" /> : null }}
       groups={groups}
       user={{
         name: session.user.name,
         detail: viewAs ? "แอดมินใหญ่ (ดูอย่างเดียว)" : staffProfile?.position || ROLE_LABEL[membership.role],
         avatarUrl,
       }}
-      menuLinks={[{ href: `/${school.code}`, label: "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
+      menuLinks={[{ href: `/${siteSeg}`, label: isDistrict ? "ดูเว็บไซต์เขตพื้นที่" : "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
       inbox={inbox ? { href: `${base}/approvals`, count: inbox.total, label: "งานรออนุมัติ" } : undefined}
-      search={{ url: `${base}/search`, placeholder: isAdmin ? "ค้นหาเมนู ข่าว อัลบั้ม นักเรียน บุคลากร…" : "ค้นหาเมนู ข่าว อัลบั้ม…" }}
+      search={{ url: `${base}/search`, placeholder: isAdmin ? "ค้นหาเมนู ข่าว อัลบั้ม บุคลากร…" : "ค้นหาเมนู ข่าว อัลบั้ม…" }}
       topAction={
-        <ViewSiteLink href={`/${school.code}`} compact>
+        <ViewSiteLink href={`/${siteSeg}`} compact>
           ดูเว็บไซต์
         </ViewSiteLink>
       }
-      signOutRedirect={viewAs ? "/admin/login" : `/${school.code}/login`}
+      signOutRedirect={viewAs ? "/admin/login" : `/${siteSeg}/login`}
       notice={
         viewAs && (
           <div className="sticky top-16 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-6 lg:px-8 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">

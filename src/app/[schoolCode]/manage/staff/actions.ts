@@ -86,12 +86,34 @@ export async function saveStaff(schoolCode: string, _prev: StaffState, form: For
   const savedId = await tenantTx(school.id, async (tx) => {
     let staffId = id;
     if (UUID.test(id)) {
-      const s = await tx.staff.findUnique({ where: { id }, select: { personId: true, status: true, photoKey: true } });
+      const s = await tx.staff.findUnique({ where: { id }, select: { personId: true, userId: true, status: true, photoKey: true } });
       if (!s) return null;
       oldPhoto = s.photoKey !== photoKey ? s.photoKey : null;
       const status = s.status === "PENDING" ? "PENDING" : statusRaw === "INACTIVE" ? "INACTIVE" : "ACTIVE";
       await tx.person.update({ where: { id: s.personId }, data: person });
       await tx.staff.update({ where: { id }, data: { ...job, status } });
+
+      // Safe offboarding: keep staff & person history (for news/audit/ปพ.), revoke school login access
+      if (s.userId && status === "INACTIVE" && s.status !== "INACTIVE") {
+        const revoked = await tx.membership.deleteMany({
+          where: { userId: s.userId, schoolId: school.id, role: "TEACHER" },
+        });
+        if (revoked.count > 0) {
+          await tx.session.deleteMany({ where: { userId: s.userId } });
+          await tx.auditLog.create({
+            data: { schoolId: school.id, userId: session.user.id, action: "staff.deactivate", detail: { staffId: id, revokedLogin: true } },
+          });
+        }
+      } else if (s.userId && status === "ACTIVE" && s.status === "INACTIVE") {
+        await tx.membership.upsert({
+          where: { userId_schoolId: { userId: s.userId, schoolId: school.id } },
+          create: { userId: s.userId, schoolId: school.id, role: "TEACHER" },
+          update: {},
+        });
+        await tx.auditLog.create({
+          data: { schoolId: school.id, userId: session.user.id, action: "staff.reactivate", detail: { staffId: id } },
+        });
+      }
     } else {
       const p = await tx.person.create({ data: { schoolId: school.id, ...person } });
       staffId = (await tx.staff.create({ data: { schoolId: school.id, personId: p.id, ...job, status: "ACTIVE" } })).id;
@@ -119,14 +141,17 @@ export async function deleteStaff(schoolCode: string, form: FormData) {
   const { school, session } = await admin(schoolCode);
   const id = String(form.get("id") ?? "");
   if (!UUID.test(id)) return;
-  const photo = await tenantTx(school.id, async (tx) => {
-    const s = await tx.staff.findUnique({ where: { id }, select: { personId: true, photoKey: true } });
-    if (!s) return null;
-    await tx.person.delete({ where: { id: s.personId } }); // cascades staff + assignments; the login account (if any) stays in "ผู้ใช้"
+  const result = await tenantTx(school.id, async (tx) => {
+    const s = await tx.staff.findUnique({ where: { id }, select: { personId: true, userId: true, photoKey: true } });
+    if (!s) return { status: "missing" as const };
+    // Smart Delete Guard: protect staff linked to an account so news/orders/audit/ปพ. history is never broken
+    if (s.userId) return { status: "blocked" as const };
+    await tx.person.delete({ where: { id: s.personId } }); // cascades staff + assignments
     await tx.auditLog.create({ data: { schoolId: school.id, userId: session.user.id, action: "staff.delete", detail: { staffId: id } } });
-    return s.photoKey;
+    return { status: "deleted" as const, photo: s.photoKey };
   });
-  if (photo) await deleteSchoolFile(school.id, photo);
+  if (result.status === "blocked") redirect(`/${schoolCode}/manage/staff/${id}?blocked=1`);
+  if (result.status === "deleted" && result.photo) await deleteSchoolFile(school.id, result.photo);
   await done(schoolCode);
   redirect(`/${schoolCode}/manage/staff`);
 }

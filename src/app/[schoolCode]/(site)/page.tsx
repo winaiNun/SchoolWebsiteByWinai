@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { StudentStatsSection } from "@/components/student-stats";
+import { StaffStatsSection } from "@/components/staff-stats";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
@@ -18,6 +19,7 @@ import { SchoolLogo } from "@/components/school-logo";
 import { mediaUrl } from "@/core/site/urls";
 import { focusPosition } from "@/core/site/layout";
 import { PageSections } from "@/components/page-sections";
+import { getAffiliatedSchools, getDistrictSharedPosts, tenantPathSegment } from "@/core/district";
 
 // Home page built from the school's ordered sections (docs/PLAN.md §7)
 export default function SchoolHome({ params }: PageProps<"/[schoolCode]">) {
@@ -33,31 +35,38 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
   const site = await getSite(schoolCode);
   if (!site) notFound();
 
+  const isDistrict = site.school.siteType === "EDUCATION_AREA";
+
   return (
-    <PageSections
-      site={site}
-      page="home"
-      render={(s) => {
-        switch (s.type) {
-          case "hero":
-            return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
-          case "news":
-            return <LatestNews site={site} />;
-          case "mediaLibrary":
-            return <HomeMediaLibrary site={site} />;
-          case "gallery":
-            return <LatestAlbums site={site} />;
-          case "about":
-            return <AboutPreview site={site} />;
-          case "studentStats":
-            return <StudentStatsSection site={site} />;
-          case "contact":
-            return <ContactPreview site={site} />;
-          default:
-            return null;
-        }
-      }}
-    />
+    <>
+      <PageSections
+        site={site}
+        page="home"
+        render={(s) => {
+          switch (s.type) {
+            case "hero":
+              return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
+            case "news":
+              return <LatestNews site={site} />;
+            case "mediaLibrary":
+              return <HomeMediaLibrary site={site} />;
+            case "gallery":
+              return <LatestAlbums site={site} />;
+            case "about":
+              return <AboutPreview site={site} />;
+            case "studentStats":
+              return isDistrict ? null : <StudentStatsSection site={site} />;
+            case "staffStats":
+              return <StaffStatsSection site={site} />;
+            case "contact":
+              return <ContactPreview site={site} />;
+            default:
+              return null;
+          }
+        }}
+      />
+      {isDistrict && <DistrictHomeShowcase site={site} />}
+    </>
   );
 }
 
@@ -261,5 +270,105 @@ function ContactPreview({ site }: { site: Site }) {
         {email && <InfoRow icon="mail" label={label(site, "contact.email")}><a href={`mailto:${email}`} className="underline">{email}</a></InfoRow>}
       </div>
     </section>
+  );
+}
+
+async function DistrictHomeShowcase({ site }: { site: Site }) {
+  const [sharedPosts, schools] = await Promise.all([
+    getDistrictSharedPosts(site.school.id, { status: "APPROVED", limit: 6 }),
+    getAffiliatedSchools(site.school.id),
+  ]);
+  const districtSeg = tenantPathSegment(site.school);
+
+  return (
+    <div className="mt-10 flex flex-col gap-10">
+      {/* Affiliated school news syndicated to this district */}
+      <section>
+        <LabelHeading
+          site={site}
+          labelKey="district.schoolNews.title"
+          action={
+            <Link href={`/${districtSeg}/school-news`} className="inline-flex items-center gap-1 text-sm font-medium text-[var(--brand-text,var(--brand))] hover:underline">
+              {label(site, "district.schoolNews.more")} <AppIcon name="next" className="h-4 w-4" />
+            </Link>
+          }
+        />
+        {sharedPosts.length === 0 ? (
+          <p className="card mt-4 p-6 text-center text-sm opacity-70">{label(site, "district.schoolNews.empty")}</p>
+        ) : (
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {sharedPosts.map((p) => {
+              const schoolSeg = tenantPathSegment(p.school);
+              return (
+                <Link
+                  key={p.id}
+                  href={`/${schoolSeg}/news/${p.id}`}
+                  className="card card-lift group flex flex-col overflow-hidden transition"
+                >
+                  <div className="relative aspect-video bg-black/5 dark:bg-white/5">
+                    {p.coverKey ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- post cover
+                      <img src={mediaUrl(p.school.code, p.coverKey)} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs opacity-40">{p.school.name}</div>
+                    )}
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                      {p.school.name}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-1.5 p-4">
+                    {p.publishedAt && <time className="text-xs opacity-60">{p.publishedAt.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })}</time>}
+                    <h3 className="line-clamp-2 font-bold leading-snug group-hover:text-[var(--brand-text,var(--brand))]">{p.title}</h3>
+                    {p.body && <p className="line-clamp-2 text-xs opacity-75">{p.body}</p>}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Affiliated schools directory */}
+      <section>
+        <LabelHeading
+          site={site}
+          labelKey="district.schools.title"
+          action={
+            <Link href={`/${districtSeg}/schools`} className="inline-flex items-center gap-1 text-sm font-medium text-[var(--brand-text,var(--brand))] hover:underline">
+              {label(site, "district.schools.more")} <AppIcon name="next" className="h-4 w-4" />
+            </Link>
+          }
+        />
+        {schools.length === 0 ? (
+          <p className="card mt-4 p-6 text-center text-sm opacity-70">{label(site, "district.schools.empty")}</p>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {schools.slice(0, 6).map((s) => {
+              const seg = tenantPathSegment(s);
+              return (
+                <Link key={s.id} href={`/${seg}`} className="card card-lift group flex items-center gap-3 p-4 transition">
+                  {s.logoKey ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- school logo
+                    <img src={mediaUrl(s.code, s.logoKey)} alt="" className="h-12 w-12 shrink-0 rounded-xl bg-black/5 object-contain p-1 dark:bg-white/5" />
+                  ) : (
+                    <div
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
+                      style={{ backgroundColor: s.primaryColor }}
+                    >
+                      {s.name.slice(0, 2)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold group-hover:text-[var(--brand-text,var(--brand))]">{s.name}</p>
+                    {s.slogan && <p className="truncate text-xs opacity-70">{s.slogan}</p>}
+                  </div>
+                  <AppIcon name="next" className="h-4 w-4 shrink-0 opacity-40 group-hover:opacity-100" />
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

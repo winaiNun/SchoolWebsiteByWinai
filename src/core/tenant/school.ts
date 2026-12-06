@@ -19,7 +19,7 @@ async function loadSchool(identifier: string) {
   const isCode = SCHOOL_CODE_PATTERN.test(identifier);
   const school = await db.school.findUnique({
     where: isCode ? { code: identifier } : { slug: identifier },
-    select: { id: true, code: true, slug: true, siteType: true, name: true, status: true },
+    select: { id: true, code: true, slug: true, siteType: true, parentSiteId: true, name: true, status: true },
   });
   if (school) {
     cacheTag(`school:${school.id}`);

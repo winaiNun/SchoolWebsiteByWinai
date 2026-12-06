@@ -34,8 +34,10 @@ model School {
   code      String       @unique @db.VarChar(10)
   /// Optional short human-friendly URL slug (e.g. "spt-bkk1", "kru-winai") for multi-site support
   slug      String?      @unique @db.VarChar(60)
-  siteType  SiteType     @default(SCHOOL) @map("site_type")
-  name      String
+  siteType     SiteType     @default(SCHOOL) @map("site_type")
+  /// Optional parent tenant site (e.g. a SCHOOL linked to its EDUCATION_AREA site)
+  parentSiteId String?      @map("parent_site_id") @db.Uuid
+  name         String
   status    SchoolStatus @default(ACTIVE)
   createdAt DateTime     @default(now()) @map("created_at")
   updatedAt DateTime     @updatedAt @map("updated_at")
@@ -65,6 +67,8 @@ model School {
   subdistrict   Subdistrict?   @relation(fields: [subdistrictCode], references: [code])
   province      Province?      @relation(fields: [provinceCode], references: [code])
   educationArea EducationArea? @relation(fields: [educationAreaId], references: [id], onDelete: SetNull)
+  parentSite    School?        @relation("SiteHierarchy", fields: [parentSiteId], references: [id], onDelete: SetNull)
+  childSites    School[]       @relation("SiteHierarchy")
 
   memberships Membership[]
   domains     Domain[]
@@ -99,9 +103,11 @@ model School {
   topicBoards        TopicBoard[]
   topicSections      TopicSection[]
   topicItems         TopicItem[]
+  orders             SchoolOrder[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
+  @@index([parentSiteId])
   @@map("schools")
 }
 
@@ -182,6 +188,8 @@ model SchoolSettings {
   staffJoinApproval   Boolean  @default(true) @map("staff_join_approval")
   /// org chart rows: [{ tier, columns, enabled }] (src/core/staff/chart.ts)
   orgChart            Json?    @map("org_chart")
+  /// default numeral display for public orders page (true = Thai numerals ๑๒๓, false = Arabic 123)
+  ordersThaiNumerals  Boolean  @default(true) @map("orders_thai_numerals")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -196,32 +204,45 @@ enum PostStatus {
   REJECTED
 }
 
+enum DistrictShareStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 /// News posts: draft -> pending -> published (or rejected). RLS-protected.
 model Post {
-  id          String     @id @default(uuid()) @db.Uuid
-  schoolId    String     @map("school_id") @db.Uuid
-  authorId    String     @map("author_id")
-  title       String
+  id                   String              @id @default(uuid()) @db.Uuid
+  schoolId             String              @map("school_id") @db.Uuid
+  authorId             String              @map("author_id")
+  title                String
   /// Plain text derived from content (excerpts, search, sharing). Old posts: the only content.
-  body        String
+  body                 String
   /// Rich content as sanitized Tiptap JSON (src/core/content/doc.ts); null for old plain-text posts
-  content     Json?
+  content              Json?
   /// When set, the card opens this external page (new tab) via /news/{id}/go, which counts the click
-  externalUrl String?    @map("external_url")
-  coverKey    String?    @map("cover_key")
-  status      PostStatus @default(DRAFT)
-  reviewNote  String?    @map("review_note")
-  publishedAt DateTime?  @map("published_at")
-  viewCount   Int        @default(0) @map("view_count")
-  likeCount   Int        @default(0) @map("like_count")
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  externalUrl          String?             @map("external_url")
+  coverKey             String?             @map("cover_key")
+  status               PostStatus          @default(DRAFT)
+  reviewNote           String?             @map("review_note")
+  publishedAt          DateTime?           @map("published_at")
+  viewCount            Int                 @default(0) @map("view_count")
+  likeCount            Int                 @default(0) @map("like_count")
+  /// School -> parent Education Area news syndication workflow
+  districtShareStatus  DistrictShareStatus @default(NONE) @map("district_share_status")
+  districtSharedAt     DateTime?           @map("district_shared_at")
+  districtReviewedAt   DateTime?           @map("district_reviewed_at")
+  districtReviewedById String?             @map("district_reviewed_by_id")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
 
   school School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   author User       @relation(fields: [authorId], references: [id])
   likes  PostLike[]
 
   @@index([schoolId, status, publishedAt(sort: Desc)])
+  @@index([districtShareStatus, publishedAt(sort: Desc)])
   @@map("posts")
 }
 
@@ -299,11 +320,13 @@ enum SchoolRole {
 
 /// User <-> school <-> role. RLS-protected.
 model Membership {
-  id        String     @id @default(uuid()) @db.Uuid
-  userId    String     @map("user_id")
-  schoolId  String     @map("school_id") @db.Uuid
-  role      SchoolRole
-  createdAt DateTime   @default(now()) @map("created_at")
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @map("user_id")
+  schoolId         String     @map("school_id") @db.Uuid
+  role             SchoolRole
+  /// Modules delegated by SCHOOL_ADMIN to a TEACHER/staff member (e.g. ["orders"])
+  delegatedModules String[]   @default([]) @map("delegated_modules")
+  createdAt        DateTime   @default(now()) @map("created_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -1474,4 +1497,35 @@ model TopicItem {
   @@index([sectionId, approvalStatus, sortOrder])
   @@index([schoolId])
   @@map("topic_items")
+}
+
+/// Official school/organization orders with Thai numeral option, Drive link or uploaded PDF. RLS-protected.
+model SchoolOrder {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String   @map("school_id") @db.Uuid
+  /// Order number stored in Arabic digits (e.g. "125/2569") for reliable sorting and search
+  orderNumber     String   @map("order_number") @db.VarChar(40)
+  /// Buddhist Era year (e.g. 2569) derived from orderDate for fast year filters
+  orderYear       Int      @map("order_year")
+  orderDate       DateTime @map("order_date") @db.Date
+  title           String   @db.VarChar(250)
+  category        String   @default("บริหารทั่วไป") @db.VarChar(80)
+  /// Either Google Drive / external document URL OR uploaded PDF fileKey
+  driveUrl        String?  @map("drive_url") @db.VarChar(600)
+  fileKey         String?  @map("file_key") @db.VarChar(200)
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  note            String?  @db.VarChar(500)
+  /// INHERIT (follow school default) | THAI (force ๑๒๓) | ARABIC (force 123)
+  numeralMode     String   @default("INHERIT") @map("numeral_mode") @db.VarChar(12)
+  published       Boolean  @default(true)
+  viewCount       Int      @default(0) @map("view_count")
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, published, orderYear(sort: Desc), orderDate(sort: Desc)])
+  @@index([schoolId])
+  @@map("school_orders")
 }

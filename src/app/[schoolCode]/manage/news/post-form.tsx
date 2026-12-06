@@ -13,10 +13,20 @@ const field = "rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-
 type Props = {
   schoolCode: string;
   isAdmin: boolean;
-  post?: { id: string; title: string; content: Doc; cover: { key: string; url: string } | null; status: string; publishedAt: string | null; externalUrl: string | null };
+  parentDistrictName?: string | null;
+  post?: {
+    id: string;
+    title: string;
+    content: Doc;
+    cover: { key: string; url: string } | null;
+    status: string;
+    publishedAt: string | null;
+    externalUrl: string | null;
+    districtShareStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  };
 };
 
-export function PostForm({ schoolCode, isAdmin, post }: Props) {
+export function PostForm({ schoolCode, isAdmin, parentDistrictName, post }: Props) {
   const [state, action, pending] = useActionState<PostFormState, FormData>(savePost, {});
 
   return (
@@ -55,6 +65,42 @@ export function PostForm({ schoolCode, isAdmin, post }: Props) {
         preset="cover"
         initial={post?.cover ?? null}
       />
+
+      {parentDistrictName && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-sm dark:border-blue-900 dark:bg-blue-950/30">
+          <label className="flex cursor-pointer items-start gap-2.5">
+            <input
+              type="checkbox"
+              name="shareToDistrict"
+              defaultChecked={post?.districtShareStatus === "PENDING" || post?.districtShareStatus === "APPROVED"}
+              className="mt-1"
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-semibold text-blue-950 dark:text-blue-100">
+                ส่งข่าวนี้ขึ้นเว็บไซต์ {parentDistrictName}
+              </span>
+              <span className="text-xs text-blue-800/80 dark:text-blue-300/80">
+                เมื่อเผยแพร่แล้ว ข่าวจะถูกส่งเข้าคิวให้แอดมินเขตพื้นที่ตรวจสอบและแสดงในหมวด “ข่าวโรงเรียนในสังกัด”
+              </span>
+              {post?.districtShareStatus === "APPROVED" && (
+                <span className="mt-1 inline-flex w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                  ✓ อนุมัติแสดงบนเว็บเขตพื้นที่แล้ว
+                </span>
+              )}
+              {post?.districtShareStatus === "PENDING" && (
+                <span className="mt-1 inline-flex w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  รอแอดมินเขตพื้นที่ตรวจสอบ
+                </span>
+              )}
+              {post?.districtShareStatus === "REJECTED" && (
+                <span className="mt-1 inline-flex w-fit rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+                  เขตพื้นที่ไม่อนุมัติ (ติ๊กช่องนี้แล้วบันทึกเพื่อส่งตรวจสอบใหม่ได้)
+                </span>
+              )}
+            </span>
+          </label>
+        </div>
+      )}
 
       {state.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:text-red-400">{state.error}</p>}
 

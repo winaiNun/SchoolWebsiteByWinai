@@ -20,7 +20,15 @@ export const getSite = cache(async (code: string) => {
   return loadSite(school);
 });
 
-async function loadSite(school: { id: string; code: string; name: string; status: "ACTIVE" | "GRACE" | "SUSPENDED" }) {
+async function loadSite(school: {
+  id: string;
+  code: string;
+  slug: string | null;
+  siteType: "SCHOOL" | "EDUCATION_AREA" | "ORGANIZATION" | "PERSONAL";
+  parentSiteId: string | null;
+  name: string;
+  status: "ACTIVE" | "GRACE" | "SUSPENDED";
+}) {
   "use cache";
   cacheForSchool(school.id);
   const tdb = tenantDb(school.id);
@@ -35,6 +43,7 @@ async function loadSite(school: { id: string; code: string; name: string; status
       font: settings && isFont(settings.font) ? settings.font : DEFAULT_FONT,
       primaryColor: settings && HEX_COLOR.test(settings.primaryColor) ? settings.primaryColor : "#1d4ed8",
       motto: settings?.motto ?? null,
+      ordersThaiNumerals: settings?.ordersThaiNumerals ?? true,
       about: settings?.about ?? null,
       address: settings?.address ?? null,
       phone: settings?.phone ?? null,

@@ -12,6 +12,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { sanitizeDoc, textToDoc } from "@/core/content/doc";
 import { toBangkokLocal } from "@/core/thai-date";
 import { PageHeader } from "@/components/backoffice/page-header";
+import { getParentDistrict } from "@/core/district";
 
 type Params = PageProps<"/[schoolCode]/manage/news/[postId]">["params"];
 
@@ -27,7 +28,10 @@ async function EditPost({ params }: { params: Params }) {
   const { schoolCode, postId } = await params;
   const { school, membership, session } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN", "TEACHER"]);
   if (!/^[0-9a-f-]{36}$/i.test(postId)) notFound();
-  const post = await tenantDb(school.id).post.findUnique({ where: { id: postId }, include: { author: { select: { name: true } } } });
+  const [post, parentDistrict] = await Promise.all([
+    tenantDb(school.id).post.findUnique({ where: { id: postId }, include: { author: { select: { name: true } } } }),
+    getParentDistrict(school.parentSiteId),
+  ]);
   if (!post) notFound();
 
   const isAdmin = membership.role === "SCHOOL_ADMIN";
@@ -58,7 +62,17 @@ async function EditPost({ params }: { params: Params }) {
         <PostForm
           schoolCode={schoolCode}
           isAdmin={isAdmin}
-          post={{ id: post.id, title: post.title, content: post.content ? sanitizeDoc(post.content, schoolCode, { html: "keep" }) : textToDoc(post.body), status: post.status, cover: post.coverKey ? { key: post.coverKey, url: mediaUrl(schoolCode, post.coverKey) } : null, publishedAt: post.publishedAt ? toBangkokLocal(post.publishedAt) : null, externalUrl: post.externalUrl }}
+          parentDistrictName={parentDistrict?.name ?? null}
+          post={{
+            id: post.id,
+            title: post.title,
+            content: post.content ? sanitizeDoc(post.content, schoolCode, { html: "keep" }) : textToDoc(post.body),
+            status: post.status,
+            cover: post.coverKey ? { key: post.coverKey, url: mediaUrl(schoolCode, post.coverKey) } : null,
+            publishedAt: post.publishedAt ? toBangkokLocal(post.publishedAt) : null,
+            externalUrl: post.externalUrl,
+            districtShareStatus: post.districtShareStatus,
+          }}
         />
       ) : (
         <p className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-800">ข่าวที่เผยแพร่แล้ว แก้ไขได้โดยแอดมินโรงเรียน</p>
