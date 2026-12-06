@@ -430,15 +430,16 @@ article > div > .page-toc {
 .full-bleed { width: 100vw; margin-left: calc(50% - 50vw); border-radius: 0 !important; }
 /* the first full-bleed section touches the header */
 .site-main > .page-sections > .full-bleed:first-child,
-.site-main > .page-sections > .sr-only:first-child + .full-bleed { margin-top: calc(-1 * var(--main-pt)); }
+.site-main > .page-sections > .sr-only:first-child + .full-bleed,
+.site-main > :first-child > .full-bleed:first-child { margin-top: calc(-1 * var(--main-pt)); }
 
 /* ---- Slideshow (src/components/slideshow/slideshow.tsx) ---- */
 .slideshow { --slide-max-h: min(75vh, 900px); }
-.slideshow .slide-media { width: 100%; aspect-ratio: var(--ratio); max-height: var(--slide-max-h); }
+.slideshow .slide-media { width: 100%; max-width: 100%; aspect-ratio: var(--ratio); max-height: var(--slide-max-h); }
 @media (max-width: 639px) { .slideshow .slide-media.has-mobile { aspect-ratio: var(--ratio-m); } }
-/* arrows/dots sit over the picture even when the caption is under it (100cqw = slideshow width) */
-.slideshow .slide-arrow { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) / 2); transform: translateY(-50%); }
-.slideshow .slide-controls { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) - 2.25rem); }
+/* arrows/dots sit directly on the slide frame (text & button always overlay inside) */
+.slideshow .slide-arrow { top: 50%; transform: translateY(-50%); }
+.slideshow .slide-controls { bottom: 0.75rem; }
 
 /* Slideshow cinematic effects (GPU-accelerated: transform, opacity, clip-path, filter) */
 @keyframes slide-kenburns {

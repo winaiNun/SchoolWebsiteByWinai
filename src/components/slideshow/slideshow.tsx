@@ -17,48 +17,66 @@ function textBoxClasses(pos: SlideTextPos): { wrap: string; inner: string } {
   switch (pos) {
     case "bottom-center":
       return {
-        wrap: "@2xl:inset-x-0 @2xl:bottom-0 @2xl:px-10 @2xl:pb-14 @2xl:text-center",
-        inner: "mx-auto flex flex-col items-start @2xl:items-center",
+        wrap: "inset-x-0 bottom-0 px-5 pb-10 text-center @md:px-14 @2xl:px-16 @2xl:pb-14",
+        inner: "mx-auto flex flex-col items-center",
       };
     case "bottom-right":
       return {
-        wrap: "@2xl:inset-x-0 @2xl:bottom-0 @2xl:px-10 @2xl:pb-14 @2xl:text-right",
-        inner: "flex flex-col items-start @2xl:items-end",
+        wrap: "inset-x-0 bottom-0 px-5 pb-10 text-right @md:px-14 @2xl:px-16 @2xl:pb-14",
+        inner: "flex flex-col items-end",
       };
     case "center":
       return {
-        wrap: "@2xl:inset-0 @2xl:flex @2xl:items-center @2xl:justify-center @2xl:px-10 @2xl:text-center",
-        inner: "mx-auto flex flex-col items-start @2xl:items-center",
+        wrap: "inset-0 flex items-center justify-center px-5 pb-6 text-center @md:px-14 @2xl:px-16 @2xl:pb-0",
+        inner: "mx-auto flex flex-col items-center",
       };
     case "top-left":
       return {
-        wrap: "@2xl:inset-x-0 @2xl:top-0 @2xl:px-10 @2xl:pt-10",
+        wrap: "inset-x-0 top-0 px-5 pt-4 @md:px-14 @2xl:px-16 @2xl:pt-10",
         inner: "flex flex-col items-start",
       };
     default: // bottom-left
       return {
-        wrap: "@2xl:inset-x-0 @2xl:bottom-0 @2xl:px-10 @2xl:pb-14",
+        wrap: "inset-x-0 bottom-0 px-5 pb-10 @md:px-14 @2xl:px-16 @2xl:pb-14",
         inner: "flex flex-col items-start",
       };
   }
 }
 
-function shadeClass(shade: SlideShade, pos: SlideTextPos): string | null {
+/** Smart Gradient: angles the dark veil toward the text corner so the rest of the image stays bright and clear. */
+function shadeStyle(shade: SlideShade, pos: SlideTextPos): React.CSSProperties | null {
   if (shade === "none") return null;
+  const [a1, a2, a3] =
+    shade === "light"
+      ? [0.52, 0.2, 0.06]
+      : shade === "dark"
+        ? [0.9, 0.52, 0.22]
+        : [0.76, 0.34, 0.12];
+
   if (pos === "center") {
-    if (shade === "light") return "bg-black/25";
-    if (shade === "dark") return "bg-black/60";
-    return "bg-black/42";
+    return {
+      background: `radial-gradient(ellipse 78% 72% at 50% 50%, rgba(0,0,0,${a1}) 0%, rgba(0,0,0,${a2}) 56%, rgba(0,0,0,${a3}) 100%)`,
+    };
+  }
+  if (pos === "bottom-left") {
+    return {
+      background: `linear-gradient(25deg, rgba(0,0,0,${a1}) 0%, rgba(0,0,0,${a2}) 44%, rgba(0,0,0,0) 78%)`,
+    };
+  }
+  if (pos === "bottom-right") {
+    return {
+      background: `linear-gradient(335deg, rgba(0,0,0,${a1}) 0%, rgba(0,0,0,${a2}) 44%, rgba(0,0,0,0) 78%)`,
+    };
   }
   if (pos === "top-left") {
-    if (shade === "light") return "bg-gradient-to-b from-black/45 via-black/10 to-transparent";
-    if (shade === "dark") return "bg-gradient-to-b from-black/85 via-black/40 to-transparent";
-    return "bg-gradient-to-b from-black/68 via-black/22 to-transparent";
+    return {
+      background: `linear-gradient(155deg, rgba(0,0,0,${a1}) 0%, rgba(0,0,0,${a2}) 44%, rgba(0,0,0,0) 78%)`,
+    };
   }
-  // bottom-*
-  if (shade === "light") return "bg-gradient-to-t from-black/48 via-black/12 to-transparent";
-  if (shade === "dark") return "bg-gradient-to-t from-black/88 via-black/45 to-transparent";
-  return "bg-gradient-to-t from-black/72 via-black/24 to-transparent";
+  // bottom-center
+  return {
+    background: `linear-gradient(to top, rgba(0,0,0,${a1}) 0%, rgba(0,0,0,${a2}) 48%, rgba(0,0,0,0) 82%)`,
+  };
 }
 
 /**
@@ -270,13 +288,16 @@ export function Slideshow({
     const video = playsVideo(s);
     const effectivePos = s.textPos ?? textPos;
     const tb = textBoxClasses(effectivePos);
-    const veil = shadeClass(shade, effectivePos);
+    const hasOverlay = Boolean(s.title || s.caption || s.linkUrl);
+    const veilStyle = hasOverlay ? shadeStyle(shade, effectivePos) : null;
     const animateText = active && !reduced;
 
     return (
       <>
         <div
-          className={`slide-media relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${s.mobileImage ? "has-mobile" : ""}`}
+          className={`slide-media relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${s.mobileImage ? "has-mobile" : ""} ${
+            hasOverlay ? "min-h-[250px] @2xl:min-h-0" : ""
+          }`}
           style={
             {
               "--ratio": ratio,
@@ -319,17 +340,15 @@ export function Slideshow({
               aria-hidden
             />
           )}
-          {(s.title || s.caption || s.linkUrl) && veil && (
-            <div aria-hidden className={`pointer-events-none absolute inset-0 hidden @2xl:block ${veil}`} />
-          )}
+          {veilStyle && <div aria-hidden className="pointer-events-none absolute inset-0" style={veilStyle} />}
         </div>
-        {(s.title || s.caption || s.linkUrl) && (
-          <div className={`bg-[var(--surface)] px-4 py-3 @2xl:absolute @2xl:bg-transparent @2xl:text-white ${tb.wrap}`}>
+        {hasOverlay && (
+          <div className={`pointer-events-none absolute text-white ${tb.wrap}`}>
             <div className={`${fullBleed ? "mx-auto w-full max-w-[var(--site-max)]" : "w-full"} ${tb.inner}`}>
               {s.title && (
                 <p
                   key={animateText ? `t-${s.id}-${safeIndex}` : undefined}
-                  className={`text-lg font-bold leading-snug @2xl:text-3xl @2xl:drop-shadow ${animateText ? "slide-anim-t1" : ""}`}
+                  className={`line-clamp-2 text-base font-bold leading-snug drop-shadow @md:text-xl @2xl:line-clamp-none @2xl:text-3xl ${animateText ? "slide-anim-t1" : ""}`}
                 >
                   {s.title}
                 </p>
@@ -337,7 +356,7 @@ export function Slideshow({
               {s.caption && (
                 <p
                   key={animateText ? `c-${s.id}-${safeIndex}` : undefined}
-                  className={`mt-1 text-sm opacity-80 @2xl:max-w-2xl @2xl:text-base @2xl:opacity-95 ${animateText ? "slide-anim-t2" : ""}`}
+                  className={`mt-1 line-clamp-2 max-w-md text-xs leading-relaxed opacity-95 drop-shadow-sm @md:text-sm @2xl:mt-1.5 @2xl:line-clamp-none @2xl:max-w-2xl @2xl:text-base ${animateText ? "slide-anim-t2" : ""}`}
                 >
                   {s.caption}
                 </p>
@@ -348,7 +367,7 @@ export function Slideshow({
                   href={s.linkUrl}
                   tabIndex={active ? 0 : -1}
                   {...(external && s.linkNewTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                  className={`btn-brand mt-3 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold shadow-sm @2xl:bg-white @2xl:text-zinc-900 ${
+                  className={`pointer-events-auto mt-2.5 inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-900 shadow-md transition hover:bg-white/90 @md:px-4 @md:py-2 @md:text-sm @2xl:mt-3.5 ${
                     animateText ? "slide-anim-t3" : ""
                   }`}
                 >
@@ -424,7 +443,7 @@ export function Slideshow({
             ))}
           </div>
         ) : (
-          <div className="grid" aria-live={playing && !hold ? "off" : "polite"}>
+          <div className="grid grid-cols-1" aria-live={playing && !hold ? "off" : "polite"}>
             {slides.map((s, i) => {
               const st = stackedSlideStyle(i);
               return (
@@ -434,7 +453,7 @@ export function Slideshow({
                   aria-roledescription="slide"
                   aria-label={fillLabel(texts.of, { n: i + 1, total: count })}
                   aria-hidden={i !== safeIndex}
-                  className={`relative col-start-1 row-start-1 w-full ${st.cls}`}
+                  className={`relative col-start-1 row-start-1 min-w-0 w-full ${st.cls}`}
                   style={st.style}
                 >
                   {renderSlideInner(s, i)}

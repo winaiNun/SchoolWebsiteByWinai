@@ -53,11 +53,7 @@ async function HubBoard({ params }: PageProps<"/[schoolCode]/hub/[slug]">) {
   return (
     <div className="space-y-8 pb-8">
       {/* Optional full-bleed header slideshow */}
-      {slideshow && (
-        <div className="full-bleed">
-          <Slideshow {...slideshow} texts={slideshowTexts(site)} fullBleed />
-        </div>
-      )}
+      {slideshow && <Slideshow {...slideshow} texts={slideshowTexts(site)} fullBleed />}
 
       {/* Board header + quick-jump pills */}
       <header className="space-y-3 pt-4">
