@@ -2,7 +2,17 @@ import "server-only";
 import { tenantDb } from "@/core/tenant/db";
 import { cacheForSchool } from "@/core/tenant/cache";
 import { mediaUrl } from "@/core/site/urls";
-import { isSlideAspect, type SlideAspect, type SlideView } from "./meta";
+import {
+  isSlideAspect,
+  isSlideEffect,
+  isSlideShade,
+  isSlideTextPos,
+  type SlideAspect,
+  type SlideEffect,
+  type SlideShade,
+  type SlideTextPos,
+  type SlideView,
+} from "./meta";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -22,6 +32,9 @@ async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId
     select: {
       aspect: true,
       intervalSec: true,
+      effect: true,
+      textPos: true,
+      shade: true,
       showArrows: true,
       showDots: true,
       slides: {
@@ -46,12 +59,16 @@ async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId
     linkUrl: s.linkUrl,
     linkNewTab: s.linkNewTab,
     buttonText: s.buttonText,
+    textPos: isSlideTextPos(s.textPos) ? s.textPos : null,
     video: s.videoKey ? mediaUrl(schoolCode, s.videoKey) : null,
     videoOnPhone: s.videoOnPhone,
   }));
   return {
     aspect: (isSlideAspect(show.aspect) ? show.aspect : "16/9") as SlideAspect,
     intervalSec: show.intervalSec,
+    effect: (isSlideEffect(show.effect) ? show.effect : "slide") as SlideEffect,
+    textPos: (isSlideTextPos(show.textPos) ? show.textPos : "bottom-left") as SlideTextPos,
+    shade: (isSlideShade(show.shade) ? show.shade : "medium") as SlideShade,
     showArrows: show.showArrows,
     showDots: show.showDots,
     slides,

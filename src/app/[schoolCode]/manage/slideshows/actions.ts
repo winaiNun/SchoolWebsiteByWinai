@@ -10,7 +10,18 @@ import { deleteSchoolFile } from "@/core/files";
 import { parseBangkokLocal } from "@/core/thai-date";
 import { normalizeFocus } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
-import { isSlideAspect, MAX_SLIDES, normalizeSlideLink, SLIDE_INTERVALS, SLIDE_KEY, SLIDE_MOBILE_KEY, SLIDE_TEXT_MAX } from "@/core/slideshow/meta";
+import {
+  isSlideAspect,
+  isSlideEffect,
+  isSlideShade,
+  isSlideTextPos,
+  MAX_SLIDES,
+  normalizeSlideLink,
+  SLIDE_INTERVALS,
+  SLIDE_KEY,
+  SLIDE_MOBILE_KEY,
+  SLIDE_TEXT_MAX,
+} from "@/core/slideshow/meta";
 
 export type SlideshowState = { ok?: string; error?: string };
 
@@ -45,12 +56,18 @@ export async function saveSlideshow(_prev: SlideshowState, form: FormData): Prom
   const name = text(form, "name", 80);
   if (!name) return { error: "กรุณาตั้งชื่อชุดสไลด์" };
   const aspect = String(form.get("aspect"));
+  const effect = String(form.get("effect"));
+  const textPos = String(form.get("textPos"));
+  const shade = String(form.get("shade"));
   const interval = Number(form.get("intervalSec"));
   const updated = await db.slideshow.updateMany({
     where: { id },
     data: {
       name,
       aspect: isSlideAspect(aspect) ? aspect : "16/9",
+      effect: isSlideEffect(effect) ? effect : "slide",
+      textPos: isSlideTextPos(textPos) ? textPos : "bottom-left",
+      shade: isSlideShade(shade) ? shade : "medium",
       intervalSec: (SLIDE_INTERVALS as readonly number[]).includes(interval) ? interval : 6,
       showArrows: form.get("showArrows") === "on",
       showDots: form.get("showDots") === "on",
@@ -107,6 +124,7 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
   const endsAt = parseBangkokLocal(String(form.get("endsAt") ?? ""));
   if (startsAt && endsAt && endsAt <= startsAt) return { error: "วันสิ้นสุดต้องหลังวันเริ่ม" };
   const focus = normalizeFocus({ x: form.get("focusX"), y: form.get("focusY") });
+  const textPosRaw = String(form.get("textPos") ?? "").trim();
 
   const data = {
     imageKey,
@@ -118,6 +136,7 @@ export async function saveSlide(_prev: SlideshowState, form: FormData): Promise<
     linkUrl,
     linkNewTab: form.get("linkNewTab") !== "off",
     buttonText: linkUrl ? text(form, "buttonText", SLIDE_TEXT_MAX.buttonText) : null,
+    textPos: isSlideTextPos(textPosRaw) ? textPosRaw : null,
     videoKey,
     videoOnPhone: Boolean(videoKey) && form.get("videoOnPhone") === "on",
     startsAt,

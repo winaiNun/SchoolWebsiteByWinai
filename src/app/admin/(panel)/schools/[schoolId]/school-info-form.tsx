@@ -5,6 +5,7 @@ import Link from "next/link";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { ThaiAddressPicker } from "@/components/thai-address-picker";
 import { AFFILIATIONS, AREA_KINDS, SCHOOL_LEVELS, SCHOOL_SIZES, type AreaKind } from "@/core/school-info/meta";
+import { SITE_TYPES, SITE_TYPE_KEYS, type SiteTypeKey } from "@/core/tenant/site-types";
 import { saveSchoolInfo, type InfoState } from "../actions";
 
 const input = "rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -13,6 +14,8 @@ const field = "flex flex-col gap-1 text-sm";
 export type SchoolInfoValues = {
   id: string;
   name: string;
+  siteType: SiteTypeKey;
+  slug: string;
   status: "ACTIVE" | "GRACE" | "SUSPENDED";
   affiliation: string;
   size: string;
@@ -46,8 +49,22 @@ export function SchoolInfoForm({
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-2 font-semibold">ข้อมูลหลัก</legend>
         <label className={field}>
-          ชื่อโรงเรียน
+          ชื่อโรงเรียน / หน่วยงาน / เว็บไซต์
           <input name="name" required defaultValue={values.name} className={input} />
+        </label>
+        <label className={field}>
+          ประเภทเว็บไซต์
+          <select name="siteType" defaultValue={values.siteType} className={input}>
+            {SITE_TYPE_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {SITE_TYPES[k].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={field}>
+          URL สั้น / Slug (ไม่บังคับ เช่น spt-bkk1, kru-winai)
+          <input name="slug" defaultValue={values.slug} placeholder="a-z, 0-9, -" className={`${input} font-mono`} />
         </label>
         <label className={field}>
           สถานะการใช้งาน

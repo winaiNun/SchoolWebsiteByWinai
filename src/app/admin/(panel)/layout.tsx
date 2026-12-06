@@ -11,10 +11,18 @@ const GROUPS: ShellNavGroup[] = [
     label: "",
     items: [
       { href: "/admin", label: "ภาพรวม", icon: "dashboard" },
-      { href: "/admin/schools", label: "โรงเรียนทั้งหมด", icon: "school" },
+      { href: "/admin/schools", label: "โรงเรียน / เว็บไซต์ทั้งหมด", icon: "school" },
+      { href: "/admin/plans", label: "แพ็กเกจและสิทธิ์", icon: "award" },
     ],
   },
-  { key: "comms", label: "สื่อสาร", items: [{ href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" }] },
+  {
+    key: "comms",
+    label: "บริการและสื่อสาร",
+    items: [
+      { href: "/admin/media-library", label: "คลังสื่อส่วนกลาง", icon: "library" },
+      { href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" },
+    ],
+  },
   {
     key: "data",
     label: "ข้อมูลกลาง",

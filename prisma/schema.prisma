@@ -21,10 +21,20 @@ enum SchoolStatus {
   SUSPENDED
 }
 
+enum SiteType {
+  SCHOOL
+  EDUCATION_AREA
+  ORGANIZATION
+  PERSONAL
+}
+
 model School {
   id        String       @id @default(uuid()) @db.Uuid
-  /// 10-digit Ministry school code, used in URLs: /{code}
+  /// 10-digit Ministry school code (or generated code for non-school tenants), used in URLs: /{code}
   code      String       @unique @db.VarChar(10)
+  /// Optional short human-friendly URL slug (e.g. "spt-bkk1", "kru-winai") for multi-site support
+  slug      String?      @unique @db.VarChar(60)
+  siteType  SiteType     @default(SCHOOL) @map("site_type")
   name      String
   status    SchoolStatus @default(ACTIVE)
   createdAt DateTime     @default(now()) @map("created_at")
@@ -82,6 +92,13 @@ model School {
   auditLogs          AuditLog[]
   pages              Page[]
   pageRevisions      PageRevision[]
+  subscription       SchoolSubscription?
+  entitlements       SchoolEntitlement[]
+  mediaItems         SchoolMediaItem[]
+  centralMediaPicks  SchoolCentralMediaPick[]
+  topicBoards        TopicBoard[]
+  topicSections      TopicSection[]
+  topicItems         TopicItem[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -382,6 +399,12 @@ model Slideshow {
   /// 16/9 | 21/9 | 3/1 (src/core/slideshow/meta.ts)
   aspect      String   @default("16/9")
   intervalSec Int      @default(6) @map("interval_sec")
+  /// slide | fade | kenburns | curtain | depth | blur
+  effect      String   @default("slide") @db.VarChar(20)
+  /// bottom-left | bottom-center | bottom-right | center | top-left
+  textPos     String   @default("bottom-left") @map("text_pos") @db.VarChar(20)
+  /// none | light | medium | dark
+  shade       String   @default("medium") @db.VarChar(20)
   showArrows  Boolean  @default(true) @map("show_arrows")
   showDots    Boolean  @default(true) @map("show_dots")
   createdAt   DateTime @default(now()) @map("created_at")
@@ -389,6 +412,7 @@ model Slideshow {
 
   school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   slides Slide[]
+  topicBoards TopicBoard[]
 
   @@index([schoolId])
   @@map("slideshows")
@@ -415,6 +439,8 @@ model Slide {
   /// Play the video on phones too (default: show the poster to save mobile data)
   videoOnPhone   Boolean   @default(false) @map("video_on_phone")
   buttonText     String?   @map("button_text")
+  /// optional per-slide override of slideshow textPos (null = inherit slideshow default)
+  textPos        String?   @map("text_pos") @db.VarChar(20)
   startsAt       DateTime? @map("starts_at")
   endsAt         DateTime? @map("ends_at")
   enabled        Boolean   @default(true)
@@ -1095,4 +1121,357 @@ model PageRevision {
 
   @@index([pageId, createdAt])
   @@map("page_revisions")
+}
+
+// ---------------------------------------------------------------------------
+// Plans, Subscriptions & Entitlements (ARCHITECTURE-EXPANSION §3 & PLAN §9)
+// ---------------------------------------------------------------------------
+
+enum SubscriptionStatus {
+  ACTIVE
+  GRACE
+  EXPIRED
+  CANCELED
+}
+
+enum EntitlementKind {
+  MODULE
+  MEDIA_ITEM
+  MEDIA_COLLECTION
+}
+
+/// Platform-wide subscription plan definitions (managed by super admin).
+model Plan {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code            String   @unique @db.VarChar(30)
+  name            String   @db.VarChar(100)
+  description     String?  @db.VarChar(300)
+  /// Higher rank unlocks lower-rank content (e.g. FREE=0, STANDARD=10, PRO=20)
+  rank            Int      @default(0)
+  storageQuotaMb  Int      @default(1024) @map("storage_quota_mb")
+  includedModules String[] @default([]) @map("included_modules")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  subscriptions SchoolSubscription[]
+
+  @@map("plans")
+}
+
+/// Active subscription / package assigned to one school (1:1). RLS-protected.
+model SchoolSubscription {
+  id              String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String             @unique @map("school_id") @db.Uuid
+  planId          String             @map("plan_id") @db.Uuid
+  status          SubscriptionStatus @default(ACTIVE)
+  startsAt        DateTime           @default(now()) @map("starts_at")
+  endsAt          DateTime?          @map("ends_at")
+  graceEndsAt     DateTime?          @map("grace_ends_at")
+  note            String?            @db.VarChar(500)
+  updatedByUserId String?            @map("updated_by_user_id")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@index([endsAt])
+  @@map("school_subscriptions")
+}
+
+/// Specific unlocked modules or premium central media items/collections granted by super admin. RLS-protected.
+model SchoolEntitlement {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String          @map("school_id") @db.Uuid
+  kind            EntitlementKind
+  /// ModuleKey, CentralMediaItem.id, or CentralMediaCollection.id
+  targetId        String          @map("target_id") @db.VarChar(80)
+  grantedByUserId String?         @map("granted_by_user_id")
+  startsAt        DateTime        @default(now()) @map("starts_at")
+  endsAt          DateTime?       @map("ends_at")
+  note            String?         @db.VarChar(500)
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, kind, targetId])
+  @@index([schoolId, kind])
+  @@map("school_entitlements")
+}
+
+// ---------------------------------------------------------------------------
+// Media / Resource Library — Central + School (ARCHITECTURE-EXPANSION §2)
+// ---------------------------------------------------------------------------
+
+enum MediaAccessTier {
+  FREE
+  PLAN
+  PAID
+}
+
+enum MediaItemKind {
+  DOCUMENT
+  VIDEO
+  INTERACTIVE
+  IMAGE
+  AUDIO
+  LINK
+}
+
+enum MediaVisibility {
+  PUBLIC
+  MEMBERS
+}
+
+enum MediaApprovalStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+/// Platform-wide media collection (curated by super admin).
+model CentralMediaCollection {
+  id          String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String          @unique @db.VarChar(80)
+  title       String          @db.VarChar(160)
+  description String?         @db.VarChar(500)
+  coverKey    String?         @map("cover_key")
+  accessTier  MediaAccessTier @default(FREE) @map("access_tier")
+  minPlanRank Int             @default(0) @map("min_plan_rank")
+  published   Boolean         @default(true)
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  items CentralMediaItem[]
+
+  @@index([published, sortOrder])
+  @@map("central_media_collections")
+}
+
+/// Platform-wide learning media item (managed by super admin; schools may pick & display).
+model CentralMediaItem {
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  collectionId String?         @map("collection_id") @db.Uuid
+  title        String          @db.VarChar(200)
+  summary      String?         @db.VarChar(500)
+  kind         MediaItemKind   @default(DOCUMENT)
+  category     String?         @db.VarChar(80)
+  subjectGroup String?         @map("subject_group") @db.VarChar(80)
+  gradeLevels  String[]        @default([]) @map("grade_levels")
+  tags         String[]        @default([])
+  coverKey     String?         @map("cover_key")
+  fileKey      String?         @map("file_key")
+  externalUrl  String?         @map("external_url") @db.VarChar(500)
+  previewUrl   String?         @map("preview_url") @db.VarChar(500)
+  accessTier   MediaAccessTier @default(FREE) @map("access_tier")
+  minPlanRank  Int             @default(0) @map("min_plan_rank")
+  published    Boolean         @default(true)
+  viewCount    Int             @default(0) @map("view_count")
+  likeCount    Int             @default(0) @map("like_count")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  collection CentralMediaCollection?  @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+  picks      SchoolCentralMediaPick[]
+  likes      CentralMediaLike[]
+
+  @@index([published, accessTier])
+  @@index([collectionId])
+  @@map("central_media_items")
+}
+
+/// School's own uploaded/linked media library item. RLS-protected.
+model SchoolMediaItem {
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String          @map("school_id") @db.Uuid
+  title           String          @db.VarChar(200)
+  summary         String?         @db.VarChar(500)
+  kind            MediaItemKind   @default(DOCUMENT)
+  category        String?         @db.VarChar(80)
+  subjectGroup    String?         @map("subject_group") @db.VarChar(80)
+  gradeLevels     String[]        @default([]) @map("grade_levels")
+  tags            String[]        @default([])
+  coverKey        String?         @map("cover_key")
+  fileKey         String?         @map("file_key")
+  externalUrl     String?         @map("external_url") @db.VarChar(500)
+  visibility       MediaVisibility     @default(PUBLIC)
+  published        Boolean             @default(true)
+  pinned           Boolean             @default(false)
+  authorName       String?             @map("author_name") @db.VarChar(120)
+  approvalStatus   MediaApprovalStatus @default(APPROVED) @map("approval_status")
+  reviewNote       String?             @map("review_note") @db.VarChar(300)
+  reviewedByUserId String?             @map("reviewed_by_user_id")
+  reviewedAt       DateTime?           @map("reviewed_at")
+  viewCount        Int                 @default(0) @map("view_count")
+  likeCount        Int                 @default(0) @map("like_count")
+  createdByUserId  String?             @map("created_by_user_id")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  school School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  likes  SchoolMediaLike[]
+
+  @@index([schoolId, published, createdAt])
+  @@map("school_media_items")
+}
+
+/// Central media items picked/pinned by a school to display on its public site. RLS-protected.
+model SchoolCentralMediaPick {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  centralMediaId String   @map("central_media_id") @db.Uuid
+  sortOrder      Int      @default(0) @map("sort_order")
+  pinned         Boolean  @default(false)
+  customLabel    String?  @map("custom_label") @db.VarChar(120)
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  school       School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  centralMedia CentralMediaItem @relation(fields: [centralMediaId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, centralMediaId])
+  @@index([schoolId, enabled, sortOrder])
+  @@map("school_central_media_picks")
+}
+
+/// Visitor likes on central media items (platform-wide, one per browser cookie).
+model CentralMediaLike {
+  mediaId   String   @map("media_id") @db.Uuid
+  visitorId String   @map("visitor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  media CentralMediaItem @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, visitorId])
+  @@map("central_media_likes")
+}
+
+/// Visitor likes on school-owned media items (one per browser cookie). RLS-protected.
+model SchoolMediaLike {
+  mediaId   String   @map("media_id") @db.Uuid
+  visitorId String   @map("visitor_id") @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  media SchoolMediaItem @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, visitorId])
+  @@index([schoolId])
+  @@map("school_media_likes")
+}
+
+// ---------------------------------------------------------------------------
+// Topic Hub / Evidence Board (สมศ., ITA, ป้ายลิงก์, Google Drive Folders)
+// ---------------------------------------------------------------------------
+
+enum TopicItemMode {
+  LINK_LIST
+  IMAGE_LINK
+  GDRIVE_FOLDER
+}
+
+enum TopicImageLayout {
+  BANNER_SINGLE
+  GRID_2
+  GRID_3
+  GRID_4
+}
+
+enum TopicImageAspect {
+  RATIO_4_1
+  RATIO_3_1
+  RATIO_16_9
+  RATIO_4_3
+  RATIO_1_1
+}
+
+enum TopicListView {
+  CARDS
+  ROWS
+}
+
+/// A configurable public hub page (e.g. "ประเมิน สมศ.", "ศูนย์ ITA"). RLS-protected.
+model TopicBoard {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  slug        String   @db.VarChar(80)
+  title       String   @db.VarChar(200)
+  description String?  @db.VarChar(500)
+  slideshowId String?  @map("slideshow_id") @db.Uuid
+  published   Boolean  @default(true)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  slideshow Slideshow?     @relation(fields: [slideshowId], references: [id], onDelete: SetNull)
+  sections  TopicSection[]
+
+  @@unique([schoolId, slug])
+  @@index([schoolId, published, sortOrder])
+  @@map("topic_boards")
+}
+
+/// Topic or sub-topic inside a board; admin defines the input/display format and teacher permissions. RLS-protected.
+model TopicSection {
+  id              String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String           @map("school_id") @db.Uuid
+  boardId         String           @map("board_id") @db.Uuid
+  parentId        String?          @map("parent_id") @db.Uuid
+  title           String           @db.VarChar(200)
+  description     String?          @db.VarChar(500)
+  itemMode        TopicItemMode    @default(LINK_LIST) @map("item_mode")
+  imageLayout     TopicImageLayout @default(GRID_3) @map("image_layout")
+  imageAspect     TopicImageAspect @default(RATIO_16_9) @map("image_aspect")
+  defaultView     TopicListView    @default(CARDS) @map("default_view")
+  allowTeacher    Boolean          @default(true) @map("allow_teacher")
+  requireApproval Boolean          @default(true) @map("require_approval")
+  sortOrder       Int              @default(0) @map("sort_order")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  board    TopicBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  parent   TopicSection?  @relation("TopicSectionTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children TopicSection[] @relation("TopicSectionTree")
+  items    TopicItem[]
+
+  @@index([boardId, sortOrder])
+  @@index([schoolId])
+  @@map("topic_sections")
+}
+
+/// An entry added by admin or teacher matching its section's format. RLS-protected.
+model TopicItem {
+  id              String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String              @map("school_id") @db.Uuid
+  sectionId       String              @map("section_id") @db.Uuid
+  title           String              @db.VarChar(200)
+  description     String?             @db.VarChar(500)
+  url             String?             @db.VarChar(600)
+  imageKey        String?             @map("image_key") @db.VarChar(200)
+  driveFolderId   String?             @map("drive_folder_id") @db.VarChar(100)
+  /// Cached DriveEntry[] snapshot to minimize Google Drive API calls
+  driveCache      Json?               @map("drive_cache")
+  driveSyncedAt   DateTime?           @map("drive_synced_at")
+  openNewTab      Boolean             @default(true) @map("open_new_tab")
+  approvalStatus  MediaApprovalStatus @default(APPROVED) @map("approval_status")
+  reviewNote      String?             @map("review_note") @db.VarChar(300)
+  createdByUserId String?             @map("created_by_user_id")
+  authorName      String?             @map("author_name") @db.VarChar(120)
+  sortOrder       Int                 @default(0) @map("sort_order")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  school  School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  section TopicSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId, approvalStatus, sortOrder])
+  @@index([schoolId])
+  @@map("topic_items")
 }

@@ -6,6 +6,7 @@ import { platformDb } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { getSubdistrict } from "@/core/school-info/geo";
 import { isAffiliation, isAreaKind, isSchoolLevel, isSchoolSize, parseLatLng } from "@/core/school-info/meta";
+import { isSiteType, isValidTenantSlug } from "@/core/tenant/site-types";
 
 export type InfoState = { ok?: string; error?: string };
 
@@ -19,13 +20,24 @@ export async function saveSchoolInfo(_prev: InfoState, form: FormData): Promise<
   const id = String(form.get("id") ?? "");
   if (!UUID.test(id)) return { error: "ไม่พบโรงเรียน" };
   const pdb = platformDb();
-  const school = await pdb.school.findUnique({ where: { id }, select: { code: true } });
+  const school = await pdb.school.findUnique({ where: { id }, select: { code: true, slug: true } });
   if (!school) return { error: "ไม่พบโรงเรียน" };
 
   const name = text(form, "name", 200);
   if (!name) return { error: "กรุณากรอกชื่อโรงเรียน" };
   const status = String(form.get("status"));
   if (!STATUSES.includes(status as (typeof STATUSES)[number])) return { error: "สถานะไม่ถูกต้อง" };
+
+  const siteTypeRaw = String(form.get("siteType") ?? "SCHOOL");
+  if (!isSiteType(siteTypeRaw)) return { error: "ประเภทเว็บไซต์ไม่ถูกต้อง" };
+  const slugRaw = String(form.get("slug") ?? "").trim().toLowerCase();
+  if (slugRaw && !isValidTenantSlug(slugRaw)) {
+    return { error: "URL สั้น (slug) ใช้ได้เฉพาะ a-z 0-9 และ - (3–60 ตัว) และห้ามซ้ำคำสงวนของระบบ" };
+  }
+  if (slugRaw && slugRaw !== school.slug) {
+    const taken = await pdb.school.findUnique({ where: { slug: slugRaw }, select: { id: true } });
+    if (taken && taken.id !== id) return { error: `มี URL สั้น "/${slugRaw}" อยู่แล้ว` };
+  }
 
   const aff = String(form.get("affiliation") ?? "");
   const size = String(form.get("size") ?? "");
@@ -55,6 +67,8 @@ export async function saveSchoolInfo(_prev: InfoState, form: FormData): Promise<
     where: { id },
     data: {
       name,
+      siteType: siteTypeRaw,
+      slug: slugRaw || null,
       status: status as (typeof STATUSES)[number],
       affiliation: isAffiliation(aff) ? aff : null,
       size: isSchoolSize(size) ? size : null,

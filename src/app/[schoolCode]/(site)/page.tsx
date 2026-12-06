@@ -12,6 +12,8 @@ import { label, newsStatLabels, videoTexts } from "@/core/site/label";
 import { BannerMedia } from "@/components/banner-media";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
+import { getPublicMediaLibrary } from "@/core/media-library/public";
+import { MediaLibraryTicker } from "@/components/media-library-strip";
 import { SchoolLogo } from "@/components/school-logo";
 import { mediaUrl } from "@/core/site/urls";
 import { focusPosition } from "@/core/site/layout";
@@ -41,6 +43,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
             return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
           case "news":
             return <LatestNews site={site} />;
+          case "mediaLibrary":
+            return <HomeMediaLibrary site={site} />;
           case "gallery":
             return <LatestAlbums site={site} />;
           case "about":
@@ -167,6 +171,41 @@ async function LatestNews({ site }: { site: Site }) {
           ))}
         </NewsGrid>
       )}
+    </section>
+  );
+}
+
+async function HomeMediaLibrary({ site }: { site: Site }) {
+  const items = await getPublicMediaLibrary(site.school.id, site.school.code);
+  if (items.length === 0) return null;
+  return (
+    <section>
+      <LabelHeading
+        site={site}
+        labelKey="mediaLibrary.homeTitle"
+        className="mb-4"
+        action={
+          <Link href={`/${site.school.code}/resources`} className="inline-flex items-center gap-1 text-sm underline">
+            {label(site, "home.more")} <AppIcon name="next" className="h-4 w-4" />
+          </Link>
+        }
+      />
+      <MediaLibraryTicker
+        items={items}
+        statsUrl={`/${site.school.code}/resources/stats`}
+        texts={{
+          sourceSchool: label(site, "mediaLibrary.sourceSchool"),
+          sourceCentral: label(site, "mediaLibrary.sourceCentral"),
+          open: label(site, "mediaLibrary.open"),
+          views: label(site, "mediaLibrary.views"),
+          like: label(site, "mediaLibrary.like"),
+          liked: label(site, "mediaLibrary.liked"),
+          byAuthor: label(site, "mediaLibrary.byAuthor"),
+          centralAuthor: label(site, "mediaLibrary.centralAuthor"),
+          scrollPrev: label(site, "mediaLibrary.scrollPrev"),
+          scrollNext: label(site, "mediaLibrary.scrollNext"),
+        }}
+      />
     </section>
   );
 }

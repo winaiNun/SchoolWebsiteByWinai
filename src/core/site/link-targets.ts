@@ -12,7 +12,14 @@ import { publishedPageList } from "@/core/pages";
 export type LinkTarget = { label: string; path: string };
 export type LinkTargetGroup = { key: string; label: string; items: LinkTarget[] };
 
-const PAGE_LABEL_KEY = { home: "nav.home", news: "nav.news", gallery: "nav.gallery", about: "nav.about", contact: "nav.contact" } as const;
+const PAGE_LABEL_KEY = {
+  home: "nav.home",
+  news: "nav.news",
+  gallery: "nav.gallery",
+  resources: "nav.mediaLibrary",
+  about: "nav.about",
+  contact: "nav.contact",
+} as const;
 
 export async function getLinkTargets(site: Site): Promise<LinkTargetGroup[]> {
   const code = site.school.code;

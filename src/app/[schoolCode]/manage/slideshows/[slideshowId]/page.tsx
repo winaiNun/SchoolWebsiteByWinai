@@ -6,7 +6,7 @@ import { getSite } from "@/core/site/data";
 import { mediaUrl } from "@/core/site/urls";
 import { toBangkokLocal } from "@/core/thai-date";
 import { slideshowTexts } from "@/core/site/label";
-import { isSlideAspect } from "@/core/slideshow/meta";
+import { isSlideAspect, isSlideEffect, isSlideShade, isSlideTextPos } from "@/core/slideshow/meta";
 import { contrastText } from "@/core/site/themes";
 import { getLinkTargets, isInternalLinkBroken } from "@/core/site/link-targets";
 import { SlideshowEditor, type EditorSlide } from "./editor";
@@ -46,6 +46,7 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
     linkNewTab: s.linkNewTab,
     linkBroken: broken[i],
     buttonText: s.buttonText,
+    textPos: isSlideTextPos(s.textPos) ? s.textPos : null,
     videoKey: s.videoKey,
     video: s.videoKey ? mediaUrl(schoolCode, s.videoKey) : null,
     videoOnPhone: s.videoOnPhone,
@@ -65,6 +66,9 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
           id: show.id,
           name: show.name,
           aspect: isSlideAspect(show.aspect) ? show.aspect : "16/9",
+          effect: isSlideEffect(show.effect) ? show.effect : "slide",
+          textPos: isSlideTextPos(show.textPos) ? show.textPos : "bottom-left",
+          shade: isSlideShade(show.shade) ? show.shade : "medium",
           intervalSec: show.intervalSec,
           showArrows: show.showArrows,
           showDots: show.showDots,

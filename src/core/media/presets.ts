@@ -28,6 +28,8 @@ export const IMAGE_PRESETS = {
   headingBanner: { label: "แบนเนอร์หัวข้อ", maxSide: 2000, prefix: "labels/banners/", aspects: ["4/1", "3/1", "16/9"] },
   /** Super admin announcement picture (platform storage, not a school's) */
   announcement: { label: "ภาพประกาศ", maxSide: 1200, prefix: "announcements/", aspects: ["16/9"] },
+  /** Central media library cover picture (platform storage) */
+  centralMediaCover: { label: "ภาพปกคลังสื่อกลาง", maxSide: 1200, prefix: "medialib/covers/", aspects: ["16/9"] },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
   /** Student photo — PRIVATE (PDPA §14/§19.7): only via the logged-in photo route, never /media */

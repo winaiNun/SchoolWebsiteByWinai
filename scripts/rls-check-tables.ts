@@ -23,6 +23,10 @@ const PLATFORM_TABLES: Record<string, string> = {
   subdistricts: "Thai geography reference (read-only)",
   education_areas: "education service areas, managed by the super admin",
   announcements: "super admin announcements to many schools (per-school events are in announcement_events, RLS)",
+  plans: "platform subscription plan catalog managed by super admin (per-school assignments are in school_subscriptions, RLS)",
+  central_media_collections: "platform-wide curated media collections managed by super admin",
+  central_media_items: "platform-wide learning media catalog managed by super admin (per-school picks are in school_central_media_picks, RLS)",
+  central_media_likes: "anonymous visitor likes on platform-wide central media items (school media likes are in school_media_likes, RLS)",
 };
 
 /** Reference data: app_user may SELECT but never change it. */

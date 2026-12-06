@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
+import { tenantDb } from "@/core/tenant/db";
+import { mediaUrl } from "@/core/site/urls";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { moduleManageNav, NAV_GROUPS, resolveModules, type NavGroupKey } from "@/core/site/modules";
 import { approvalInbox } from "@/core/approvals";
@@ -47,7 +49,11 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const isStaff = membership.role !== "STUDENT";
   const base = `/${school.code}/manage`;
   const modules = site?.modules ?? resolveModules([]);
-  const inbox = isStaff ? await approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules }) : null;
+  const [inbox, staffProfile] = await Promise.all([
+    isStaff ? approvalInbox({ schoolId: school.id, code: school.code, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
+    tenantDb(school.id).staff.findUnique({ where: { userId: session.user.id }, select: { photoKey: true, position: true } }),
+  ]);
+  const avatarUrl = staffProfile?.photoKey ? mediaUrl(school.code, staffProfile.photoKey) : session.user.image ?? null;
 
   const items: Item[] = [
     { href: base, label: "ภาพรวม", icon: "dashboard", group: "main", on: true },
@@ -69,7 +75,11 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     <AppShell
       brand={{ name: school.name, subtitle: "หลังบ้านโรงเรียน", href: base, logo: site ? <SchoolLogo site={site} className="h-9 w-9 text-base" /> : null }}
       groups={groups}
-      user={{ name: session.user.name, detail: viewAs ? "แอดมินใหญ่ (ดูอย่างเดียว)" : ROLE_LABEL[membership.role] }}
+      user={{
+        name: session.user.name,
+        detail: viewAs ? "แอดมินใหญ่ (ดูอย่างเดียว)" : staffProfile?.position || ROLE_LABEL[membership.role],
+        avatarUrl,
+      }}
       menuLinks={[{ href: `/${school.code}`, label: "ดูเว็บไซต์โรงเรียน", icon: "globe", external: true }]}
       inbox={inbox ? { href: `${base}/approvals`, count: inbox.total, label: "งานรออนุมัติ" } : undefined}
       search={{ url: `${base}/search`, placeholder: isAdmin ? "ค้นหาเมนู ข่าว อัลบั้ม นักเรียน บุคลากร…" : "ค้นหาเมนู ข่าว อัลบั้ม…" }}

@@ -6,7 +6,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { getSite } from "@/core/site/data";
 import { mediaUrl } from "@/core/site/urls";
 import { PAGE_KEYS, PAGES } from "@/core/site/sections";
-import { isSlideLive, SLIDE_ASPECTS, isSlideAspect } from "@/core/slideshow/meta";
+import { isSlideLive, SLIDE_ASPECTS, isSlideAspect, SLIDE_EFFECTS, isSlideEffect } from "@/core/slideshow/meta";
 import { AppIcon } from "@/components/icons/registry";
 import { CreateSlideshowForm } from "./create-form";
 import { PageHeader } from "@/components/backoffice/page-header";
@@ -78,7 +78,8 @@ async function Slideshows({ params }: { params: PageProps<"/[schoolCode]/manage/
                   <div className="flex flex-1 flex-col gap-1 p-4">
                     <p className="font-semibold group-hover:text-blue-700 dark:group-hover:text-blue-400">{sh.name}</p>
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                      {sh.slides.length} สไลด์ · แสดงอยู่ {live}
+                      {sh.slides.length} สไลด์ · แสดงอยู่ {live} · {isSlideEffect(sh.effect) ? SLIDE_EFFECTS[sh.effect].label : sh.effect} ·{" "}
+                      {sh.intervalSec === 0 ? "กดเปลี่ยนเอง" : `${sh.intervalSec} วิ`}
                     </p>
                     <p className="mt-auto pt-2 text-xs">
                       {pages.length ? (

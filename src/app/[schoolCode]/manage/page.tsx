@@ -9,6 +9,7 @@ import { formatThaiDate } from "@/core/thai-date";
 import { STATUS_LABEL } from "@/core/site/post-status";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { SchoolLogo } from "@/components/school-logo";
+import { mediaUrl } from "@/core/site/urls";
 import { AppIcon } from "@/components/icons/registry";
 import { AnnouncementCards } from "@/components/announcement-cards";
 import { getDashboardAnnouncements } from "@/core/announcements/service";
@@ -46,7 +47,7 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
     modules: site.modules,
   };
   const showNews = canWrite && site.modules.news;
-  const [cards, members, recent, popular, announcements, inbox] = await Promise.all([
+  const [cards, members, recent, popular, announcements, inbox, staffProfile] = await Promise.all([
     dashboardContributions(ctx),
     isAdmin ? tdb.membership.count() : Promise.resolve(null),
     showNews
@@ -79,7 +80,9 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
       modules: site.modules,
     }),
     approvalInbox(ctx),
+    tdb.staff.findUnique({ where: { userId: session.user.id }, select: { photoKey: true, position: true } }),
   ]);
+  const avatarUrl = staffProfile?.photoKey ? mediaUrl(school.code, staffProfile.photoKey) : session.user.image ?? null;
   // No announcement → suggest modules this school hasn't switched on (admins only)
   const offModules = isAdmin && announcements.length === 0 ? MODULE_KEYS.filter((k) => !site.modules[k]) : [];
 
@@ -126,14 +129,23 @@ async function Dashboard({ params }: { params: PageProps<"/[schoolCode]/manage">
         <div aria-hidden className="absolute -right-10 -top-16 -z-10 h-56 w-56 rounded-full bg-white/10" />
         <div aria-hidden className="absolute -bottom-20 right-24 -z-10 h-40 w-40 rounded-full bg-white/5" />
         <div className="flex flex-wrap items-center gap-4">
-          <span className="rounded-full bg-white p-1 shadow">
-            <SchoolLogo site={site} className="h-14 w-14 text-xl" />
-          </span>
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- staff profile portrait
+            <img
+              src={avatarUrl}
+              alt={session.user.name}
+              className="h-16 w-16 rounded-full object-cover object-top shadow ring-2 ring-white/80"
+            />
+          ) : (
+            <span className="rounded-full bg-white p-1 shadow">
+              <SchoolLogo site={site} className="h-14 w-14 text-xl" />
+            </span>
+          )}
           <div className="min-w-[11rem] flex-1">
             <p className="text-sm opacity-80">{formatThaiDate(new Date())}</p>
             <h1 className="text-xl font-bold leading-tight sm:text-2xl">สวัสดี คุณ{firstName}</h1>
             <p className="text-sm opacity-85">
-              {ROLE_LABEL[membership.role]} · {school.name}
+              {staffProfile?.position ? `${staffProfile.position} (${ROLE_LABEL[membership.role]})` : ROLE_LABEL[membership.role]} · {school.name}
             </p>
           </div>
           {canWrite && site.modules.news && (

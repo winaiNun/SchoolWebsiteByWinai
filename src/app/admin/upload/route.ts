@@ -18,11 +18,15 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "ไม่พบไฟล์" }, { status: 400 });
-  if (String(form?.get("preset")) !== "announcement") return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
+  const presetRaw = String(form?.get("preset") ?? "");
+  if (presetRaw !== "announcement" && presetRaw !== "centralMediaCover") {
+    return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
+  }
+  const preset = presetRaw;
 
   try {
-    const img = await processImage(Buffer.from(await file.arrayBuffer()), "announcement", parseCrop(form?.get("crop")));
-    const key = `${IMAGE_PRESETS.announcement.prefix}${randomUUID()}.${img.ext}`;
+    const img = await processImage(Buffer.from(await file.arrayBuffer()), preset, parseCrop(form?.get("crop")));
+    const key = `${IMAGE_PRESETS[preset].prefix}${randomUUID()}.${img.ext}`;
     await putObject(PLATFORM_KEY_PREFIX + key, img.body, img.contentType);
     return Response.json({
       url: platformMediaUrl(key),

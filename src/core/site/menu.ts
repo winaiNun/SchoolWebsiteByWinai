@@ -15,6 +15,7 @@ export const SYSTEM_PAGES = {
   home: { path: "", labelKey: "nav.home", icon: "home", module: null },
   news: { path: "/news", labelKey: "nav.news", icon: "news", module: "news" },
   gallery: { path: "/gallery", labelKey: "nav.gallery", icon: "gallery", module: "gallery" },
+  resources: { path: "/resources", labelKey: "nav.mediaLibrary", icon: "library", module: "mediaLibrary" },
   about: { path: "/about", labelKey: "nav.about", icon: "about", module: "about" },
   staff: { path: "/staff", labelKey: "nav.staff", icon: "staff", module: "staff" },
   staffStructure: { path: "/staff/structure", labelKey: "staff.structureTitle", icon: "directory", module: "staff" },
@@ -40,7 +41,7 @@ export type NavMenu = { v: 1; items: MenuItem[] };
 export const MENU_LIMITS = { items: 8, links: 12, columns: 4, columnLinks: 8, label: 40, description: 90, featureText: 160 } as const;
 
 export function defaultMenu(): NavMenu {
-  const keys: SystemPage[] = ["home", "news", "gallery", "about", "staff", "contact"];
+  const keys: SystemPage[] = ["home", "news", "gallery", "resources", "about", "staff", "contact"];
   return { v: 1, items: keys.map((k) => ({ id: `sys-${k}`, kind: "link", label: "", target: `system:${k}`, footer: true })) };
 }
 

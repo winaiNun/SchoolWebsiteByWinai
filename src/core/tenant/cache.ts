@@ -27,7 +27,16 @@ export function cacheForSchool(schoolId: string, life: "minutes" | "hours" = "ho
  */
 export async function refreshSite(schoolCode: string) {
   const school = await getSchoolByCode(schoolCode);
-  if (school) updateTag(schoolTag(school.id));
-  updateTag(schoolCodeTag(schoolCode));
-  revalidatePath(`/${schoolCode}`, "layout");
+  if (school) {
+    updateTag(schoolTag(school.id));
+    updateTag(schoolCodeTag(school.code));
+    revalidatePath(`/${school.code}`, "layout");
+    if (school.slug) {
+      updateTag(schoolCodeTag(school.slug));
+      revalidatePath(`/${school.slug}`, "layout");
+    }
+  } else {
+    updateTag(schoolCodeTag(schoolCode));
+    revalidatePath(`/${schoolCode}`, "layout");
+  }
 }

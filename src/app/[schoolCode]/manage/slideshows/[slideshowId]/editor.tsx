@@ -4,7 +4,20 @@ import { confirmDialog } from "@/components/confirm-dialog";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MAX_SLIDES, SLIDE_ASPECTS, SLIDE_INTERVALS, SLIDE_TEXT_MAX, type SlideAspect, type SlideView } from "@/core/slideshow/meta";
+import {
+  MAX_SLIDES,
+  SLIDE_ASPECTS,
+  SLIDE_EFFECTS,
+  SLIDE_INTERVALS,
+  SLIDE_SHADES,
+  SLIDE_TEXT_MAX,
+  SLIDE_TEXT_POSITIONS,
+  type SlideAspect,
+  type SlideEffect,
+  type SlideShade,
+  type SlideTextPos,
+  type SlideView,
+} from "@/core/slideshow/meta";
 import type { SlideshowTexts } from "@/core/site/label";
 import { mediaUrl } from "@/core/site/urls";
 import { Slideshow } from "@/components/slideshow/slideshow";
@@ -31,6 +44,7 @@ export type EditorSlide = {
   linkNewTab: boolean;
   linkBroken: boolean;
   buttonText: string | null;
+  textPos: SlideTextPos | null;
   videoKey: string | null;
   video: string | null;
   videoOnPhone: boolean;
@@ -41,7 +55,17 @@ export type EditorSlide = {
   endsAtMs: number | null;
   enabled: boolean;
 };
-type Show = { id: string; name: string; aspect: SlideAspect; intervalSec: number; showArrows: boolean; showDots: boolean };
+type Show = {
+  id: string;
+  name: string;
+  aspect: SlideAspect;
+  effect: SlideEffect;
+  textPos: SlideTextPos;
+  shade: SlideShade;
+  intervalSec: number;
+  showArrows: boolean;
+  showDots: boolean;
+};
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 const card = "rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
@@ -75,6 +99,12 @@ export function SlideshowEditor({
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [aspect, setAspect] = useState<SlideAspect>(show.aspect);
+  const [effect, setEffect] = useState<SlideEffect>(show.effect);
+  const [textPos, setTextPos] = useState<SlideTextPos>(show.textPos);
+  const [shade, setShade] = useState<SlideShade>(show.shade);
+  const [intervalSec, setIntervalSec] = useState<number>(show.intervalSec);
+  const [showArrows, setShowArrows] = useState<boolean>(show.showArrows);
+  const [showDots, setShowDots] = useState<boolean>(show.showDots);
   const [pending, start] = useTransition();
   const [settings, saveSettings, savingSettings] = useActionState<SlideshowState, FormData>(saveSlideshow, {});
 
@@ -90,6 +120,7 @@ export function SlideshowEditor({
     linkUrl: s.linkUrl,
     linkNewTab: s.linkNewTab,
     buttonText: s.buttonText,
+    textPos: s.textPos,
     video: s.video,
     videoOnPhone: s.videoOnPhone,
   }));
@@ -115,10 +146,54 @@ export function SlideshowEditor({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             เปลี่ยนสไลด์ทุก
-            <select name="intervalSec" defaultValue={show.intervalSec} className={field}>
+            <select
+              name="intervalSec"
+              value={intervalSec}
+              onChange={(e) => setIntervalSec(Number(e.target.value))}
+              className={field}
+            >
               {SLIDE_INTERVALS.map((n) => (
                 <option key={n} value={n}>
-                  {n} วินาที
+                  {n === 0 ? "ไม่เลื่อนอัตโนมัติ (กดเอง)" : `${n} วินาที`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="mb-1 font-medium">เอฟเฟกต์การเปลี่ยนสไลด์ (ดูตัวอย่างสดด้านล่างได้ทันที)</legend>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(Object.keys(SLIDE_EFFECTS) as SlideEffect[]).map((ef) => (
+              <label
+                key={ef}
+                className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 px-3 py-2.5 transition-colors hover:bg-zinc-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/50 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 dark:border-zinc-700 dark:hover:bg-zinc-800/50 dark:has-[:checked]:bg-blue-950/40"
+              >
+                <input type="radio" name="effect" value={ef} checked={effect === ef} onChange={() => setEffect(ef)} className="mt-0.5" />
+                <span className="flex flex-col">
+                  <span className="font-medium leading-snug">{SLIDE_EFFECTS[ef].label}</span>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">{SLIDE_EFFECTS[ef].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm">
+            ตำแหน่งหัวข้อ คำอธิบาย และปุ่ม (ค่าเริ่มต้นของชุด)
+            <select name="textPos" value={textPos} onChange={(e) => setTextPos(e.target.value as SlideTextPos)} className={field}>
+              {(Object.keys(SLIDE_TEXT_POSITIONS) as SlideTextPos[]).map((pos) => (
+                <option key={pos} value={pos}>
+                  {SLIDE_TEXT_POSITIONS[pos].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            ความเข้มเงาพื้นหลังข้อความ
+            <select name="shade" value={shade} onChange={(e) => setShade(e.target.value as SlideShade)} className={field}>
+              {(Object.keys(SLIDE_SHADES) as SlideShade[]).map((sh) => (
+                <option key={sh} value={sh}>
+                  {SLIDE_SHADES[sh].label}
                 </option>
               ))}
             </select>
@@ -141,10 +216,10 @@ export function SlideshowEditor({
         </fieldset>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="showArrows" defaultChecked={show.showArrows} /> แสดงลูกศรซ้าย/ขวา
+            <input type="checkbox" name="showArrows" checked={showArrows} onChange={(e) => setShowArrows(e.target.checked)} /> แสดงลูกศรซ้าย/ขวา
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="showDots" defaultChecked={show.showDots} /> แสดงจุดบอกตำแหน่ง
+            <input type="checkbox" name="showDots" checked={showDots} onChange={(e) => setShowDots(e.target.checked)} /> แสดงจุดบอกตำแหน่ง
           </label>
           <span className="flex-1" />
           <button disabled={savingSettings} className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
@@ -180,12 +255,15 @@ export function SlideshowEditor({
             style={{ "--surface": "transparent", "--brand": brandColor, "--brand-fg": brandFg } as React.CSSProperties}
           >
             <Slideshow
-              key={`${device}-${aspect}`}
+              key={`${device}-${aspect}-${effect}-${textPos}-${shade}-${intervalSec}`}
               slides={preview}
               aspect={aspect}
-              intervalSec={show.intervalSec}
-              showArrows={show.showArrows}
-              showDots={show.showDots}
+              effect={effect}
+              textPos={textPos}
+              shade={shade}
+              intervalSec={intervalSec}
+              showArrows={showArrows}
+              showDots={showDots}
               texts={texts}
               forcePhone={device === "phone"}
             />
@@ -227,6 +305,7 @@ export function SlideshowEditor({
                       {s.mobileImage && <span>มีภาพมือถือ</span>}
                       {s.linkUrl && !s.linkBroken && <span>มีลิงก์</span>}
                       {s.linkBroken && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-800 dark:bg-red-950 dark:text-red-200">ลิงก์เสีย — ปลายทางถูกลบหรือยังไม่เผยแพร่</span>}
+                      {s.textPos && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">ตำแหน่ง: {SLIDE_TEXT_POSITIONS[s.textPos].label}</span>}
                       {(s.startsAt || s.endsAt) && <span>ตั้งช่วงวันแสดง</span>}
                     </p>
                   </div>
@@ -421,6 +500,17 @@ function SlideForm({
         <label className="flex flex-col gap-1 text-sm">
           ข้อความปุ่ม
           <input name="buttonText" defaultValue={slide?.buttonText ?? ""} maxLength={SLIDE_TEXT_MAX.buttonText} disabled={!link.trim()} placeholder="ดูรายละเอียด" className={`${field} disabled:opacity-50`} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          ตำแหน่งข้อความเฉพาะสไลด์นี้ (ไม่บังคับ)
+          <select name="textPos" defaultValue={slide?.textPos ?? ""} className={field}>
+            <option value="">ตามค่าเริ่มต้นของชุดสไลด์</option>
+            {(Object.keys(SLIDE_TEXT_POSITIONS) as SlideTextPos[]).map((pos) => (
+              <option key={pos} value={pos}>
+                {SLIDE_TEXT_POSITIONS[pos].label}
+              </option>
+            ))}
+          </select>
         </label>
         <div className="flex flex-col gap-1 text-sm">
           เริ่มแสดง (ไม่บังคับ)

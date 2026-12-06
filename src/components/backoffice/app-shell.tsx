@@ -14,7 +14,7 @@ export type ShellNavGroup = { key: string; label: string; items: ShellNavItem[] 
 type Props = {
   brand: { name: string; subtitle: string; href: string; logo: React.ReactNode };
   groups: ShellNavGroup[];
-  user: { name: string; detail: string };
+  user: { name: string; detail: string; avatarUrl?: string | null };
   /** extra links in the user menu (e.g. view the public site) */
   menuLinks?: { href: string; label: string; icon: IconName; external?: boolean }[];
   /** bell in the top bar */
@@ -145,7 +145,18 @@ function UserMenu({ user, menuLinks, signOutRedirect, themeTexts }: Pick<Props, 
         aria-haspopup="menu"
         className="flex items-center gap-2 rounded-full p-1 pr-1 transition-colors hover:bg-zinc-100 sm:pr-3 dark:hover:bg-zinc-800"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white">{initials}</span>
+        {user.avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- user profile avatar
+          <img
+            src={user.avatarUrl}
+            alt={user.name}
+            className="h-8 w-8 rounded-full object-cover object-top ring-1 ring-black/10 dark:ring-white/15"
+          />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white">
+            {initials}
+          </span>
+        )}
         <span className="hidden max-w-40 text-left sm:block">
           <span className="block truncate text-sm font-medium leading-tight">{user.name}</span>
           <span className="block truncate text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">{user.detail}</span>
@@ -154,9 +165,23 @@ function UserMenu({ user, menuLinks, signOutRedirect, themeTexts }: Pick<Props, 
       </button>
       {open && (
         <div role="menu" className="bo-pop absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl shadow-zinc-900/10 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/40">
-          <div className="border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
-            <p className="truncate text-sm font-semibold">{user.name}</p>
-            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{user.detail}</p>
+          <div className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
+            {user.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- user profile avatar
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className="h-11 w-11 shrink-0 rounded-full object-cover object-top ring-1 ring-black/10 dark:ring-white/15"
+              />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-semibold text-white">
+                {initials}
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{user.name}</p>
+              <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{user.detail}</p>
+            </div>
           </div>
           <div className="p-1.5">
             {menuLinks?.map((l) => (

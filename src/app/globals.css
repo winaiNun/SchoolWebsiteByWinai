@@ -440,6 +440,33 @@ article > div > .page-toc {
 .slideshow .slide-arrow { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) / 2); transform: translateY(-50%); }
 .slideshow .slide-controls { top: calc(min(100cqw * var(--rh), var(--slide-max-h)) - 2.25rem); }
 
+/* Slideshow cinematic effects (GPU-accelerated: transform, opacity, clip-path, filter) */
+@keyframes slide-kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.09); }
+}
+@keyframes slide-text-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.slideshow .slide-kb-active { animation: slide-kenburns var(--kb-dur, 7s) ease-out forwards; }
+.slideshow .slide-anim-t1 { animation: slide-text-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.slideshow .slide-anim-t2 { animation: slide-text-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.09s both; }
+.slideshow .slide-anim-t3 { animation: slide-text-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both; }
+.slideshow .slide-progress-bar { transform-origin: left center; animation: slide-progress var(--prog-dur, 6s) linear forwards; }
+.slideshow .slide-progress-paused { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .slideshow .slide-kb-active,
+  .slideshow .slide-anim-t1,
+  .slideshow .slide-anim-t2,
+  .slideshow .slide-anim-t3,
+  .slideshow .slide-progress-bar { animation: none !important; }
+}
+
 /* Hero with a photo on phones: the text panel below the photo carries the brand colour */
 @media (max-width: 639px) {
   .site-hero.has-photo { background: transparent; }

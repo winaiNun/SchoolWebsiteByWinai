@@ -8,6 +8,7 @@ export const PAGES = {
   home: { label: "หน้าแรก", module: null },
   news: { label: "ข่าวสาร", module: "news" },
   gallery: { label: "แกลเลอรี", module: "gallery" },
+  resources: { label: "คลังสื่อการเรียนรู้", module: "mediaLibrary" },
   about: { label: "เกี่ยวกับ", module: "about" },
   contact: { label: "ติดต่อ", module: "contact" },
 } as const satisfies Record<string, { label: string; module: ModuleKey | null }>;
@@ -30,11 +31,12 @@ type SectionDef = {
   background?: boolean;
 };
 
-const OTHER_PAGES = ["news", "gallery", "about", "contact"] as const;
+const OTHER_PAGES = ["news", "gallery", "resources", "about", "contact"] as const;
 
 export const SECTIONS = {
   hero: { label: "แบนเนอร์ชื่อโรงเรียน", module: null, pages: ["home"], unique: true, fullBleed: true },
   news: { label: "ข่าวล่าสุด", module: "news", pages: ["home"], unique: true, background: true },
+  mediaLibrary: { label: "คลังสื่อการเรียนรู้ (แถบเลื่อน)", module: "mediaLibrary", pages: ["home"], unique: true, background: true },
   gallery: { label: "อัลบั้มภาพล่าสุด", module: "gallery", pages: ["home"], unique: true, background: true },
   about: { label: "เกี่ยวกับโรงเรียน", module: "about", pages: ["home"], unique: true, background: true },
   studentStats: { label: "สารสนเทศนักเรียน (จำนวนนักเรียน)", module: "students", pages: ["home", "about"], unique: true, background: true },
@@ -146,6 +148,7 @@ export const DEFAULT_PAGE_SECTIONS: PageSections = {
   ],
   news: [{ id: "main", type: "main", enabled: true }],
   gallery: [{ id: "main", type: "main", enabled: true }],
+  resources: [{ id: "main", type: "main", enabled: true }],
   about: [{ id: "main", type: "main", enabled: true }],
   contact: [{ id: "main", type: "main", enabled: true }],
 };
