@@ -19,8 +19,11 @@ const GROUPS: ShellNavGroup[] = [
     key: "comms",
     label: "บริการและสื่อสาร",
     items: [
+      { href: "/admin/news", label: "ข่าวประชาสัมพันธ์กลาง", icon: "news" },
       { href: "/admin/media-library", label: "คลังสื่อส่วนกลาง", icon: "library" },
       { href: "/admin/e-services", label: "บริการ E-Service กลาง", icon: "modules" },
+      { href: "/admin/slideshows", label: "แบนเนอร์สไลด์กลาง", icon: "film" },
+      { href: "/admin/blocks", label: "บล็อกตกแต่งกลาง", icon: "sparkles" },
       { href: "/admin/announcements", label: "ประกาศถึงโรงเรียน", icon: "announcement" },
     ],
   },

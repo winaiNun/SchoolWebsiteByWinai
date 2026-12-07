@@ -20,6 +20,16 @@ export type OrderNumeralMode = keyof typeof ORDER_NUMERAL_MODES;
 export const isOrderNumeralMode = (v: unknown): v is OrderNumeralMode => typeof v === "string" && v in ORDER_NUMERAL_MODES;
 
 export const ORDER_FILE_KEY = /^orders\/[0-9a-f-]{36}\.pdf$/;
+export const SHARED_ORDER_FILE_KEY = /^school:[a-z0-9-]+:orders\/[0-9a-f-]{36}\.pdf$/i;
+
+export function resolveOrderFileUrl(fileKey: string | null | undefined, schoolCode?: string): string | null {
+  const k = (fileKey ?? "").trim();
+  if (!k) return null;
+  const m = k.match(/^school:([a-z0-9-]+):(orders\/[0-9a-f-]{36}\.pdf)$/i);
+  if (m) return `/${m[1]}/media/${m[2]}`;
+  if (schoolCode) return `/${schoolCode}/media/${k}`;
+  return null;
+}
 
 /** Modules that a SCHOOL_ADMIN can delegate to a TEACHER / staff member. */
 export const DELEGATABLE_MODULES = {

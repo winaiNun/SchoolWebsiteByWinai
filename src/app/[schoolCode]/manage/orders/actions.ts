@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { canManageModule, requireSchoolMember } from "@/core/auth/session";
-import { tenantDb } from "@/core/tenant/db";
+import { platformDb, tenantDb } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { objectExists, schoolKeyPrefix } from "@/core/storage";
 import { deleteSchoolFile } from "@/core/files";
@@ -10,6 +10,7 @@ import {
   isOrderNumeralMode,
   normalizeOrderUrl,
   ORDER_FILE_KEY,
+  SHARED_ORDER_FILE_KEY,
   toArabicDigits,
 } from "@/core/orders/meta";
 
@@ -50,6 +51,7 @@ export async function saveOrderAction(_prev: OrderFormState, form: FormData): Pr
   const numeralRaw = String(form.get("numeralMode") ?? "INHERIT");
   const numeralMode = isOrderNumeralMode(numeralRaw) ? numeralRaw : "INHERIT";
   const published = form.get("published") === "on";
+  const shareWithChildren = school.siteType === "EDUCATION_AREA" && form.get("shareWithChildren") === "on";
   const sourceType = String(form.get("sourceType") ?? "drive");
 
   if (!rawNumber) return { error: "กรุณาระบุเลขที่คำสั่ง" };
@@ -71,8 +73,9 @@ export async function saveOrderAction(_prev: OrderFormState, form: FormData): Pr
 
   if (sourceType === "pdf") {
     const key = String(form.get("fileKey") ?? "").trim();
-    if (!ORDER_FILE_KEY.test(key)) return { error: "กรุณาอัปโหลดไฟล์ PDF ของคำสั่ง" };
-    if (key !== existing?.fileKey && !(await objectExists(prefix + key))) {
+    const isSharedPdf = SHARED_ORDER_FILE_KEY.test(key);
+    if (!ORDER_FILE_KEY.test(key) && !isSharedPdf) return { error: "กรุณาอัปโหลดไฟล์ PDF ของคำสั่ง" };
+    if (!isSharedPdf && key !== existing?.fileKey && !(await objectExists(prefix + key))) {
       return { error: "ไม่พบไฟล์ PDF ที่อัปโหลด กรุณาอัปโหลดใหม่" };
     }
     fileKey = key;
@@ -95,11 +98,12 @@ export async function saveOrderAction(_prev: OrderFormState, form: FormData): Pr
     note,
     numeralMode,
     published,
+    shareWithChildren,
   };
 
   if (existing) {
     await db.schoolOrder.update({ where: { id: existing.id }, data });
-    if (existing.fileKey && existing.fileKey !== fileKey) {
+    if (existing.fileKey && ORDER_FILE_KEY.test(existing.fileKey) && existing.fileKey !== fileKey) {
       await deleteSchoolFile(school.id, existing.fileKey);
     }
   } else {
@@ -117,7 +121,7 @@ export async function deleteOrderAction(schoolCode: string, orderId: string) {
   const existing = await db.schoolOrder.findFirst({ where: { id: orderId } });
   if (!existing) return;
   await db.schoolOrder.delete({ where: { id: existing.id } });
-  if (existing.fileKey) await deleteSchoolFile(school.id, existing.fileKey);
+  if (existing.fileKey && ORDER_FILE_KEY.test(existing.fileKey)) await deleteSchoolFile(school.id, existing.fileKey);
   await refreshOrders(schoolCode);
 }
 
@@ -152,4 +156,49 @@ export async function toggleOrderDelegationAction(schoolCode: string, membership
   });
   revalidatePath(`/${schoolCode}/manage/orders`);
   revalidatePath(`/${schoolCode}/manage/users`);
+}
+
+/** Adopt (copy) a shared order from this school's parent Education Area (strictly RLS-isolated to parentSiteId). */
+export async function adoptDistrictOrderAction(schoolCode: string, districtOrderId: string) {
+  const { school, session, db } = await requireOrderManager(schoolCode);
+  if (!school.parentSiteId) return;
+  const parent = await platformDb().school.findUnique({
+    where: { id: school.parentSiteId },
+    select: { id: true, code: true, name: true },
+  });
+  if (!parent) return;
+
+  const dup = await db.schoolOrder.findFirst({ where: { sourceOrderId: districtOrderId }, select: { id: true } });
+  if (dup) return;
+
+  const src = await tenantDb(parent.id).schoolOrder.findFirst({
+    where: { id: districtOrderId, shareWithChildren: true, published: true },
+  });
+  if (!src) return;
+
+  const mappedFileKey =
+    src.fileKey && ORDER_FILE_KEY.test(src.fileKey)
+      ? `school:${parent.code}:${src.fileKey}`
+      : src.fileKey;
+
+  await db.schoolOrder.create({
+    data: {
+      schoolId: school.id,
+      orderNumber: src.orderNumber,
+      orderYear: src.orderYear,
+      orderDate: src.orderDate,
+      title: src.title,
+      category: src.category,
+      driveUrl: src.driveUrl,
+      fileKey: mappedFileKey,
+      fileName: src.fileName,
+      note: src.note ? `${src.note} (อ้างอิงจาก ${parent.name})` : `อ้างอิงคำสั่งจาก ${parent.name}`,
+      numeralMode: src.numeralMode,
+      published: true,
+      sourceOrderId: src.id,
+      sourceLabel: parent.name,
+      createdByUserId: session.user.id,
+    },
+  });
+  await refreshOrders(schoolCode);
 }

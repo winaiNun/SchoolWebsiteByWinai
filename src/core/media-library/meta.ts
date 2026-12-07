@@ -48,3 +48,15 @@ export const GRADE_LEVELS = [
 export function centralMediaUrl(key: string) {
   return `/platform-media/${key}`;
 }
+
+export const SHARED_MEDIA_COVER_KEY = /^school:[a-z0-9-]+:[\w./-]+\.(?:webp|png|jpe?g)$/i;
+
+export function resolveSchoolMediaCoverUrl(coverKey: string | null | undefined, schoolCode?: string): string | null {
+  const k = (coverKey ?? "").trim();
+  if (!k) return null;
+  if (k.startsWith("/") || /^https?:\/\//i.test(k)) return k;
+  const m = k.match(/^school:([a-z0-9-]+):([\w./-]+)$/i);
+  if (m) return `/${m[1]}/media/${m[2]}`;
+  if (schoolCode) return `/${schoolCode}/media/${k}`;
+  return null;
+}

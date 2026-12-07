@@ -26,6 +26,7 @@ export const LABEL_GROUPS = {
   topicHub: "ศูนย์ข้อมูล / บอร์ดหัวข้อ (สมศ. / ลิงก์ / Drive)",
   orders: "คำสั่งโรงเรียน / ประกาศคำสั่ง",
   eServices: "บริการ E-Service (ไอคอนแอป)",
+  faq: "ถาม-ตอบ (Q&A / FAQ)",
   pages: "หน้าเนื้อหา",
   about: "เกี่ยวกับโรงเรียน",
   contact: "ติดต่อ",
@@ -51,6 +52,11 @@ export const LABELS = {
   "footer.linksTitle": { group: "nav", default: "หน่วยงานที่เกี่ยวข้อง", where: "หัวคอลัมน์ลิงก์หน่วยงาน ท้ายเว็บ", max: 40 },
   "footer.map": { group: "nav", default: "ดูแผนที่", where: "ลิงก์แผนที่ ท้ายเว็บ", max: 30 },
   "footer.copyright": { group: "nav", default: "© {year} {school}", where: "บรรทัดล่างสุด ({year} = ปี พ.ศ.)", max: 120 },
+  "footer.stats.title": { group: "nav", default: "สถิติผู้เข้าชมเว็บไซต์", where: "หัวข้อแถบสถิติผู้เข้าชม ท้ายเว็บ", max: 50 },
+  "footer.stats.today": { group: "nav", default: "วันนี้", where: "ป้ายยอดผู้เข้าชมวันนี้ ท้ายเว็บ", max: 20 },
+  "footer.stats.month": { group: "nav", default: "เดือนนี้", where: "ป้ายยอดผู้เข้าชมเดือนนี้ ท้ายเว็บ", max: 20 },
+  "footer.stats.total": { group: "nav", default: "ทั้งหมด", where: "ป้ายยอดผู้เข้าชมทั้งหมด ท้ายเว็บ", max: 20 },
+  "footer.stats.since": { group: "nav", default: "เริ่มนับ {date}", where: "วันที่เริ่มนับสถิติ ท้ายเว็บ ({date})", max: 40 },
   "pwa.install": { group: "nav", default: "ติดตั้งแอป", where: "ปุ่มท้ายเว็บ (มือถือ)", max: 30 },
   // สารสนเทศนักเรียน (PLAN §19.5)
   "studentStats.title": { group: "studentStats", default: "สารสนเทศนักเรียน", where: "หัวข้อกล่องจำนวนนักเรียน (หน้าแรก/เกี่ยวกับ)", max: 60, icon: "student" },
@@ -296,6 +302,33 @@ export const LABELS = {
   "eServices.close": { group: "eServices", default: "ปิดหน้าต่าง", where: "ปุ่มปิดป๊อปอัป E-Service", max: 30 },
   "eServices.openAll": { group: "eServices", default: "เปิดดูบริการทั้งหมด ({count})", where: "ปุ่มเปิดกางไอคอน E-Service บนหน้าแรกแบบพับเก็บ ({count})", max: 40 },
   "eServices.collapse": { group: "eServices", default: "พับเก็บ", where: "ปุ่มพับเก็บไอคอน E-Service บนหน้าแรก", max: 30 },
+  // แถบความคืบหน้าการอ่าน & โหมดไว้ทุกข์
+  "common.backToTop": { group: "common", default: "กลับขึ้นด้านบน", where: "ป้ายปุ่มวงกลมกลับขึ้นด้านบนสุด", max: 40 },
+  "common.mourningRibbon": { group: "common", default: "ริบบิ้นไว้อาลัย", where: "คำอธิบายช่วยอ่านของริบบิ้นสีดำมุมซ้ายบน", max: 40 },
+  // ป๊อปอัปแนะนำตอนเปิดหน้าเว็บ
+  "popup.close": { group: "common", default: "ปิดป๊อปอัป", where: "ปุ่มปิดป๊อปอัปแนะนำหน้าเว็บ", max: 30 },
+  "popup.hideToday": { group: "common", default: "ไม่ต้องแสดงอีกวันนี้", where: "ปุ่มซ่อนป๊อปอัปตลอดวันนี้", max: 40 },
+  "popup.districtBadge": { group: "common", default: "ประกาศจากเขตพื้นที่", where: "ป้ายบนป๊อปอัปที่ส่งมาจากเขตพื้นที่", max: 40 },
+  "popup.openLink": { group: "common", default: "ดูรายละเอียด", where: "ข้อความเริ่มต้นบนปุ่มลิงก์ของป๊อปอัป", max: 40 },
+  "popup.prev": { group: "common", default: "รายการก่อนหน้า", where: "ปุ่มเลื่อนสไลด์ป๊อปอัปย้อนกลับ", max: 30 },
+  "popup.next": { group: "common", default: "รายการถัดไป", where: "ปุ่มเลื่อนสไลด์ป๊อปอัปถัดไป", max: 30 },
+  // ถาม-ตอบ (Q&A / FAQ)
+  "faq.title": { group: "faq", default: "ถาม-ตอบ (Q&A)", where: "หัวข้อหน้าและส่วนถาม-ตอบ (FAQ)", max: 60, icon: "chat" },
+  "faq.searchPlaceholder": { group: "faq", default: "ค้นหาคำถามหรือคำตอบ…", where: "ช่องค้นหาในหน้าถาม-ตอบ", max: 60 },
+  "faq.allCategories": { group: "faq", default: "ทั้งหมด", where: "ปุ่มกรองหมวดหมู่ทั้งหมดในหน้าถาม-ตอบ", max: 20 },
+  "faq.empty": { group: "faq", default: "ยังไม่มีคำถามที่พบบ่อยในขณะนี้", where: "ข้อความเมื่อยังไม่มี FAQ", max: 80 },
+  "faq.noResult": { group: "faq", default: "ไม่พบคำถามที่ตรงกับคำค้นหา", where: "ข้อความเมื่อค้นหา FAQ ไม่พบ", max: 80 },
+  "faq.districtBadge": { group: "faq", default: "จากเขตพื้นที่", where: "ป้ายบนคำถามที่แชร์มาจากเขตพื้นที่", max: 30 },
+  "faq.pinnedBadge": { group: "faq", default: "คำถามยอดนิยม", where: "ป้ายบนคำถามที่ปักหมุด", max: 30 },
+  "faq.askButton": { group: "faq", default: "ส่งคำถามถึงเรา", where: "ปุ่มเปิดกล่องส่งคำถามใหม่", max: 40 },
+  "faq.askTitle": { group: "faq", default: "ส่งคำถามถึง{school}", where: "หัวข้อกล่องส่งคำถามใหม่", max: 80 },
+  "faq.askHint": { group: "faq", default: "คำถามของคุณจะได้รับการตรวจสอบและตอบกลับโดยเจ้าหน้าที่ก่อนแสดงบนหน้าเว็บ (ไม่ต้องกรอกข้อมูลส่วนตัวที่เป็นความลับ)", where: "คำอธิบายในกล่องส่งคำถาม", max: 200 },
+  "faq.namePlaceholder": { group: "faq", default: "ชื่อผู้ถาม (ไม่บังคับ)", where: "ช่องชื่อผู้ถามในกล่องส่งคำถาม", max: 60 },
+  "faq.questionPlaceholder": { group: "faq", default: "พิมพ์คำถามที่ต้องการสอบถาม…", where: "ช่องพิมพ์คำถามในกล่องส่งคำถาม", max: 80 },
+  "faq.submitButton": { group: "faq", default: "ส่งคำถาม", where: "ปุ่มยืนยันส่งคำถาม", max: 30 },
+  "faq.submitting": { group: "faq", default: "กำลังส่ง…", where: "ข้อความขณะกำลังส่งคำถาม", max: 30 },
+  "faq.submittedOk": { group: "faq", default: "ส่งคำถามเรียบร้อยแล้ว! เจ้าหน้าที่จะตรวจสอบและตอบกลับโดยเร็วที่สุด", where: "ข้อความยืนยันหลังส่งคำถามสำเร็จ", max: 140 },
+  "faq.seeAll": { group: "faq", default: "ดูคำถาม-คำตอบทั้งหมด", where: "ลิงก์เปิดหน้าถาม-ตอบทั้งหมดจากหน้าแรก", max: 50 },
 } satisfies Record<string, Entry>;
 
 export type LabelKey = keyof typeof LABELS;

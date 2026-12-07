@@ -60,6 +60,17 @@ export const ESERVICE_ICON_CHOICES: readonly { name: IconName; label: string }[]
 
 export const ESERVICE_ICON_KEY = /^eservices\/icons\/[0-9a-f-]{36}\.(?:png|webp)$/;
 export const CENTRAL_ESERVICE_ICON_KEY = /^eservices\/central\/[0-9a-f-]{36}\.(?:png|webp)$/;
+export const SHARED_ESERVICE_ICON_KEY = /^school:[a-z0-9-]+:eservices\/icons\/[0-9a-f-]{36}\.(?:png|webp)$/i;
+
+export function resolveEServiceIconUrl(iconKey: string | null | undefined, iconIsPlatform: boolean, schoolCode?: string): string | null {
+  const k = (iconKey ?? "").trim();
+  if (!k) return null;
+  if (iconIsPlatform || CENTRAL_ESERVICE_ICON_KEY.test(k)) return `/platform-media/${k}`;
+  const m = k.match(/^school:([a-z0-9-]+):(eservices\/icons\/[0-9a-f-]{36}\.(?:png|webp))$/i);
+  if (m) return `/${m[1]}/media/${m[2]}`;
+  if (schoolCode) return `/${schoolCode}/media/${k}`;
+  return null;
+}
 
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 

@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { canManageModule, requireSchoolMember } from "@/core/auth/session";
-import { tenantDb } from "@/core/tenant/db";
-import { mediaUrl } from "@/core/site/urls";
-import { isOrderNumeralMode } from "@/core/orders/meta";
+import { platformDb, tenantDb } from "@/core/tenant/db";
+import { isOrderNumeralMode, resolveOrderFileUrl } from "@/core/orders/meta";
 import { PageHeader } from "@/components/backoffice/page-header";
-import { OrdersManager, type ManageOrderRow, type TeacherMemberRow } from "./orders-manager";
+import { OrdersManager, type DistrictOrderRow, type ManageOrderRow, type TeacherMemberRow } from "./orders-manager";
 
 export default function ManageOrdersPage({ params }: PageProps<"/[schoolCode]/manage/orders">) {
   return (
@@ -22,9 +21,11 @@ async function ManageOrdersContent({ params }: { params: PageProps<"/[schoolCode
   if (!canManageModule(membership, "orders")) redirect(`/${schoolCode}/manage?error=forbidden`);
 
   const isAdmin = membership.role === "SCHOOL_ADMIN";
+  const isDistrict = school.siteType === "EDUCATION_AREA";
   const db = tenantDb(school.id);
+  const pdb = platformDb();
 
-  const [rows, settings, teacherRows, unlinkedStaff] = await Promise.all([
+  const [rows, settings, teacherRows, unlinkedStaff, parentSite] = await Promise.all([
     db.schoolOrder.findMany({
       orderBy: [{ orderYear: "desc" }, { orderDate: "desc" }, { createdAt: "desc" }],
     }),
@@ -44,7 +45,18 @@ async function ManageOrdersContent({ params }: { params: PageProps<"/[schoolCode
           take: 50,
         })
       : Promise.resolve([]),
+    school.parentSiteId
+      ? pdb.school.findUnique({ where: { id: school.parentSiteId }, select: { id: true, code: true, name: true } })
+      : Promise.resolve(null),
   ]);
+
+  const districtRows = parentSite
+    ? await tenantDb(parentSite.id).schoolOrder.findMany({
+        where: { shareWithChildren: true, published: true },
+        orderBy: [{ orderYear: "desc" }, { orderDate: "desc" }, { createdAt: "desc" }],
+      })
+    : [];
+  const adoptedOrderIds = new Set(rows.map((r) => r.sourceOrderId).filter(Boolean));
 
   const linkedStaffPositions = isAdmin && teacherRows.length > 0
     ? new Map(
@@ -68,12 +80,27 @@ async function ManageOrdersContent({ params }: { params: PageProps<"/[schoolCode
     category: r.category,
     driveUrl: r.driveUrl,
     fileKey: r.fileKey,
-    fileUrl: r.fileKey ? mediaUrl(school.code, r.fileKey) : null,
+    fileUrl: resolveOrderFileUrl(r.fileKey, school.code),
     fileName: r.fileName,
     note: r.note,
     numeralMode: isOrderNumeralMode(r.numeralMode) ? r.numeralMode : "INHERIT",
     published: r.published,
     viewCount: r.viewCount,
+    shareWithChildren: r.shareWithChildren,
+    sourceLabel: r.sourceLabel ?? undefined,
+  }));
+
+  const districtOrders: DistrictOrderRow[] = districtRows.map((d) => ({
+    id: d.id,
+    orderNumber: d.orderNumber,
+    orderYear: d.orderYear,
+    orderDate: d.orderDate.toISOString().slice(0, 10),
+    title: d.title,
+    category: d.category,
+    docUrl: d.fileKey ? resolveOrderFileUrl(d.fileKey, parentSite?.code) : d.driveUrl,
+    docKind: d.fileKey ? "pdf" : "drive",
+    note: d.note,
+    adopted: adoptedOrderIds.has(d.id),
   }));
 
   const teachers: TeacherMemberRow[] = teacherRows.map((m) => ({
@@ -109,6 +136,9 @@ async function ManageOrdersContent({ params }: { params: PageProps<"/[schoolCode
       <OrdersManager
         schoolCode={schoolCode}
         orders={orders}
+        districtOrders={districtOrders}
+        parentDistrictName={parentSite?.name ?? null}
+        isDistrict={isDistrict}
         schoolDefaultThai={settings?.ordersThaiNumerals ?? true}
         isAdmin={isAdmin}
         teachers={teachers}

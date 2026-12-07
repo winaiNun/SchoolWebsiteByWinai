@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
 import { label } from "@/core/site/label";
-import { mediaUrl } from "@/core/site/urls";
-import { shouldUseThaiNumerals, type PublicOrderItem } from "@/core/orders/meta";
+import { resolveOrderFileUrl, shouldUseThaiNumerals, type PublicOrderItem } from "@/core/orders/meta";
 import { LabelHeading } from "@/components/label-heading";
 import { OrdersBrowser } from "@/components/orders-browser";
 
@@ -36,7 +35,7 @@ async function OrdersContent({ params }: { params: PageProps<"/[schoolCode]/orde
       orderDate: r.orderDate.toISOString().slice(0, 10),
       title: r.title,
       category: r.category,
-      docUrl: r.fileKey ? mediaUrl(site.school.code, r.fileKey) : r.driveUrl!,
+      docUrl: r.fileKey ? (resolveOrderFileUrl(r.fileKey, site.school.code) ?? "") : r.driveUrl!,
       docKind: r.fileKey ? "pdf" : "drive",
       fileName: r.fileName,
       note: r.note,

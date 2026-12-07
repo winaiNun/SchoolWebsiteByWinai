@@ -1,24 +1,23 @@
 import { Suspense } from "react";
 import { StudentStatsSection } from "@/components/student-stats";
 import { StaffStatsSection } from "@/components/staff-stats";
+import { FaqHomeSection } from "@/components/faq-section";
 import { EServiceHomeSection } from "@/components/e-service-sections";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSite, type Site } from "@/core/site/data";
-import { excerpt, getPublishedPosts, paragraphs } from "@/core/site/posts";
+import { excerpt, getPickedSharedNews, getPublishedPosts, paragraphs } from "@/core/site/posts";
 import { NewsCard, NewsGrid } from "@/components/news-card";
+import { NewsRowCarousel } from "@/components/news-row-carousel";
 import { InfoRow } from "@/components/section-heading";
 import { LabelHeading } from "@/components/label-heading";
 import { AppIcon } from "@/components/icons/registry";
-import { label, newsStatLabels, videoTexts } from "@/core/site/label";
-import { BannerMedia } from "@/components/banner-media";
+import { label, newsStatLabels } from "@/core/site/label";
 import { AlbumCard } from "@/components/album-card";
 import { getPublishedAlbums } from "@/core/gallery/public";
 import { getPublicMediaLibrary } from "@/core/media-library/public";
 import { MediaLibraryTicker } from "@/components/media-library-strip";
-import { SchoolLogo } from "@/components/school-logo";
 import { mediaUrl } from "@/core/site/urls";
-import { focusPosition } from "@/core/site/layout";
 import { PageSections } from "@/components/page-sections";
 import { getAffiliatedSchools, getDistrictSharedPosts, tenantPathSegment } from "@/core/district";
 
@@ -45,8 +44,6 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
         page="home"
         render={(s) => {
           switch (s.type) {
-            case "hero":
-              return <Hero site={site} fullBleed={Boolean(s.fullBleed)} />;
             case "news":
               return <LatestNews site={site} />;
             case "eServices":
@@ -61,6 +58,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
               return isDistrict ? null : <StudentStatsSection site={site} />;
             case "staffStats":
               return <StaffStatsSection site={site} />;
+            case "faq":
+              return <FaqHomeSection site={site} />;
             case "contact":
               return <ContactPreview site={site} />;
             default:
@@ -73,95 +72,22 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
   );
 }
 
-/**
- * School banner: picture, animated picture or short muted video, with any part hidable.
- * Phones: the media keeps its own shape on top and the text sits in a brand panel below;
- * larger screens: text over the media. With every part hidden it is a pure media banner.
- */
-function Hero({ site, fullBleed }: { site: Site; fullBleed: boolean }) {
-  const { school, settings, modules } = site;
-  const h = settings.layout.hero;
-  const photo = settings.heroImageKey ? mediaUrl(school.code, settings.heroImageKey) : null;
-  const video = settings.heroVideoKey ? mediaUrl(school.code, settings.heroVideoKey) : null;
-  const hasMedia = Boolean(photo || video);
-  const buttons = h.showButtons && (modules.news || modules.contact);
-  const hasText = h.showWelcome || h.showName || (h.showMotto && settings.motto);
-  const contentless = !h.showLogo && !hasText && !buttons;
-  const focus = focusPosition(settings.layout.heroFocus);
-  const media = <BannerMedia image={photo} video={video} focus={focus} videoOnPhone={h.videoOnPhone} texts={videoTexts(site)} priority />;
-
-  // Everything hidden: the banner is just the picture/video (the name stays for screen readers)
-  if (contentless) {
-    if (!hasMedia) return <h1 className="sr-only">{school.name}</h1>;
-    return (
-      <section className={`site-hero has-photo relative isolate overflow-hidden ${fullBleed ? "full-bleed" : ""}`}>
-        <h1 className="sr-only">{school.name}</h1>
-        <div className="relative aspect-video max-h-[75vh] w-full sm:aspect-[21/9]">{media}</div>
-      </section>
-    );
-  }
-
-  return (
-    <section className={`site-hero relative isolate overflow-hidden ${hasMedia ? "has-photo" : ""} ${fullBleed ? "full-bleed" : ""}`}>
-      {hasMedia && (
-        <>
-          <div className="relative aspect-video sm:absolute sm:inset-0 sm:-z-20 sm:aspect-auto">{media}</div>
-          <div aria-hidden className="site-hero-shade pointer-events-none absolute inset-0 -z-10 hidden sm:block" />
-        </>
-      )}
-      {!h.showName && <h1 className="sr-only">{school.name}</h1>}
-      <div className={`hero-body ${fullBleed ? "mx-auto max-w-[var(--site-max)] sm:px-6" : "sm:px-10"} px-5 py-6 sm:py-16 lg:py-20`}>
-        <div className={`grid items-center gap-x-4 gap-y-5 sm:gap-x-8 ${h.showLogo ? "grid-cols-[auto_1fr]" : "grid-cols-1"}`}>
-          {h.showLogo && (
-            <span
-              className={`sm:row-span-2 ${
-                h.logoFrame === "circle" ? "rounded-full bg-white p-1 shadow-lg ring-4 ring-white/25 sm:p-1.5" : "drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
-              }`}
-            >
-              <SchoolLogo site={site} className={h.logoFrame === "circle" ? "h-14 w-14 text-2xl sm:h-28 sm:w-28 sm:text-4xl" : "h-16 w-16 text-2xl sm:h-32 sm:w-32 sm:text-4xl"} />
-            </span>
-          )}
-          {hasText && (
-            <div className="min-w-0">
-              {h.showWelcome && (
-                <p className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium tracking-wide backdrop-blur-sm sm:px-3 sm:py-1 sm:text-sm">
-                  {label(site, "home.hero.welcome")}
-                </p>
-              )}
-              {h.showName && <h1 className="mt-1.5 text-2xl font-bold leading-tight drop-shadow-sm sm:mt-3 sm:text-5xl">{school.name}</h1>}
-              {h.showMotto && settings.motto && <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm opacity-90 sm:mt-3 sm:line-clamp-none sm:text-xl">{settings.motto}</p>}
-            </div>
-          )}
-          {buttons && (
-            <div className={`flex gap-2 sm:gap-3 ${h.showLogo ? "col-span-2 sm:col-span-1 sm:col-start-2" : ""}`}>
-              {modules.news && (
-                <Link
-                  href={`/${school.code}/news`}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-md transition-transform hover:-translate-y-0.5 sm:flex-none sm:px-5"
-                >
-                  <AppIcon name="news" className="h-4 w-4" /> {label(site, "home.hero.newsButton")}
-                </Link>
-              )}
-              {modules.contact && (
-                <Link
-                  href={`/${school.code}/contact`}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-current/50 px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/15 sm:flex-none sm:px-5"
-                >
-                  <AppIcon name="phone" className="h-4 w-4" /> {label(site, "home.hero.contactButton")}
-                </Link>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 async function LatestNews({ site }: { site: Site }) {
   const { cols, rows } = site.settings.layout.homeNews;
-  const posts = await getPublishedPosts(site.school.id, cols * rows);
+  const isSingleRow = rows === 1;
+  const limit = isSingleRow ? Math.max(cols * 3, 12) : cols * rows;
+  const [ownPosts, sharedPosts] = await Promise.all([
+    getPublishedPosts(site.school.id, limit),
+    getPickedSharedNews(site.school.id, site.school.parentSiteId),
+  ]);
+  const posts = [...ownPosts, ...sharedPosts]
+    .sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0))
+    .slice(0, limit);
   const statLabels = newsStatLabels(site);
+  const cards = posts.map((p) => (
+    <NewsCard key={p.id} schoolCode={site.school.code} post={p} labels={statLabels} compact={cols >= 4} />
+  ));
+
   return (
     <section>
       <LabelHeading
@@ -176,12 +102,15 @@ async function LatestNews({ site }: { site: Site }) {
       />
       {posts.length === 0 ? (
         <p className="card p-4 text-sm opacity-70">{label(site, "news.empty")}</p>
+      ) : isSingleRow ? (
+        <NewsRowCarousel
+          cols={cols}
+          prevLabel={label(site, "common.prev")}
+          nextLabel={label(site, "common.next")}
+          items={cards}
+        />
       ) : (
-        <NewsGrid cols={cols}>
-          {posts.map((p) => (
-            <NewsCard key={p.id} schoolCode={site.school.code} post={p} labels={statLabels} compact={cols >= 4} />
-          ))}
-        </NewsGrid>
+        <NewsGrid cols={cols}>{cards}</NewsGrid>
       )}
     </section>
   );

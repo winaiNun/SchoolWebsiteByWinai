@@ -6,7 +6,7 @@ import { getSite } from "@/core/site/data";
 import { mediaUrl } from "@/core/site/urls";
 import { toBangkokLocal } from "@/core/thai-date";
 import { slideshowTexts } from "@/core/site/label";
-import { isSlideAspect, isSlideEffect, isSlideShade, isSlideTextPos } from "@/core/slideshow/meta";
+import { isSlideAspect, isSlideEffect, isSlideFont, isSlideShade, isSlideTextPos, resolveSlideMediaUrl } from "@/core/slideshow/meta";
 import { contrastText } from "@/core/site/themes";
 import { getLinkTargets, isInternalLinkBroken } from "@/core/site/link-targets";
 import { SlideshowEditor, type EditorSlide } from "./editor";
@@ -35,9 +35,9 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
   const slides: EditorSlide[] = show.slides.map((s, i) => ({
     id: s.id,
     imageKey: s.imageKey,
-    image: mediaUrl(schoolCode, s.imageKey),
+    image: resolveSlideMediaUrl(s.imageKey, schoolCode),
     mobileImageKey: s.mobileImageKey,
-    mobileImage: s.mobileImageKey ? mediaUrl(schoolCode, s.mobileImageKey) : null,
+    mobileImage: s.mobileImageKey ? resolveSlideMediaUrl(s.mobileImageKey, schoolCode) : null,
     focusX: s.focusX,
     focusY: s.focusY,
     title: s.title,
@@ -62,6 +62,7 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
       <PageHeader back={{ href: `/${schoolCode}/manage/slideshows`, label: "ชุดสไลด์ทั้งหมด" }} title={show.name} description="ตั้งค่าชุด เพิ่ม/เรียงสไลด์ และดูตัวอย่างบนคอมและมือถือ" />
       <SlideshowEditor
         schoolCode={schoolCode}
+        isDistrict={school.siteType === "EDUCATION_AREA"}
         show={{
           id: show.id,
           name: show.name,
@@ -69,9 +70,11 @@ async function Editor({ params }: { params: PageProps<"/[schoolCode]/manage/slid
           effect: isSlideEffect(show.effect) ? show.effect : "slide",
           textPos: isSlideTextPos(show.textPos) ? show.textPos : "bottom-left",
           shade: isSlideShade(show.shade) ? show.shade : "medium",
+          titleFont: isSlideFont(show.titleFont) ? show.titleFont : "inherit",
           intervalSec: show.intervalSec,
           showArrows: show.showArrows,
           showDots: show.showDots,
+          shareWithChildren: show.shareWithChildren,
         }}
         slides={slides}
         linkTargets={targets}

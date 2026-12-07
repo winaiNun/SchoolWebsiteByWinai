@@ -5,7 +5,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { platformDb, tenantDb } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { canAccessCentralMedia, getSchoolAccessContext } from "@/core/entitlements";
-import { isMediaKind } from "@/core/media-library/meta";
+import { isMediaKind, SHARED_MEDIA_COVER_KEY } from "@/core/media-library/meta";
 import { MEDIA_KEY } from "@/core/storage";
 
 export type SchoolMediaState = { ok?: string; error?: string };
@@ -42,7 +42,11 @@ export async function createSchoolMediaItem(
   if (!isMediaKind(kind)) return { error: "ชนิดสื่อไม่ถูกต้อง" };
   if (!externalUrl || !URL_RE.test(externalUrl)) return { error: "กรุณาระบุลิงก์สื่อที่ขึ้นต้นด้วย http:// หรือ https://" };
 
-  const coverKey = coverRaw && MEDIA_KEY.test(coverRaw) ? coverRaw : null;
+  const coverKey =
+    coverRaw && (MEDIA_KEY.test(coverRaw) || SHARED_MEDIA_COVER_KEY.test(coverRaw) || coverRaw.startsWith("/landing/"))
+      ? coverRaw
+      : null;
+  const shareWithChildren = isAdmin && school.siteType === "EDUCATION_AREA" && form.get("shareWithChildren") === "on";
 
   await tenantDb(school.id).schoolMediaItem.create({
     data: {
@@ -59,6 +63,7 @@ export async function createSchoolMediaItem(
       visibility: "PUBLIC",
       published: isAdmin,
       approvalStatus: isAdmin ? "APPROVED" : "PENDING",
+      shareWithChildren,
       createdByUserId: session.user.id,
     },
   });
@@ -101,7 +106,11 @@ export async function updateSchoolMediaItem(
   if (!isMediaKind(kind)) return { error: "ชนิดสื่อไม่ถูกต้อง" };
   if (!externalUrl || !URL_RE.test(externalUrl)) return { error: "กรุณาระบุลิงก์สื่อที่ขึ้นต้นด้วย http:// หรือ https://" };
 
-  const coverKey = coverRaw && MEDIA_KEY.test(coverRaw) ? coverRaw : null;
+  const coverKey =
+    coverRaw && (MEDIA_KEY.test(coverRaw) || SHARED_MEDIA_COVER_KEY.test(coverRaw) || coverRaw.startsWith("/landing/"))
+      ? coverRaw
+      : null;
+  const shareWithChildren = school.siteType === "EDUCATION_AREA" && form.get("shareWithChildren") === "on";
 
   await tenantDb(school.id).schoolMediaItem.update({
     where: { id },
@@ -115,6 +124,7 @@ export async function updateSchoolMediaItem(
       coverKey,
       externalUrl,
       authorName,
+      shareWithChildren,
     },
   });
 
@@ -239,6 +249,59 @@ export async function toggleCentralMediaPin(schoolCode: string, form: FormData) 
   const pinned = form.get("pinned") === "true";
   if (!UUID.test(pickId)) return;
   await tenantDb(school.id).schoolCentralMediaPick.update({ where: { id: pickId }, data: { pinned } });
+  revalidatePath(`/${school.code}/manage/media-library`);
+  await refreshSite(school.code);
+}
+
+/** Adopt (clone) a shared media item from this school's parent Education Area (strictly RLS-isolated to parentSiteId). */
+export async function adoptDistrictMediaItem(schoolCode: string, form: FormData) {
+  const { session, school, membership } = await requireSchoolMember(schoolCode);
+  if (membership.role !== "SCHOOL_ADMIN") return;
+  if (!school.parentSiteId) return;
+  const districtMediaId = String(form.get("districtMediaId") ?? "");
+  if (!UUID.test(districtMediaId)) return;
+
+  const parent = await platformDb().school.findUnique({
+    where: { id: school.parentSiteId },
+    select: { id: true, code: true, name: true },
+  });
+  if (!parent) return;
+
+  const tdb = tenantDb(school.id);
+  const dup = await tdb.schoolMediaItem.findFirst({ where: { sourceMediaId: districtMediaId }, select: { id: true } });
+  if (dup) return;
+
+  const src = await tenantDb(parent.id).schoolMediaItem.findFirst({
+    where: { id: districtMediaId, shareWithChildren: true, published: true, approvalStatus: "APPROVED" },
+  });
+  if (!src) return;
+
+  const mappedCover =
+    src.coverKey && MEDIA_KEY.test(src.coverKey)
+      ? `school:${parent.code}:${src.coverKey}`
+      : src.coverKey;
+
+  await tdb.schoolMediaItem.create({
+    data: {
+      schoolId: school.id,
+      title: src.title,
+      summary: src.summary,
+      kind: src.kind,
+      category: src.category,
+      subjectGroup: src.subjectGroup,
+      gradeLevels: src.gradeLevels,
+      tags: src.tags,
+      coverKey: mappedCover,
+      externalUrl: src.externalUrl,
+      authorName: src.authorName || parent.name,
+      visibility: "PUBLIC",
+      published: true,
+      approvalStatus: "APPROVED",
+      sourceMediaId: src.id,
+      sourceLabel: parent.name,
+      createdByUserId: session.user.id,
+    },
+  });
   revalidatePath(`/${school.code}/manage/media-library`);
   await refreshSite(school.code);
 }

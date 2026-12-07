@@ -105,6 +105,12 @@ model School {
   topicItems         TopicItem[]
   orders             SchoolOrder[]
   eServices          SchoolEService[]
+  contentBlocks      ContentBlock[]
+  centralPostPicks   SchoolCentralPostPick[]
+  districtPostPicks  SchoolDistrictPostPick[]
+  dailyVisits        SiteDailyVisit[]
+  popups             SchoolPopup[]
+  faqs               SchoolFaq[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -239,6 +245,8 @@ model Post {
   districtSharedAt     DateTime?           @map("district_shared_at")
   districtReviewedAt   DateTime?           @map("district_reviewed_at")
   districtReviewedById String?             @map("district_reviewed_by_id")
+  /// When this site is an EDUCATION_AREA, share this published post with affiliated schools
+  shareWithChildren    Boolean             @default(false) @map("share_with_children")
   createdAt            DateTime            @default(now()) @map("created_at")
   updatedAt            DateTime            @updatedAt @map("updated_at")
 
@@ -247,8 +255,77 @@ model Post {
   likes  PostLike[]
 
   @@index([schoolId, status, publishedAt(sort: Desc)])
+  @@index([schoolId, shareWithChildren])
   @@index([districtShareStatus, publishedAt(sort: Desc)])
   @@map("posts")
+}
+
+/// Platform-wide central news posts managed by Super Admin (/admin/news).
+model CentralPost {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title       String   @db.VarChar(220)
+  body        String   @default("")
+  coverKey    String?  @map("cover_key")
+  externalUrl String?  @map("external_url") @db.VarChar(600)
+  category    String   @default("ข่าวส่วนกลาง") @db.VarChar(60)
+  published   Boolean  @default(true)
+  publishedAt DateTime @default(now()) @map("published_at")
+  viewCount   Int      @default(0) @map("view_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  picks SchoolCentralPostPick[]
+
+  @@index([published, publishedAt(sort: Desc)])
+  @@map("central_posts")
+}
+
+/// Central news posts picked by a school/district to display in its public news feed (opens in new tab). RLS-protected.
+model SchoolCentralPostPick {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  centralPostId String   @map("central_post_id") @db.Uuid
+  enabled       Boolean  @default(true)
+  pinned        Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  school      School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  centralPost CentralPost @relation(fields: [centralPostId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, centralPostId])
+  @@index([schoolId, enabled])
+  @@map("school_central_post_picks")
+}
+
+/// Daily rollup visitor counter per site (1 row per site per day — max 365 rows/year). RLS-protected.
+model SiteDailyVisit {
+  schoolId  String   @map("school_id") @db.Uuid
+  visitDate DateTime @map("visit_date") @db.Date
+  views     Int      @default(0)
+  visitors  Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@id([schoolId, visitDate])
+  @@index([schoolId, visitDate(sort: Desc)])
+  @@map("site_daily_visits")
+}
+
+/// Parent Education Area news posts picked by an affiliated school to display in its public news feed (opens in new tab). RLS-protected.
+model SchoolDistrictPostPick {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  districtPostId String   @map("district_post_id") @db.Uuid
+  enabled        Boolean  @default(true)
+  pinned         Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, districtPostId])
+  @@index([schoolId, enabled])
+  @@map("school_district_post_picks")
 }
 
 enum AlbumStatus {
@@ -432,18 +509,76 @@ model Slideshow {
   /// bottom-left | bottom-center | bottom-right | center | top-left
   textPos     String   @default("bottom-left") @map("text_pos") @db.VarChar(20)
   /// none | light | medium | dark
-  shade       String   @default("medium") @db.VarChar(20)
-  showArrows  Boolean  @default(true) @map("show_arrows")
-  showDots    Boolean  @default(true) @map("show_dots")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  shade             String   @default("medium") @db.VarChar(20)
+  /// inherit (site main font) | chonburi | pridi | kanit | prompt | charm | sriracha | mali
+  titleFont         String   @default("inherit") @map("title_font") @db.VarChar(24)
+  showArrows        Boolean  @default(true) @map("show_arrows")
+  showDots          Boolean  @default(true) @map("show_dots")
+  /// When this site is an EDUCATION_AREA, allow affiliated schools to adopt this slideshow
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
+  /// Optional provenance when adopted from platform central catalog or parent district
+  sourceCentralId   String?  @map("source_central_id") @db.Uuid
+  sourceSlideshowId String?  @map("source_slideshow_id") @db.Uuid
+  sourceLabel       String?  @map("source_label") @db.VarChar(100)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
-  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  slides Slide[]
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  slides      Slide[]
   topicBoards TopicBoard[]
 
   @@index([schoolId])
+  @@index([schoolId, shareWithChildren])
   @@map("slideshows")
+}
+
+/// Platform-wide central slideshow templates managed by Super Admin (schools & districts can adopt them in 1 click).
+model CentralSlideshow {
+  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String         @db.VarChar(100)
+  category    String         @default("ทั่วไป") @db.VarChar(60)
+  description String?        @db.VarChar(240)
+  aspect      String         @default("16/9")
+  intervalSec Int            @default(6) @map("interval_sec")
+  effect      String         @default("kenburns") @db.VarChar(20)
+  textPos     String         @default("bottom-left") @map("text_pos") @db.VarChar(20)
+  shade       String         @default("medium") @db.VarChar(20)
+  titleFont   String         @default("inherit") @map("title_font") @db.VarChar(24)
+  showArrows  Boolean        @default(true) @map("show_arrows")
+  showDots    Boolean        @default(true) @map("show_dots")
+  published   Boolean        @default(true)
+  sortOrder   Int            @default(0) @map("sort_order")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  slides CentralSlide[]
+
+  @@index([published, sortOrder])
+  @@map("central_slideshows")
+}
+
+model CentralSlide {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slideshowId    String           @map("slideshow_id") @db.Uuid
+  imageKey       String           @map("image_key")
+  mobileImageKey String?          @map("mobile_image_key")
+  focusX         Int              @default(50) @map("focus_x")
+  focusY         Int              @default(50) @map("focus_y")
+  title          String?
+  caption        String?
+  linkUrl        String?          @map("link_url")
+  linkNewTab     Boolean          @default(true) @map("link_new_tab")
+  buttonText     String?          @map("button_text")
+  textPos        String?          @map("text_pos") @db.VarChar(20)
+  enabled        Boolean          @default(true)
+  sortOrder      Int              @default(0) @map("sort_order")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  slideshow CentralSlideshow @relation(fields: [slideshowId], references: [id], onDelete: Cascade)
+
+  @@index([slideshowId, sortOrder])
+  @@map("central_slides")
 }
 
 /// One slide. Shown when enabled and inside its optional date window. RLS-protected.
@@ -1334,16 +1469,22 @@ model SchoolMediaItem {
   reviewNote       String?             @map("review_note") @db.VarChar(300)
   reviewedByUserId String?             @map("reviewed_by_user_id")
   reviewedAt       DateTime?           @map("reviewed_at")
-  viewCount        Int                 @default(0) @map("view_count")
-  likeCount        Int                 @default(0) @map("like_count")
-  createdByUserId  String?             @map("created_by_user_id")
-  createdAt        DateTime            @default(now()) @map("created_at")
-  updatedAt        DateTime            @updatedAt @map("updated_at")
+  viewCount         Int                 @default(0) @map("view_count")
+  likeCount         Int                 @default(0) @map("like_count")
+  /// When this site is an EDUCATION_AREA, allow affiliated schools to adopt this media item
+  shareWithChildren Boolean             @default(false) @map("share_with_children")
+  /// Optional provenance when adopted from parent district
+  sourceMediaId     String?             @map("source_media_id") @db.Uuid
+  sourceLabel       String?             @map("source_label") @db.VarChar(100)
+  createdByUserId   String?             @map("created_by_user_id")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
 
   school School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   likes  SchoolMediaLike[]
 
   @@index([schoolId, published, createdAt])
+  @@index([schoolId, shareWithChildren])
   @@map("school_media_items")
 }
 
@@ -1522,15 +1663,21 @@ model SchoolOrder {
   note            String?  @db.VarChar(500)
   /// INHERIT (follow school default) | THAI (force ๑๒๓) | ARABIC (force 123)
   numeralMode     String   @default("INHERIT") @map("numeral_mode") @db.VarChar(12)
-  published       Boolean  @default(true)
-  viewCount       Int      @default(0) @map("view_count")
-  createdByUserId String?  @map("created_by_user_id")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  published         Boolean  @default(true)
+  viewCount         Int      @default(0) @map("view_count")
+  /// When this site is an EDUCATION_AREA, share this order with affiliated schools
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
+  /// Optional provenance when copied from parent district
+  sourceOrderId     String?  @map("source_order_id") @db.Uuid
+  sourceLabel       String?  @map("source_label") @db.VarChar(100)
+  createdByUserId   String?  @map("created_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@index([schoolId, published, orderYear(sort: Desc), orderDate(sort: Desc)])
+  @@index([schoolId, shareWithChildren])
   @@index([schoolId])
   @@map("school_orders")
 }
@@ -1583,15 +1730,127 @@ model SchoolEService {
   openNewTab       Boolean          @default(false) @map("open_new_tab")
   showOnHome       Boolean          @default(true) @map("show_on_home")
   showInPopup      Boolean          @default(true) @map("show_in_popup")
-  sortOrder        Int              @default(0) @map("sort_order")
-  enabled          Boolean          @default(true)
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  sortOrder         Int              @default(0) @map("sort_order")
+  enabled           Boolean          @default(true)
+  /// When this site is an EDUCATION_AREA, allow affiliated schools to pick this E-Service
+  shareWithChildren Boolean          @default(false) @map("share_with_children")
+  /// Optional provenance when picked from parent district
+  sourceServiceId   String?          @map("source_service_id") @db.Uuid
+  sourceLabel       String?          @map("source_label") @db.VarChar(100)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
 
   school         School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   centralService CentralEService? @relation(fields: [centralServiceId], references: [id], onDelete: SetNull)
 
   @@index([schoolId, enabled, sortOrder])
+  @@index([schoolId, shareWithChildren])
   @@index([schoolId])
   @@map("school_e_services")
+}
+
+/// Platform-wide luxury section block templates managed by Super Admin (schools & districts can adopt them in 1 click).
+model CentralContentBlock {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// IMAGE_LINKS | PROMO_BUTTONS | ANIMATED_TEXT | YOUTUBE_GRID
+  kind        String   @db.VarChar(24)
+  name        String   @db.VarChar(100)
+  category    String   @default("ทั่วไป") @db.VarChar(60)
+  description String?  @db.VarChar(240)
+  style       String   @default("default") @db.VarChar(30)
+  config      Json     @default("{}")
+  published   Boolean  @default(true)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([published, kind, sortOrder])
+  @@map("central_content_blocks")
+}
+
+/// Reusable luxury page sections (Image Links, Promo Buttons, Animated Text, YouTube Grid) placeable on any page via pageSections. RLS-protected.
+model ContentBlock {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  /// IMAGE_LINKS | PROMO_BUTTONS | ANIMATED_TEXT | YOUTUBE_GRID
+  kind              String   @db.VarChar(24)
+  name              String   @db.VarChar(100)
+  /// Visual variant per kind (e.g. "bento", "glass", "shimmer", "cinema")
+  style             String   @default("default") @db.VarChar(30)
+  /// Structured JSON config per block kind
+  config            Json     @default("{}")
+  enabled           Boolean  @default(true)
+  /// When this site is an EDUCATION_AREA, allow affiliated schools (parentSiteId = schoolId) to adopt this block
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
+  /// Optional provenance when adopted from platform central catalog or parent district
+  sourceCentralId   String?  @map("source_central_id") @db.Uuid
+  sourceBlockId     String?  @map("source_block_id") @db.Uuid
+  sourceLabel       String?  @map("source_label") @db.VarChar(100)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, kind])
+  @@index([schoolId, shareWithChildren])
+  @@index([schoolId])
+  @@map("school_content_blocks")
+}
+
+/// Welcome / Announcement Popup Modal shown on public site load (supports Image, short MP4/WebM video, YouTube/Shorts, 5 aspect ratios, Bangkok schedule, frequency). RLS-protected.
+model SchoolPopup {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  title             String   @db.VarChar(160)
+  /// IMAGE | VIDEO | YOUTUBE
+  mediaKind         String   @default("IMAGE") @map("media_kind") @db.VarChar(16)
+  imageKey          String?  @map("image_key") @db.VarChar(255)
+  videoKey          String?  @map("video_key") @db.VarChar(255)
+  youtubeUrl        String?  @map("youtube_url") @db.VarChar(500)
+  /// 1:1 | 4:5 | 16:9 | 9:16 | auto
+  aspectRatio       String   @default("4:5") @map("aspect_ratio") @db.VarChar(10)
+  linkUrl           String?  @map("link_url") @db.VarChar(500)
+  linkLabel         String?  @map("link_label") @db.VarChar(80)
+  /// daily | session | always
+  frequency         String   @default("daily") @db.VarChar(16)
+  /// Optional inclusive Bangkok ISO date "YYYY-MM-DD"
+  startsAt          String?  @map("starts_at") @db.VarChar(10)
+  endsAt            String?  @map("ends_at") @db.VarChar(10)
+  active            Boolean  @default(true)
+  sortOrder         Int      @default(0) @map("sort_order")
+  /// When this site is an EDUCATION_AREA, share this popup with affiliated schools
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, active, sortOrder])
+  @@index([schoolId, shareWithChildren])
+  @@map("school_popups")
+}
+
+/// Public Q&A / FAQ with categories, search, visitor question submission (admin-moderated), and district sharing. RLS-protected.
+model SchoolFaq {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  category          String   @default("ทั่วไป") @db.VarChar(60)
+  question          String   @db.VarChar(300)
+  answer            String?  @db.Text
+  /// PUBLISHED | PENDING | HIDDEN
+  status            String   @default("PUBLISHED") @db.VarChar(16)
+  /// Optional non-sensitive display name when submitted by a visitor (PDPA-safe)
+  askedByName       String?  @map("asked_by_name") @db.VarChar(80)
+  pinned            Boolean  @default(false)
+  sortOrder         Int      @default(0) @map("sort_order")
+  /// When this site is an EDUCATION_AREA, allow affiliated schools to adopt/display this FAQ
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status, pinned, sortOrder])
+  @@index([schoolId, shareWithChildren])
+  @@map("school_faqs")
 }

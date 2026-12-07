@@ -34,7 +34,7 @@ type SectionDef = {
 const OTHER_PAGES = ["news", "gallery", "resources", "about", "contact"] as const;
 
 export const SECTIONS = {
-  hero: { label: "แบนเนอร์ชื่อโรงเรียน", module: null, pages: ["home"], unique: true, fullBleed: true },
+  hero: { label: "แบนเนอร์ชื่อโรงเรียน", module: null, pages: PAGE_KEYS, unique: true, fullBleed: true },
   news: { label: "ข่าวล่าสุด", module: "news", pages: ["home"], unique: true, background: true },
   eServices: { label: "บริการ E-Service (ไอคอนแอป)", module: "eServices", pages: ["home"], unique: true, background: true },
   mediaLibrary: { label: "คลังสื่อการเรียนรู้ (แถบเลื่อน)", module: "mediaLibrary", pages: ["home"], unique: true, background: true },
@@ -42,9 +42,11 @@ export const SECTIONS = {
   about: { label: "เกี่ยวกับโรงเรียน", module: "about", pages: ["home"], unique: true, background: true },
   studentStats: { label: "สารสนเทศนักเรียน (จำนวนนักเรียน)", module: "students", pages: ["home", "about"], unique: true, background: true },
   staffStats: { label: "สารสนเทศบุคลากรปัจจุบัน", module: "staff", pages: ["home", "about"], unique: true, background: true },
+  faq: { label: "ถาม-ตอบ (Q&A / FAQ)", module: null, pages: ["home", "contact"], unique: true, background: true },
   contact: { label: "ติดต่อเรา", module: "contact", pages: ["home"], unique: true, background: true },
   main: { label: "เนื้อหาของหน้านี้", module: null, pages: OTHER_PAGES, unique: true, fixed: true },
   slideshow: { label: "แบนเนอร์สไลด์", module: null, pages: PAGE_KEYS, unique: false, fullBleed: true },
+  block: { label: "บล็อกตกแต่งหน้าเว็บ", module: null, pages: PAGE_KEYS, unique: false, fullBleed: true, background: true },
 } as const satisfies Record<string, SectionDef>;
 
 export type SectionType = keyof typeof SECTIONS;
@@ -130,10 +132,11 @@ export function sectionBgKeys(ps: PageSections): string[] {
   return [...new Set(PAGE_KEYS.flatMap((p) => ps[p].flatMap((s) => (s.bg?.imageKey ? [s.bg.imageKey] : []))))];
 }
 
-export type Section = { id: string; type: SectionType; enabled: boolean; fullBleed?: boolean; slideshowId?: string; bg?: SectionBg };
+export type Section = { id: string; type: SectionType; enabled: boolean; fullBleed?: boolean; slideshowId?: string; blockId?: string; bg?: SectionBg };
 export type PageSections = Record<PageKey, Section[]>;
 
 export const MAX_SLIDESHOWS_PER_PAGE = 3;
+export const MAX_BLOCKS_PER_PAGE = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SECTION_ID = /^[a-z0-9-]{1,40}$/;
 
@@ -161,6 +164,7 @@ export const DEFAULT_PAGE_SECTIONS: PageSections = {
 function normalizePage(page: PageKey, value: unknown): Section[] {
   const out: Section[] = [];
   let slideshows = 0;
+  let blocks = 0;
   if (Array.isArray(value)) {
     for (const raw of value) {
       const v = (raw ?? {}) as Partial<Section>;
@@ -180,6 +184,11 @@ function normalizePage(page: PageKey, value: unknown): Section[] {
         if (slideshows >= MAX_SLIDESHOWS_PER_PAGE) continue;
         s.slideshowId = typeof v.slideshowId === "string" && UUID.test(v.slideshowId) ? v.slideshowId : undefined;
         slideshows++;
+      }
+      if (type === "block") {
+        if (blocks >= MAX_BLOCKS_PER_PAGE) continue;
+        s.blockId = typeof v.blockId === "string" && UUID.test(v.blockId) ? v.blockId : undefined;
+        blocks++;
       }
       out.push(s);
     }
@@ -209,4 +218,9 @@ export function normalizePageSections(value: unknown, legacyHome?: unknown): Pag
 /** Slideshow ids referenced anywhere (to validate they belong to the school). */
 export function referencedSlideshowIds(ps: PageSections): string[] {
   return [...new Set(PAGE_KEYS.flatMap((p) => ps[p].filter((s) => s.slideshowId).map((s) => s.slideshowId!)))];
+}
+
+/** ContentBlock ids referenced anywhere (to validate they belong to the school). */
+export function referencedBlockIds(ps: PageSections): string[] {
+  return [...new Set(PAGE_KEYS.flatMap((p) => ps[p].filter((s) => s.blockId).map((s) => s.blockId!)))];
 }

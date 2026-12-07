@@ -33,10 +33,20 @@ async function loadSite(school: {
   "use cache";
   cacheForSchool(school.id);
   const tdb = tenantDb(school.id);
-  const [settings, moduleRows] = await Promise.all([
+  const [settings, moduleRows, parentSettings] = await Promise.all([
     tdb.schoolSettings.findUnique({ where: { schoolId: school.id } }),
     tdb.schoolModule.findMany(),
+    school.parentSiteId
+      ? (() => {
+          cacheForSchool(school.parentSiteId);
+          return tenantDb(school.parentSiteId).schoolSettings.findUnique({
+            where: { schoolId: school.parentSiteId },
+            select: { layout: true },
+          });
+        })()
+      : Promise.resolve(null),
   ]);
+  const parentMourning = parentSettings ? normalizeLayout(parentSettings.layout).mourning : undefined;
   return {
     school,
     settings: {
@@ -63,6 +73,7 @@ async function loadSite(school: {
       appShortName: settings?.appShortName ?? null,
       pageSections: normalizePageSections(settings?.pageSections, settings?.homeSections),
       layout: normalizeLayout(settings?.layout),
+      parentMourning: parentMourning?.applyToChildren ? parentMourning : undefined,
       labels: normalizeLabels(settings?.labels, isIconName),
     },
     modules: resolveModules(moduleRows),

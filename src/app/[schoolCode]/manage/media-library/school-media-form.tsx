@@ -20,15 +20,18 @@ export type SchoolMediaInitial = {
   tags: string[];
   externalUrl: string | null;
   cover: { key: string; url: string } | null;
+  shareWithChildren?: boolean;
 };
 
 export function SchoolMediaForm({
   schoolCode,
   isAdmin,
+  isDistrict = false,
   initial,
 }: {
   schoolCode: string;
   isAdmin: boolean;
+  isDistrict?: boolean;
   initial?: SchoolMediaInitial;
 }) {
   const isEdit = Boolean(initial);
@@ -133,6 +136,12 @@ export function SchoolMediaForm({
           previewClassName="aspect-video w-full max-w-xs object-cover"
         />
       </div>
+      {isAdmin && isDistrict && (
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800 sm:col-span-2 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <input type="checkbox" name="shareWithChildren" defaultChecked={Boolean(initial?.shareWithChildren)} />
+          แชร์สื่อการเรียนรู้นี้ให้โรงเรียนในสังกัดเขตพื้นที่กดดึงไปใช้งานได้
+        </label>
+      )}
       <div className="flex items-center gap-3 sm:col-span-2">
         <button disabled={pending} className={btn("primary", "sm")}>
           {pending ? "กำลังบันทึก…" : isEdit ? "บันทึกการแก้ไข" : isAdmin ? "เพิ่มและเผยแพร่สื่อ" : "ส่งสื่อให้แอดมินอนุมัติ"}

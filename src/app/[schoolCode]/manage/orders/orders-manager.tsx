@@ -16,6 +16,7 @@ import {
   type OrderNumeralMode,
 } from "@/core/orders/meta";
 import {
+  adoptDistrictOrderAction,
   deleteOrderAction,
   saveOrderAction,
   saveOrdersDefaultNumeralAction,
@@ -39,6 +40,21 @@ export type ManageOrderRow = {
   numeralMode: OrderNumeralMode;
   published: boolean;
   viewCount: number;
+  shareWithChildren?: boolean;
+  sourceLabel?: string;
+};
+
+export type DistrictOrderRow = {
+  id: string;
+  orderNumber: string;
+  orderYear: number;
+  orderDate: string;
+  title: string;
+  category: string;
+  docUrl: string | null;
+  docKind: "pdf" | "drive";
+  note: string | null;
+  adopted: boolean;
 };
 
 export type TeacherMemberRow = {
@@ -61,6 +77,9 @@ const card = "rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:border
 export function OrdersManager({
   schoolCode,
   orders,
+  districtOrders = [],
+  parentDistrictName = null,
+  isDistrict = false,
   schoolDefaultThai,
   isAdmin,
   teachers,
@@ -68,12 +87,16 @@ export function OrdersManager({
 }: {
   schoolCode: string;
   orders: ManageOrderRow[];
+  districtOrders?: DistrictOrderRow[];
+  parentDistrictName?: string | null;
+  isDistrict?: boolean;
   schoolDefaultThai: boolean;
   isAdmin: boolean;
   teachers: TeacherMemberRow[];
   staffWithoutAccount: StaffWithoutAccountRow[];
 }) {
   const router = useRouter();
+  const [sourceTab, setSourceTab] = useState<"mine" | "district">("mine");
   const [editing, setEditing] = useState<ManageOrderRow | "new" | null>(null);
   const [defaultThai, setDefaultThai] = useState(schoolDefaultThai);
   const [q, setQ] = useState("");
@@ -140,6 +163,7 @@ export function OrdersManager({
         <OrderForm
           key={editing === "new" ? "new" : editing.id}
           schoolCode={schoolCode}
+          isDistrict={isDistrict}
           order={editing === "new" ? undefined : editing}
           schoolDefaultThai={defaultThai}
           onDone={() => {
@@ -149,8 +173,100 @@ export function OrdersManager({
         />
       )}
 
+      {/* Source Tabs when school belongs to an Education Area */}
+      {parentDistrictName && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSourceTab("mine")}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              sourceTab === "mine"
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
+                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+            }`}
+          >
+            คำสั่งของโรงเรียน ({orders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSourceTab("district")}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              sourceTab === "district"
+                ? "bg-emerald-700 text-white"
+                : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+            }`}
+          >
+            คำสั่งจากเขตพื้นที่ต้นสังกัด ({districtOrders.length})
+          </button>
+        </div>
+      )}
+
+      {/* District Shared Orders Tab */}
+      {sourceTab === "district" && parentDistrictName && (
+        <section className={`${card} border-emerald-200 bg-emerald-50/25 dark:border-emerald-900/60 dark:bg-emerald-950/15`}>
+          <p className="mb-3 text-xs text-zinc-600 dark:text-zinc-400">
+            คำสั่งและหนังสือราชการที่ <b>{parentDistrictName}</b> ส่งแจ้งโรงเรียนในสังกัด — เปิดดูไฟล์ได้ทันที หรือกด “+ คัดลอกเข้าคำสั่งโรงเรียน” เพื่อเผยแพร่ต่อบนเว็บโรงเรียน
+          </p>
+          {districtOrders.length === 0 ? (
+            <p className="py-8 text-center text-sm text-zinc-500">ยังไม่มีคำสั่งที่ {parentDistrictName} แชร์ให้โรงเรียนในสังกัด</p>
+          ) : (
+            <ul className="divide-y divide-zinc-200/80 dark:divide-zinc-800">
+              {districtOrders.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        ที่ {defaultThai ? toThaiDigits(d.orderNumber) : d.orderNumber}
+                      </span>
+                      <span className="text-xs text-zinc-500">{formatOrderDate(d.orderDate, defaultThai)}</span>
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {d.category}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-semibold text-zinc-900 dark:text-zinc-100">{d.title}</p>
+                    {d.note && <p className="text-xs text-zinc-500 dark:text-zinc-400">{d.note}</p>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {d.docUrl && (
+                      <a
+                        href={d.docUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                      >
+                        {d.docKind === "pdf" ? "เปิด PDF ↗" : "เปิด Drive ↗"}
+                      </a>
+                    )}
+                    {d.adopted ? (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        ✓ คัดลอกแล้ว
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          start(async () => {
+                            await adoptDistrictOrderAction(schoolCode, d.id);
+                            setSourceTab("mine");
+                            router.refresh();
+                          })
+                        }
+                        className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        + คัดลอกเข้าคำสั่งโรงเรียน
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {/* Filter + Table */}
-      <section className={card}>
+      <section className={`${card} ${sourceTab === "district" ? "hidden" : ""}`}>
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
           <input
             value={q}
@@ -380,11 +496,13 @@ export function OrdersManager({
 
 function OrderForm({
   schoolCode,
+  isDistrict = false,
   order,
   schoolDefaultThai,
   onDone,
 }: {
   schoolCode: string;
+  isDistrict?: boolean;
   order?: ManageOrderRow;
   schoolDefaultThai: boolean;
   onDone: () => void;
@@ -577,6 +695,13 @@ function OrderForm({
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="published" defaultChecked={order?.published ?? true} /> เผยแพร่บนหน้าค้นหาคำสั่งสาธารณะ
       </label>
+
+      {isDistrict && (
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <input type="checkbox" name="shareWithChildren" defaultChecked={Boolean(order?.shareWithChildren)} />
+          ส่งแจ้ง / แชร์คำสั่งนี้ให้โรงเรียนในสังกัดเขตพื้นที่มองเห็นและนำไปใช้ได้
+        </label>
+      )}
 
       {state.error && <p className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
 

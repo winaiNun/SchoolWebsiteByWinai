@@ -1,9 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { refreshSite } from "@/core/tenant/cache";
 import { requireSchoolMember } from "@/core/auth/session";
-import { tenantDb } from "@/core/tenant/db";
+import { platformDb, tenantDb } from "@/core/tenant/db";
 import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { deleteSchoolFile } from "@/core/files";
 import { docToText, htmlBlocks, inlineMediaKeys, isDocEmpty, sanitizeDoc, type Doc, type HtmlPolicy } from "@/core/content/doc";
@@ -162,4 +163,64 @@ export async function deletePost(form: FormData) {
   if (post.content) await deleteUnreferencedInline(school.id, inlineMediaKeys(sanitizeDoc(post.content, schoolCode), schoolCode));
   await refreshSite(schoolCode);
   redirect(`/${schoolCode}/manage/news?saved=deleted`);
+}
+
+/** EDUCATION_AREA admin: toggle whether a published district post is shared with affiliated schools. */
+export async function toggleDistrictPostShareAction(schoolCode: string, form: FormData) {
+  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  if (school.siteType !== "EDUCATION_AREA") return;
+  const postId = String(form.get("postId") ?? "");
+  const share = form.get("share") === "true";
+  await tenantDb(school.id).post.updateMany({ where: { id: postId }, data: { shareWithChildren: share } });
+  revalidatePath(`/${school.code}/manage/news`);
+}
+
+/** School/District admin: toggle showing a platform CentralPost on this site (opens in new tab). */
+export async function toggleCentralPostPickAction(schoolCode: string, form: FormData) {
+  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  const centralPostId = String(form.get("centralPostId") ?? "");
+  const enable = form.get("enable") === "true";
+  if (!/^[0-9a-f-]{36}$/i.test(centralPostId)) return;
+
+  const tdb = tenantDb(school.id);
+  if (!enable) {
+    await tdb.schoolCentralPostPick.deleteMany({ where: { schoolId: school.id, centralPostId } });
+  } else {
+    const exists = await platformDb().centralPost.findFirst({ where: { id: centralPostId, published: true }, select: { id: true } });
+    if (!exists) return;
+    await tdb.schoolCentralPostPick.upsert({
+      where: { schoolId_centralPostId: { schoolId: school.id, centralPostId } },
+      create: { schoolId: school.id, centralPostId, enabled: true },
+      update: { enabled: true },
+    });
+  }
+  await refreshSite(school.code);
+  revalidatePath(`/${school.code}/manage/news`);
+}
+
+/** Affiliated school admin: toggle showing a shared post from its parent Education Area (strictly RLS-isolated to parentSiteId). */
+export async function toggleDistrictPostPickAction(schoolCode: string, form: FormData) {
+  const { school } = await requireSchoolMember(schoolCode, ["SCHOOL_ADMIN"]);
+  if (!school.parentSiteId) return;
+  const districtPostId = String(form.get("districtPostId") ?? "");
+  const enable = form.get("enable") === "true";
+  if (!/^[0-9a-f-]{36}$/i.test(districtPostId)) return;
+
+  const tdb = tenantDb(school.id);
+  if (!enable) {
+    await tdb.schoolDistrictPostPick.deleteMany({ where: { schoolId: school.id, districtPostId } });
+  } else {
+    const exists = await tenantDb(school.parentSiteId).post.findFirst({
+      where: { id: districtPostId, shareWithChildren: true, status: "PUBLISHED" },
+      select: { id: true },
+    });
+    if (!exists) return;
+    await tdb.schoolDistrictPostPick.upsert({
+      where: { schoolId_districtPostId: { schoolId: school.id, districtPostId } },
+      create: { schoolId: school.id, districtPostId, enabled: true },
+      update: { enabled: true },
+    });
+  }
+  await refreshSite(school.code);
+  revalidatePath(`/${school.code}/manage/news`);
 }

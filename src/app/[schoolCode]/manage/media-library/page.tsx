@@ -3,15 +3,14 @@ import Link from "next/link";
 import { requireSchoolMember } from "@/core/auth/session";
 import { platformDb, tenantDb } from "@/core/tenant/db";
 import { canAccessCentralMedia, getSchoolAccessContext } from "@/core/entitlements";
-import { MEDIA_KINDS, centralMediaUrl } from "@/core/media-library/meta";
-import { mediaUrl } from "@/core/site/urls";
+import { MEDIA_KINDS, centralMediaUrl, resolveSchoolMediaCoverUrl } from "@/core/media-library/meta";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { ViewSiteLink } from "@/components/view-site-link";
 import { AppIcon } from "@/components/icons/registry";
 import { btn } from "@/components/backoffice/styles";
 import { SchoolMediaForm } from "./school-media-form";
 import { CentralMediaTable, SchoolMediaTable } from "./media-manage-tables";
-import { approveSchoolMediaItem, deleteSchoolMediaItem, rejectSchoolMediaItem } from "./actions";
+import { adoptDistrictMediaItem, approveSchoolMediaItem, deleteSchoolMediaItem, rejectSchoolMediaItem } from "./actions";
 
 export default function SchoolMediaManagePage({ params }: PageProps<"/[schoolCode]/manage/media-library">) {
   return (
@@ -31,17 +30,30 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
   const { schoolCode } = await params;
   const { session, school, membership } = await requireSchoolMember(schoolCode);
   const isAdmin = membership.role === "SCHOOL_ADMIN";
+  const isDistrict = school.siteType === "EDUCATION_AREA";
   const tdb = tenantDb(school.id);
+  const pdb = platformDb();
 
-  const [access, ownItems, picks, centralItems] = await Promise.all([
+  const [access, ownItems, picks, centralItems, parentSite] = await Promise.all([
     getSchoolAccessContext(school.id),
     tdb.schoolMediaItem.findMany({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }] }),
     tdb.schoolCentralMediaPick.findMany({ orderBy: [{ pinned: "desc" }, { sortOrder: "asc" }] }),
-    platformDb().centralMediaItem.findMany({
+    pdb.centralMediaItem.findMany({
       where: { published: true },
       orderBy: [{ accessTier: "asc" }, { createdAt: "desc" }],
     }),
+    school.parentSiteId
+      ? pdb.school.findUnique({ where: { id: school.parentSiteId }, select: { id: true, code: true, name: true } })
+      : Promise.resolve(null),
   ]);
+
+  const districtSharedItems = parentSite
+    ? await tenantDb(parentSite.id).schoolMediaItem.findMany({
+        where: { shareWithChildren: true, published: true, approvalStatus: "APPROVED" },
+        orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
+      })
+    : [];
+  const adoptedDistrictMediaIds = new Set(ownItems.map((i) => i.sourceMediaId).filter(Boolean));
 
   const creatorIds = Array.from(new Set(ownItems.map((i) => i.createdByUserId).filter((v): v is string => Boolean(v))));
   const creators = creatorIds.length
@@ -106,7 +118,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
                   >
                     {it.coverKey ? (
                       // eslint-disable-next-line @next/next/no-img-element -- school media
-                      <img src={mediaUrl(school.code, it.coverKey)} alt="" className="aspect-video w-full object-cover" />
+                      <img src={resolveSchoolMediaCoverUrl(it.coverKey, school.code) ?? ""} alt="" className="aspect-video w-full object-cover" />
                     ) : (
                       <div className="flex aspect-video items-center justify-center bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
                         <AppIcon name={kind.icon} className="h-9 w-9" />
@@ -164,6 +176,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
                               <SchoolMediaForm
                                 schoolCode={school.code}
                                 isAdmin
+                                isDistrict={isDistrict}
                                 initial={{
                                   id: it.id,
                                   title: it.title,
@@ -174,7 +187,8 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
                                   gradeLevels: it.gradeLevels,
                                   tags: it.tags,
                                   externalUrl: it.externalUrl,
-                                  cover: it.coverKey ? { key: it.coverKey, url: mediaUrl(school.code, it.coverKey) } : null,
+                                  cover: it.coverKey ? { key: it.coverKey, url: resolveSchoolMediaCoverUrl(it.coverKey, school.code) ?? "" } : null,
+                                  shareWithChildren: it.shareWithChildren,
                                 }}
                               />
                             </div>
@@ -202,7 +216,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
               <AppIcon name="add" className="h-5 w-5" /> เพิ่มสื่อการเรียนรู้ใหม่ของโรงเรียน
             </summary>
             <div className="mt-4">
-              <SchoolMediaForm schoolCode={school.code} isAdmin />
+              <SchoolMediaForm schoolCode={school.code} isAdmin isDistrict={isDistrict} />
             </div>
           </details>
         ) : (
@@ -275,7 +289,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
             tags: it.tags,
             externalUrl: it.externalUrl,
             coverKey: it.coverKey,
-            coverUrl: it.coverKey ? mediaUrl(school.code, it.coverKey) : null,
+            coverUrl: resolveSchoolMediaCoverUrl(it.coverKey, school.code),
             published: it.published,
             pinned: it.pinned,
             viewCount: it.viewCount,
@@ -284,6 +298,88 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/med
           }))}
         />
       </section>
+
+      {/* 2.5 คลังสื่อจากเขตพื้นที่ต้นสังกัด (แสดงเฉพาะโรงเรียนที่ผูก parentSiteId) */}
+      {isAdmin && parentSite && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/35 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-emerald-900 dark:text-emerald-200">
+                สื่อการเรียนรู้จากเขตพื้นที่ต้นสังกัด ({districtSharedItems.length})
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+                สื่อและคู่มือที่ <b>{parentSite.name}</b> แชร์ให้โรงเรียนในสังกัด — กด “+ ดึงมาใช้” เพื่อนำขึ้นหน้าคลังสื่อของโรงเรียนทันที
+              </p>
+            </div>
+          </div>
+          {districtSharedItems.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-emerald-300/70 bg-white/80 py-6 text-center text-xs text-zinc-500 dark:border-emerald-800 dark:bg-zinc-900/60">
+              ยังไม่มีสื่อที่ {parentSite.name} แชร์ให้โรงเรียนในสังกัดในขณะนี้
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {districtSharedItems.map((dm) => {
+                const kind = MEDIA_KINDS[dm.kind];
+                const cover = resolveSchoolMediaCoverUrl(dm.coverKey, parentSite.code);
+                const adopted = adoptedDistrictMediaIds.has(dm.id);
+                return (
+                  <article
+                    key={dm.id}
+                    className="flex flex-col overflow-hidden rounded-xl border border-emerald-200/80 bg-white shadow-sm dark:border-emerald-900/60 dark:bg-zinc-900"
+                  >
+                    {cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover} alt="" className="h-28 w-full object-cover" />
+                    ) : (
+                      <div className="flex h-24 items-center justify-center bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                        <AppIcon name={kind.icon} className="h-7 w-7" />
+                      </div>
+                    )}
+                    <div className="flex flex-1 flex-col gap-1.5 p-3">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          {kind.label}
+                        </span>
+                        {dm.subjectGroup && (
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                            {dm.subjectGroup}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="line-clamp-2 text-sm font-semibold">{dm.title}</h3>
+                      {dm.summary && <p className="line-clamp-2 text-xs text-zinc-500 dark:text-zinc-400">{dm.summary}</p>}
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                        {dm.externalUrl && (
+                          <a
+                            href={dm.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+                          >
+                            เปิดดูสื่อ ↗
+                          </a>
+                        )}
+                        {adopted ? (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            ✓ ดึงมาใช้แล้ว
+                          </span>
+                        ) : (
+                          <form action={adoptDistrictMediaItem.bind(null, school.code)}>
+                            <input type="hidden" name="districtMediaId" value={dm.id} />
+                            <button className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800">
+                              + ดึงมาใช้
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 3. ตารางคลังสื่อจากส่วนกลาง (แบบแถว + ค้นหา + กรอง + เพจิเนชัน) */}
       {isAdmin && (

@@ -34,6 +34,16 @@ export const IMAGE_PRESETS = {
   eServiceIcon: { label: "ไอคอน E-Service", maxSide: 256, prefix: "eservices/icons/", aspects: ["1/1"], square: true, png: true },
   /** Central E-Service app icon uploaded by super admin (platform storage) */
   centralEServiceIcon: { label: "ไอคอน E-Service กลาง", maxSide: 256, prefix: "eservices/central/", aspects: ["1/1"], square: true, png: true },
+  /** Reusable Image-Link content block image */
+  blockImage: { label: "ภาพบล็อกตกแต่ง", maxSide: 1600, prefix: "blocks/images/", aspects: ["original", "16/9", "4/3", "1/1", "3/1"] },
+  /** Platform central content block image uploaded by super admin */
+  centralBlockImage: { label: "ภาพบล็อกตกแต่งกลาง", maxSide: 1600, prefix: "central-blocks/images/", aspects: ["original", "16/9", "4/3", "1/1", "3/1"] },
+  /** Platform central slideshow image uploaded by super admin */
+  centralSlide: { label: "ภาพสไลด์กลาง", maxSide: 2400, prefix: "central-slides/", aspects: ["16/9", "21/9", "3/1"] },
+  /** Platform central slideshow mobile image */
+  centralSlideMobile: { label: "ภาพสไลด์กลาง (มือถือ)", maxSide: 1200, prefix: "central-slides/m/", aspects: ["4/5"] },
+  /** Platform central news cover image */
+  centralNewsCover: { label: "ภาพปกข่าวส่วนกลาง", maxSide: 1600, prefix: "central-news/", aspects: ["16/9"] },
   /** Staff / profile photos */
   avatar: { label: "รูปบุคคล", maxSide: 600, prefix: "people/", aspects: ["3/4", "1/1"] },
   /** Student photo — PRIVATE (PDPA §14/§19.7): only via the logged-in photo route, never /media */

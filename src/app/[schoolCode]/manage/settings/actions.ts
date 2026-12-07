@@ -5,9 +5,9 @@ import { refreshSite } from "@/core/tenant/cache";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
-import { normalizeHero, normalizeLayout } from "@/core/site/layout";
+import { normalizeHero, normalizeLayout, normalizeMourning, normalizeScrollProgress, normalizeVisitorStats } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
-import { normalizePageSections, referencedSlideshowIds, sectionBgKeys } from "@/core/site/sections";
+import { normalizePageSections, referencedBlockIds, referencedSlideshowIds, sectionBgKeys } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
 import { MEDIA_KEY, objectExists, schoolKeyPrefix } from "@/core/storage";
 import { deleteSchoolFile } from "@/core/files";
@@ -44,11 +44,16 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   } catch {
     return { error: "ลำดับส่วนของหน้าไม่ถูกต้อง" };
   }
-  // slideshows must belong to this school (RLS hides others, so a foreign id simply isn't found)
+  // slideshows & content blocks must belong to this school (RLS hides others, so a foreign id simply isn't found)
   const wanted = referencedSlideshowIds(pageSections);
   if (wanted.length) {
     const found = await tdb.slideshow.count({ where: { id: { in: wanted } } });
     if (found !== wanted.length) return { error: "ชุดสไลด์ที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่" };
+  }
+  const wantedBlocks = referencedBlockIds(pageSections);
+  if (wantedBlocks.length) {
+    const foundBlocks = await tdb.contentBlock.count({ where: { id: { in: wantedBlocks } } });
+    if (foundBlocks !== wantedBlocks.length) return { error: "บล็อกตกแต่งที่เลือกไม่ถูกต้อง กรุณาเลือกใหม่" };
   }
 
   const current = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id } });
@@ -104,6 +109,24 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   } catch {
     heroOptions = normalizeHero({});
   }
+  let visitorStatsOptions;
+  try {
+    visitorStatsOptions = normalizeVisitorStats(JSON.parse(String(form.get("visitorStatsOptions") ?? "{}")));
+  } catch {
+    visitorStatsOptions = normalizeVisitorStats({});
+  }
+  let scrollProgressOptions;
+  try {
+    scrollProgressOptions = normalizeScrollProgress(JSON.parse(String(form.get("scrollProgressOptions") ?? "{}")));
+  } catch {
+    scrollProgressOptions = normalizeScrollProgress({});
+  }
+  let mourningOptions;
+  try {
+    mourningOptions = normalizeMourning(JSON.parse(String(form.get("mourningOptions") ?? "{}")));
+  } catch {
+    mourningOptions = normalizeMourning({});
+  }
   let footerLinks;
   try {
     footerLinks = normalizeFooterLinks(JSON.parse(String(form.get("footerLinks") ?? "[]")));
@@ -130,6 +153,10 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       newsArchive: { cols: Number(form.get("newsArchiveCols")), rows: Number(form.get("newsArchiveRows")) },
       heroFocus: { x: Number(form.get("heroFocusX") ?? 50), y: Number(form.get("heroFocusY") ?? 50) },
       hero: heroOptions,
+      visitorStats: visitorStatsOptions,
+      scrollProgress: scrollProgressOptions,
+      mourning: mourningOptions,
+      secondaryColor: String(form.get("secondaryColor") ?? "").trim() || undefined,
       headerBrand: String(form.get("headerBrand") ?? "logoText"),
       headerBg: barBgs.headerBg,
       megaBg: barBgs.megaBg,

@@ -23,11 +23,15 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
   const site = await getSite(schoolCode);
   if (!site) notFound();
   const { logoKey, heroImageKey, heroVideoKey, headerImageKey, headerImageDarkKey, ...rest } = site.settings;
-  const slideshows = await tenantDb(site.school.id).slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
+  const tdb = tenantDb(site.school.id);
+  const [slideshows, blocks] = await Promise.all([
+    tdb.slideshow.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true } }),
+    tdb.contentBlock.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, kind: true } }),
+  ]);
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="ตั้งค่าเว็บไซต์" description="ข้อมูลโรงเรียน ธีม สี ฟอนต์ ภาพหัวเว็บ และส่วนต่าง ๆ ของแต่ละหน้า" />
+      <PageHeader title="ตั้งค่าเว็บไซต์" description="ข้อมูลโรงเรียน / องค์กร ธีม สี ฟอนต์ ภาพหัวเว็บ และส่วนต่าง ๆ ของแต่ละหน้า" />
       <Link
         href={`/${schoolCode}/manage/labels`}
         className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm transition-colors hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-500/10 dark:hover:bg-blue-500/15"
@@ -39,7 +43,15 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
         </span>
         <AppIcon name="next" className="h-5 w-5 shrink-0 opacity-60" />
       </Link>
-      <SettingsForm schoolCode={schoolCode} schoolName={site.school.name} slideshows={slideshows} modules={site.modules} values={{
+      <SettingsForm
+        schoolCode={schoolCode}
+        schoolName={site.school.name}
+        isDistrict={site.school.siteType === "EDUCATION_AREA"}
+        hasParent={Boolean(site.school.parentSiteId)}
+        slideshows={slideshows}
+        blocks={blocks}
+        modules={site.modules}
+        values={{
           ...rest,
           logo: logoKey ? { key: logoKey, url: mediaUrl(schoolCode, logoKey) } : null,
           hero: heroImageKey ? { key: heroImageKey, url: mediaUrl(schoolCode, heroImageKey) } : null,

@@ -33,6 +33,10 @@ body {
 .site.font-kanit { font-family: var(--font-kanit), sans-serif; }
 .site.font-noto { font-family: var(--font-noto), sans-serif; }
 .site.font-plex { font-family: var(--font-plex), sans-serif; }
+.site.font-anuphan { font-family: var(--font-anuphan), sans-serif; }
+.site.font-mitr { font-family: var(--font-mitr), sans-serif; }
+.site.font-mali { font-family: var(--font-mali), sans-serif; }
+.site.font-sriracha { font-family: var(--font-sriracha), cursive, sans-serif; }
 
 /* ---- School site themes: --brand / --brand-fg are set per school on .site ---- */
 .site {
@@ -409,7 +413,13 @@ article > div > .page-toc {
 .site-hero.has-photo { color: #fff; background: #111; }
 .site-hero.has-photo::before { display: none; }
 .site-hero-shade {
-  background: linear-gradient(100deg, color-mix(in srgb, var(--brand-dark) 92%, transparent) 0%, color-mix(in srgb, var(--brand) 55%, transparent) 55%, rgb(0 0 0 / 0.1) 100%);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--brand-dark) 90%, transparent) 0%, color-mix(in srgb, var(--brand) 52%, transparent) 55%, rgb(0 0 0 / 0.14) 100%);
+}
+.site-hero-shade.hero-shade-center {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--brand-dark) 62%, transparent) 0%, color-mix(in srgb, var(--brand-dark) 78%, transparent) 100%);
+}
+.site-hero-shade.hero-shade-right {
+  background: linear-gradient(260deg, color-mix(in srgb, var(--brand-dark) 90%, transparent) 0%, color-mix(in srgb, var(--brand) 52%, transparent) 55%, rgb(0 0 0 / 0.14) 100%);
 }
 
 /* ---- Cards lift a little on hover ---- */
@@ -474,12 +484,18 @@ article > div > .page-toc {
   .staff-spotlight-fade { animation: none !important; }
 }
 
-/* Hero with a photo on phones: the text panel below the photo carries the brand colour */
+/* Hero with a photo on phones: stacked keeps brand panel below; overlay locks aspect ratio like a slideshow */
 @media (max-width: 639px) {
-  .site-hero.has-photo { background: transparent; }
-  .site-hero.has-photo .hero-body {
+  .site-hero.has-photo.hero-mobile-stacked { background: transparent; }
+  .site-hero.has-photo.hero-mobile-stacked .hero-body {
     color: var(--brand-fg);
     background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+  }
+  .site-hero.has-photo.hero-mobile-overlay {
+    aspect-ratio: var(--hero-m-ratio, 16 / 9);
+    min-height: 210px;
+    display: flex;
+    align-items: center;
   }
 }
 
@@ -590,4 +606,221 @@ article > div > .page-toc {
   }
   .bo-main :where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: #2563eb; }
   .bo-main :where(h1, h2, h3) { text-wrap: balance; }
+}
+
+/* ---- Reusable Luxury Section Blocks (src/components/blocks/content-block-renderer.tsx) ---- */
+@keyframes block-text-shimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes block-text-rise {
+  0% { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes block-text-glow {
+  0%, 100% { text-shadow: 0 0 14px color-mix(in srgb, var(--glow-c, #3b82f6) 35%, transparent), 0 2px 10px rgb(0 0 0 / 0.08); }
+  50% { text-shadow: 0 0 28px color-mix(in srgb, var(--glow-c, #3b82f6) 65%, transparent), 0 0 48px color-mix(in srgb, var(--glow-c, #3b82f6) 28%, transparent); }
+}
+@keyframes block-marquee-scroll {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes block-btn-shine {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  45%, 100% { transform: translateX(240%) skewX(-22deg); }
+}
+@keyframes block-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.block-anim-shimmer {
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: block-text-shimmer 5.5s ease-in-out infinite;
+}
+.block-anim-rise {
+  animation: block-text-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.block-anim-glow {
+  animation: block-text-glow 3.4s ease-in-out infinite;
+}
+.block-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: block-marquee-scroll 26s linear infinite;
+}
+.block-marquee-wrap:hover .block-marquee-track {
+  animation-play-state: paused;
+}
+.block-shimmer-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.38), transparent);
+  animation: block-btn-shine 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.block-caret {
+  display: inline-block;
+  width: 3px;
+  height: 0.9em;
+  vertical-align: -0.1em;
+  margin-left: 4px;
+  border-radius: 2px;
+  animation: block-caret-blink 0.95s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .block-anim-shimmer,
+  .block-anim-rise,
+  .block-anim-glow,
+  .block-marquee-track,
+  .block-shimmer-sweep::after,
+  .block-caret {
+    animation: none !important;
+  }
+}
+
+/* ---- 2-Tone Brand Gradient Theme (when secondaryColor is enabled in settings) — Light & Dark mode ---- */
+.site.has-brand-grad .site-topbar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 78%, black), color-mix(in srgb, var(--brand-2) 78%, black));
+}
+.site.has-brand-grad .site-header.is-brand {
+  background: linear-gradient(120deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.site.has-brand-grad .site-hero {
+  background:
+    radial-gradient(circle at 85% 20%, rgb(255 255 255 / 0.16) 0, transparent 42%),
+    radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.18) 0, transparent 45%),
+    linear-gradient(135deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.site.has-brand-grad .site-hero-shade {
+  background: linear-gradient(105deg, color-mix(in srgb, var(--brand) 88%, black 18%) 0%, color-mix(in srgb, var(--brand-2) 56%, transparent) 58%, rgb(0 0 0 / 0.16) 100%);
+}
+.site.has-brand-grad .site-hero-shade.hero-shade-center {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--brand) 58%, black 22%) 0%, color-mix(in srgb, var(--brand-2) 72%, black 28%) 100%);
+}
+.site.has-brand-grad .site-hero-shade.hero-shade-right {
+  background: linear-gradient(255deg, color-mix(in srgb, var(--brand) 88%, black 18%) 0%, color-mix(in srgb, var(--brand-2) 56%, transparent) 58%, rgb(0 0 0 / 0.16) 100%);
+}
+.site.has-brand-grad .site-footer {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 28%, #0b1120), color-mix(in srgb, var(--brand-2) 26%, #0b1120));
+}
+.site.has-brand-grad .site-footer-title {
+  border-image: linear-gradient(90deg, var(--brand), var(--brand-2)) 1;
+}
+.site.has-brand-grad .btn-brand {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.site.has-brand-grad .sec-bg-solid.bgc-brand {
+  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  color: #fff;
+}
+.site.has-brand-grad .sec-bg-gradient.bgc-brand {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--brand) 14%, var(--page)), color-mix(in srgb, var(--brand-2) 10%, var(--page)) 75%);
+}
+@media (max-width: 639px) {
+  .site.has-brand-grad .site-hero.has-photo.hero-mobile-stacked .hero-body {
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    color: #fff;
+  }
+}
+
+/* Dark mode tuning: deeper luminous gradients so text stays crisp & never glares */
+[data-theme="dark"] .site.has-brand-grad .site-topbar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 62%, #050811), color-mix(in srgb, var(--brand-2) 62%, #050811));
+}
+[data-theme="dark"] .site.has-brand-grad .site-header.is-brand {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--brand) 76%, #090d1a), color-mix(in srgb, var(--brand-2) 74%, #090d1a));
+  color: #fff;
+}
+[data-theme="dark"] .site.has-brand-grad .site-hero {
+  background:
+    radial-gradient(circle at 85% 20%, rgb(255 255 255 / 0.12) 0, transparent 42%),
+    linear-gradient(135deg, color-mix(in srgb, var(--brand) 76%, #090d1a), color-mix(in srgb, var(--brand-2) 70%, #090d1a));
+  color: #fff;
+}
+[data-theme="dark"] .site.has-brand-grad .site-hero-shade {
+  background: linear-gradient(105deg, color-mix(in srgb, var(--brand) 74%, #050811) 0%, color-mix(in srgb, var(--brand-2) 52%, #050811 35%) 58%, rgb(0 0 0 / 0.35) 100%);
+}
+[data-theme="dark"] .site.has-brand-grad .site-footer {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 20%, #050811), color-mix(in srgb, var(--brand-2) 20%, #050811));
+}
+[data-theme="dark"] .site.has-brand-grad .btn-brand {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 88%, white 12%), color-mix(in srgb, var(--brand-2) 86%, white 12%));
+  color: #fff;
+}
+[data-theme="dark"] .site.has-brand-grad .sec-bg-solid.bgc-brand {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 66%, black), color-mix(in srgb, var(--brand-2) 58%, black));
+  color: #fff;
+}
+[data-theme="dark"] .site.has-brand-grad .sec-bg-gradient.bgc-brand {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--brand) 22%, var(--page)), color-mix(in srgb, var(--brand-2) 16%, var(--page)) 75%);
+}
+@media (max-width: 639px) {
+  [data-theme="dark"] .site.has-brand-grad .site-hero.has-photo.hero-mobile-stacked .hero-body {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 76%, #090d1a), color-mix(in srgb, var(--brand-2) 70%, #090d1a));
+    color: #fff;
+  }
+}
+
+/* ---- Hero Visual Styles: Luminous Glass Card, Glass Frost Tint, Clean White (Light & Dark mode) ---- */
+.hero-glass-panel {
+  border-radius: 1.75rem;
+  border: 1px solid rgb(255 255 255 / 0.34);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--brand) 22%, rgb(15 23 42 / 0.42)),
+    color-mix(in srgb, var(--brand-2, var(--brand)) 18%, rgb(15 23 42 / 0.32))
+  );
+  backdrop-filter: blur(12px) saturate(1.35);
+  box-shadow:
+    0 20px 50px -18px rgb(0 0 0 / 0.5),
+    0 0 36px -10px color-mix(in srgb, var(--brand) 55%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.45);
+}
+.hero-glass-aura {
+  background:
+    radial-gradient(ellipse 60% 55% at 15% 15%, color-mix(in srgb, var(--brand) 38%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 55% at 88% 85%, color-mix(in srgb, var(--brand-2, var(--brand)) 38%, transparent), transparent 70%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--brand-2, var(--brand)) 45%, white 20%);
+}
+.site-hero.hero-style-clean-white {
+  background: #ffffff;
+  color: #0f172a;
+  border-bottom: 1px solid #e4e4e7;
+}
+.site-hero.hero-style-clean-white::before {
+  display: none;
+}
+.site-hero.hero-style-clean-white .site-hero-shade {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.9));
+}
+[data-theme="dark"] .site-hero.hero-style-clean-white {
+  background: #0f172a;
+  color: #f8fafc;
+  border-bottom-color: #1e293b;
+}
+[data-theme="dark"] .site-hero.hero-style-clean-white .site-hero-shade {
+  background: linear-gradient(180deg, rgb(15 23 42 / 0.8), rgb(15 23 42 / 0.9));
+}
+
+/* ── Mourning Mode (Grayscale filter applied cleanly on root) ── */
+html[data-mourning="100"] {
+  filter: grayscale(100%);
+}
+html[data-mourning="60"] {
+  filter: grayscale(60%);
+}
+
+/* ── Subtle brand-tinted scrollbar on desktop browsers ── */
+.site {
+  scrollbar-width: thin;
+  scrollbar-color: var(--brand) transparent;
 }

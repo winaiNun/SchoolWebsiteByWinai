@@ -19,7 +19,15 @@ export async function POST(req: Request) {
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "ไม่พบไฟล์" }, { status: 400 });
   const presetRaw = String(form?.get("preset") ?? "");
-  if (presetRaw !== "announcement" && presetRaw !== "centralMediaCover" && presetRaw !== "centralEServiceIcon") {
+  if (
+    presetRaw !== "announcement" &&
+    presetRaw !== "centralMediaCover" &&
+    presetRaw !== "centralEServiceIcon" &&
+    presetRaw !== "centralBlockImage" &&
+    presetRaw !== "centralSlide" &&
+    presetRaw !== "centralSlideMobile" &&
+    presetRaw !== "centralNewsCover"
+  ) {
     return Response.json({ error: "ประเภทรูปไม่ถูกต้อง" }, { status: 400 });
   }
   const preset = presetRaw;

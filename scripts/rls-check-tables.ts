@@ -28,6 +28,10 @@ const PLATFORM_TABLES: Record<string, string> = {
   central_media_items: "platform-wide learning media catalog managed by super admin (per-school picks are in school_central_media_picks, RLS)",
   central_media_likes: "anonymous visitor likes on platform-wide central media items (school media likes are in school_media_likes, RLS)",
   central_e_services: "platform-wide curated E-Service app catalog managed by super admin (per-school items/picks are in school_e_services, RLS)",
+  central_content_blocks: "platform-wide curated luxury section block templates managed by super admin (per-school blocks are in school_content_blocks, RLS)",
+  central_slideshows: "platform-wide curated banner slideshow templates managed by super admin (per-school slideshows are in slideshows, RLS)",
+  central_slides: "slides belonging to platform-wide central_slideshows managed by super admin",
+  central_posts: "platform-wide central news posts managed by super admin (per-school picks are in school_central_post_picks, RLS)",
 };
 
 /** Reference data: app_user may SELECT but never change it. */

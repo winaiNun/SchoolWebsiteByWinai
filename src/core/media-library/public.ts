@@ -2,8 +2,7 @@ import "server-only";
 import { platformDb, tenantDb } from "@/core/tenant/db";
 import { cacheForSchool } from "@/core/tenant/cache";
 import { canAccessCentralMedia, getSchoolAccessContext } from "@/core/entitlements";
-import { centralMediaUrl, type MediaKindKey } from "./meta";
-import { mediaUrl } from "@/core/site/urls";
+import { centralMediaUrl, resolveSchoolMediaCoverUrl, type MediaKindKey } from "./meta";
 
 export type PublicMediaEntry = {
   id: string;
@@ -89,7 +88,7 @@ export async function getPublicMediaLibrary(schoolId: string, schoolCode: string
     subjectGroup: m.subjectGroup,
     gradeLevels: m.gradeLevels,
     tags: m.tags,
-    coverUrl: m.coverKey ? mediaUrl(schoolCode, m.coverKey) : null,
+    coverUrl: resolveSchoolMediaCoverUrl(m.coverKey, schoolCode),
     url: m.externalUrl,
     authorName: m.authorName || (m.createdByUserId ? (creatorMap.get(m.createdByUserId) ?? null) : null),
     pinned: m.pinned,

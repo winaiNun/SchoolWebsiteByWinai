@@ -8,12 +8,14 @@ import {
   MAX_SLIDES,
   SLIDE_ASPECTS,
   SLIDE_EFFECTS,
+  SLIDE_FONTS,
   SLIDE_INTERVALS,
   SLIDE_SHADES,
   SLIDE_TEXT_MAX,
   SLIDE_TEXT_POSITIONS,
   type SlideAspect,
   type SlideEffect,
+  type SlideFont,
   type SlideShade,
   type SlideTextPos,
   type SlideView,
@@ -62,9 +64,11 @@ type Show = {
   effect: SlideEffect;
   textPos: SlideTextPos;
   shade: SlideShade;
+  titleFont: SlideFont;
   intervalSec: number;
   showArrows: boolean;
   showDots: boolean;
+  shareWithChildren?: boolean;
 };
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -79,6 +83,7 @@ function status(s: EditorSlide, now: number): { text: string; cls: string } {
 
 export function SlideshowEditor({
   schoolCode,
+  isDistrict = false,
   show,
   slides,
   texts,
@@ -87,6 +92,7 @@ export function SlideshowEditor({
   linkTargets,
 }: {
   schoolCode: string;
+  isDistrict?: boolean;
   show: Show;
   slides: EditorSlide[];
   linkTargets: LinkTargetGroup[];
@@ -102,9 +108,11 @@ export function SlideshowEditor({
   const [effect, setEffect] = useState<SlideEffect>(show.effect);
   const [textPos, setTextPos] = useState<SlideTextPos>(show.textPos);
   const [shade, setShade] = useState<SlideShade>(show.shade);
+  const [titleFont, setTitleFont] = useState<SlideFont>(show.titleFont);
   const [intervalSec, setIntervalSec] = useState<number>(show.intervalSec);
   const [showArrows, setShowArrows] = useState<boolean>(show.showArrows);
   const [showDots, setShowDots] = useState<boolean>(show.showDots);
+  const [shareWithChildren, setShareWithChildren] = useState<boolean>(Boolean(show.shareWithChildren));
   const [pending, start] = useTransition();
   const [settings, saveSettings, savingSettings] = useActionState<SlideshowState, FormData>(saveSlideshow, {});
 
@@ -177,7 +185,7 @@ export function SlideshowEditor({
             ))}
           </div>
         </fieldset>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm">
             ตำแหน่งหัวข้อ คำอธิบาย และปุ่ม (ค่าเริ่มต้นของชุด)
             <select name="textPos" value={textPos} onChange={(e) => setTextPos(e.target.value as SlideTextPos)} className={field}>
@@ -194,6 +202,16 @@ export function SlideshowEditor({
               {(Object.keys(SLIDE_SHADES) as SlideShade[]).map((sh) => (
                 <option key={sh} value={sh}>
                   {SLIDE_SHADES[sh].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            ฟอนต์หัวข้อสไลด์ (ไม่อิงฟอนต์หลักได้)
+            <select name="titleFont" value={titleFont} onChange={(e) => setTitleFont(e.target.value as SlideFont)} className={field}>
+              {(Object.keys(SLIDE_FONTS) as SlideFont[]).map((f) => (
+                <option key={f} value={f}>
+                  {SLIDE_FONTS[f].label}
                 </option>
               ))}
             </select>
@@ -221,6 +239,12 @@ export function SlideshowEditor({
           <label className="flex items-center gap-2">
             <input type="checkbox" name="showDots" checked={showDots} onChange={(e) => setShowDots(e.target.checked)} /> แสดงจุดบอกตำแหน่ง
           </label>
+          {isDistrict && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <input type="checkbox" name="shareWithChildren" checked={shareWithChildren} onChange={(e) => setShareWithChildren(e.target.checked)} />
+              แชร์ให้โรงเรียนในสังกัดดึงไปใช้งานได้
+            </label>
+          )}
           <span className="flex-1" />
           <button disabled={savingSettings} className="rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:opacity-60">
             {savingSettings ? "กำลังบันทึก…" : "บันทึกการตั้งค่า"}
@@ -255,12 +279,13 @@ export function SlideshowEditor({
             style={{ "--surface": "transparent", "--brand": brandColor, "--brand-fg": brandFg } as React.CSSProperties}
           >
             <Slideshow
-              key={`${device}-${aspect}-${effect}-${textPos}-${shade}-${intervalSec}`}
+              key={`${device}-${aspect}-${effect}-${textPos}-${shade}-${titleFont}-${intervalSec}`}
               slides={preview}
               aspect={aspect}
               effect={effect}
               textPos={textPos}
               shade={shade}
+              titleFont={titleFont}
               intervalSec={intervalSec}
               showArrows={showArrows}
               showDots={showDots}

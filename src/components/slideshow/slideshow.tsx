@@ -5,8 +5,10 @@ import { fillLabel } from "@/core/site/labels";
 import {
   MOBILE_ASPECT,
   SLIDE_ASPECTS,
+  SLIDE_FONTS,
   type SlideAspect,
   type SlideEffect,
+  type SlideFont,
   type SlideShade,
   type SlideTextPos,
   type SlideView,
@@ -90,6 +92,7 @@ export function Slideshow({
   effect = "slide",
   textPos = "bottom-left",
   shade = "medium",
+  titleFont = "inherit",
   showArrows,
   showDots,
   texts,
@@ -103,6 +106,7 @@ export function Slideshow({
   effect?: SlideEffect;
   textPos?: SlideTextPos;
   shade?: SlideShade;
+  titleFont?: SlideFont;
   showArrows: boolean;
   showDots: boolean;
   texts: SlideshowTexts;
@@ -281,6 +285,9 @@ export function Slideshow({
     };
   };
 
+  const fontMeta = titleFont !== "inherit" && titleFont in SLIDE_FONTS ? SLIDE_FONTS[titleFont] : null;
+  const customFontUrl = fontMeta?.google ? `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontMeta.google)}&display=swap` : null;
+
   const renderSlideInner = (s: SlideView, i: number) => {
     const active = i === safeIndex;
     const pos = `${s.focusX}% ${s.focusY}%`;
@@ -348,7 +355,8 @@ export function Slideshow({
               {s.title && (
                 <p
                   key={animateText ? `t-${s.id}-${safeIndex}` : undefined}
-                  className={`line-clamp-2 text-base font-bold leading-snug drop-shadow @md:text-xl @2xl:line-clamp-none @2xl:text-3xl ${animateText ? "slide-anim-t1" : ""}`}
+                  className={`line-clamp-2 py-[0.08em] text-base font-bold leading-[1.4] drop-shadow @md:text-xl @2xl:line-clamp-none @2xl:text-3xl ${animateText ? "slide-anim-t1" : ""}`}
+                  style={fontMeta?.family ? { fontFamily: fontMeta.family } : undefined}
                 >
                   {s.title}
                 </p>
@@ -411,6 +419,7 @@ export function Slideshow({
         if (e.key === "ArrowLeft") goTo(safeIndex - 1);
       }}
     >
+      {customFontUrl && <link rel="stylesheet" href={customFontUrl} />}
       <div className={`relative overflow-hidden ${fullBleed ? "" : "rounded-[calc(var(--radius)*2)]"}`}>
         {isScrollMode ? (
           <div

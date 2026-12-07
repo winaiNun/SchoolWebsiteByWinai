@@ -53,10 +53,11 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const siteSeg = tenantPathSegment(school);
   const base = `/${siteSeg}/manage`;
   const modules = site?.modules ?? resolveModules([]);
-  const [inbox, staffProfile, pendingDistrictNews] = await Promise.all([
+  const [inbox, staffProfile, pendingDistrictNews, pendingFaqs] = await Promise.all([
     isStaff ? approvalInbox({ schoolId: school.id, code: siteSeg, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
     tenantDb(school.id).staff.findUnique({ where: { userId: session.user.id }, select: { photoKey: true, position: true } }),
     isDistrict && isAdmin ? getPendingDistrictShareCount(school.id) : Promise.resolve(0),
+    isStaff ? tenantDb(school.id).schoolFaq.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
   ]);
   const avatarUrl = staffProfile?.photoKey ? mediaUrl(school.code, staffProfile.photoKey) : session.user.image ?? null;
 
@@ -84,6 +85,9 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
       .map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
+    { href: `${base}/blocks`, label: "บล็อกตกแต่งหน้าเว็บ", icon: "sparkles", group: "website", on: isAdmin || membership.delegatedModules.includes("blocks") },
+    { href: `${base}/popups`, label: "ป๊อปอัปต้อนรับ", icon: "announcement", group: "website", on: isAdmin },
+    { href: `${base}/faq`, label: "ถาม-ตอบ (Q&A)", icon: "chat", group: "website", on: isStaff, badge: pendingFaqs || undefined },
     { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", group: "website", on: isAdmin },
     { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", group: "website", on: isAdmin },
     { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", group: "system", on: isAdmin },

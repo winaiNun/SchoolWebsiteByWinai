@@ -14,6 +14,11 @@ export type NewsCardPost = {
   viewCount: number;
   likeCount: number;
   externalUrl?: string | null;
+  /** Optional origin badge & direct URL override for shared Central / District news (opens in new tab) */
+  sourceBadge?: string;
+  coverUrlOverride?: string | null;
+  hrefOverride?: string;
+  openInNewTab?: boolean;
 };
 
 function hostOf(url: string) {
@@ -30,13 +35,26 @@ function hostOf(url: string) {
  */
 export function NewsCard({ schoolCode, post, labels, compact = false }: { schoolCode: string; post: NewsCardPost; labels: NewsStatLabels; compact?: boolean }) {
   const external = Boolean(post.externalUrl);
-  const href = external ? `/${schoolCode}/news/${post.id}/go` : `/${schoolCode}/news/${post.id}`;
-  const linkProps = external ? { target: "_blank", rel: "noopener noreferrer", prefetch: false } : {};
+  const newTab = Boolean(post.openInNewTab || external);
+  const href = post.hrefOverride ?? (external ? `/${schoolCode}/news/${post.id}/go` : `/${schoolCode}/news/${post.id}`);
+  const linkProps = newTab ? { target: "_blank", rel: "noopener noreferrer", prefetch: false } : {};
 
   return (
     <Link href={href} {...linkProps} className="card card-lift group flex flex-col overflow-hidden">
       <div className="relative overflow-hidden">
-        <NewsCover schoolCode={schoolCode} coverKey={post.coverKey} title={post.title} className="transition-transform duration-300 group-hover:scale-[1.03]" />
+        {post.coverUrlOverride ? (
+          <div className="aspect-[16/10] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={post.coverUrlOverride} alt={post.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+          </div>
+        ) : (
+          <NewsCover schoolCode={schoolCode} coverKey={post.coverKey} title={post.title} className="transition-transform duration-300 group-hover:scale-[1.03]" />
+        )}
+        {post.sourceBadge && (
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-indigo-700/90 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-sm backdrop-blur">
+            {post.sourceBadge}
+          </span>
+        )}
         {external && (
           <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white backdrop-blur">
             <AppIcon name="external" className="h-3 w-3" /> {hostOf(post.externalUrl!) || labels.external}
@@ -54,13 +72,13 @@ export function NewsCard({ schoolCode, post, labels, compact = false }: { school
             <AppIcon name={external ? "click" : "eye"} className="h-3.5 w-3.5" label={external ? labels.clicks : labels.views} />
             {compactCount(post.viewCount)}
           </span>
-          {!external && (
+          {!newTab && (
             <span className="inline-flex items-center gap-1" title={labels.likes}>
               <AppIcon name="heart" className="h-3.5 w-3.5" label={labels.likes} />
               {compactCount(post.likeCount)}
             </span>
           )}
-          {external && <span className="ml-auto inline-flex items-center gap-1">{labels.newTab} <AppIcon name="external" className="h-3 w-3" /></span>}
+          {newTab && <span className="ml-auto inline-flex items-center gap-1">{labels.newTab} <AppIcon name="external" className="h-3 w-3" /></span>}
         </p>
       </div>
     </Link>

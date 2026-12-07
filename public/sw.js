@@ -1,7 +1,8 @@
 // School-scoped service worker. Registered with scope "/{schoolCode}".
 // Network-first for public pages, with an offline fallback from cache.
 // Never caches back-office, login or API responses (personal data).
-const VERSION = "v1";
+const VERSION = "v2";
+const isLocalDev = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 const scopePath = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const CACHE = `site-${scopePath.replace(/\//g, "") || "root"}-${VERSION}`;
 const PRIVATE = /\/(manage|login)(\/|$)|^\/api\//;
@@ -28,17 +29,20 @@ self.addEventListener("fetch", (event) => {
 
   const isPage = req.mode === "navigate";
   const isMedia = url.pathname.startsWith(`${scopePath}/media/`) || url.pathname.startsWith(`${scopePath}/app-icon/`);
-  const isStatic = url.pathname.startsWith("/_next/static/");
+  const isStatic = !isLocalDev && url.pathname.startsWith("/_next/static/");
   if (!isPage && !isMedia && !isStatic) return;
 
   if (isMedia || isStatic) {
-    // Immutable files: cache-first
+    // Immutable files: cache-first (clone synchronously before returning res)
     event.respondWith(
       caches.match(req).then(
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(req, copy));
+            }
             return res;
           }),
       ),

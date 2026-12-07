@@ -3,7 +3,7 @@ import { PageSections } from "@/components/page-sections";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getSite } from "@/core/site/data";
-import { countPublishedPosts, getPublishedPosts, type NewsQuery, type NewsSort } from "@/core/site/posts";
+import { countPublishedPosts, getPickedSharedNews, getPublishedPosts, type NewsQuery, type NewsSort } from "@/core/site/posts";
 import { pageSize } from "@/core/site/layout";
 import { NewsCard, NewsGrid } from "@/components/news-card";
 import { NewsFilters } from "@/components/news-filters";
@@ -61,9 +61,13 @@ async function NewsArchive({ params, searchParams }: PageProps<"/[schoolCode]/ne
   if (requested > totalPages) redirect(hrefFor(totalPages));
   const page = requested;
 
-  const posts = await getPublishedPosts(site.school.id, size, (page - 1) * size, query);
+  const [ownPosts, sharedPosts] = await Promise.all([
+    getPublishedPosts(site.school.id, size, (page - 1) * size, query),
+    page === 1 && !query.q && query.sort === "new" ? getPickedSharedNews(site.school.id, site.school.parentSiteId) : Promise.resolve([]),
+  ]);
+  const posts = [...sharedPosts, ...ownPosts];
   const from = (page - 1) * size + 1;
-  const to = from + posts.length - 1;
+  const to = from + ownPosts.length - 1;
 
   const main = (
     <div>

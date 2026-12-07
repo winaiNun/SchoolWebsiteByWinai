@@ -5,6 +5,10 @@ import { mediaUrl } from "@/core/site/urls";
 import { slideshowTexts } from "@/core/site/label";
 import { getLiveSlideshow } from "@/core/slideshow/public";
 import { Slideshow } from "@/components/slideshow/slideshow";
+import { getLiveContentBlock } from "@/core/blocks/public";
+import { ContentBlockRenderer } from "@/components/blocks/content-block-renderer";
+import { SiteHero } from "@/components/site-hero";
+import { tenantPathSegment } from "@/core/district";
 
 /**
  * Renders a page's ordered sections (PLAN §7.4). Built-in content comes from `render`
@@ -18,8 +22,18 @@ export function PageSections({ site, page, render }: { site: Site; page: PageKey
   return (
     <div className={`page-sections flex flex-col ${page === "home" ? "sec-home" : "sec-page"}`}>
       {visible.map((s) =>
-        s.type === "slideshow" ? (
+        s.type === "hero" ? (
+          <SiteHero key={s.id} site={site} fullBleed={Boolean(s.fullBleed)} />
+        ) : s.type === "slideshow" ? (
           <SlideshowSection key={s.id} site={site} section={s} />
+        ) : s.type === "block" ? (
+          s.bg ? (
+            <SectionBackground key={s.id} bg={s.bg} code={site.school.code}>
+              <ContentBlockSection site={site} section={s} />
+            </SectionBackground>
+          ) : (
+            <ContentBlockSection key={s.id} site={site} section={s} />
+          )
         ) : s.bg ? (
           <SectionBackground key={s.id} bg={s.bg} code={site.school.code}>
             {render(s)}
@@ -37,6 +51,18 @@ async function SlideshowSection({ site, section }: { site: Site; section: Sectio
   const show = await getLiveSlideshow(site.school.id, site.school.code, section.slideshowId);
   if (!show) return null;
   return <Slideshow {...show} texts={slideshowTexts(site)} fullBleed={section.fullBleed} />;
+}
+
+async function ContentBlockSection({ site, section }: { site: Site; section: Section }) {
+  if (!section.blockId) return null;
+  const block = await getLiveContentBlock(site.school.id, site.school.code, section.blockId);
+  if (!block) return null;
+  const seg = tenantPathSegment(site.school);
+  const content = <ContentBlockRenderer block={block} schoolSeg={seg} />;
+  if (section.fullBleed && !section.bg) {
+    return <div className="full-bleed px-4 sm:px-6 lg:px-10">{content}</div>;
+  }
+  return content;
 }
 
 /**

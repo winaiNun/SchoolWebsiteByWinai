@@ -18,6 +18,13 @@ import type { NavLink } from "@/core/site/menu";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { AppIcon } from "@/components/icons/registry";
 import { bgClasses, bgIsDark } from "@/core/site/sections";
+import { getSiteVisitorStats } from "@/core/stats/visits";
+import { VisitorStatsFooter } from "@/components/visitor-stats-footer";
+import { formatOrderDate } from "@/core/orders/meta";
+import { ScrollProgress } from "@/components/scroll-progress";
+import { MourningOverlay } from "@/components/mourning-overlay";
+import { getPublicPopups } from "@/core/popups/data";
+import { WelcomePopupModal } from "@/components/welcome-popup-modal";
 
 type Params = LayoutProps<"/[schoolCode]">["params"];
 
@@ -59,15 +66,31 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
   const megaBg = settings.layout.megaBg;
   const mega = megaBg ? { className: bgClasses(megaBg), image: megaBg.imageKey ? mediaUrl(school.code, megaBg.imageKey) : null } : undefined;
 
-  const menu = await siteMenu(site);
+  const [menu, popups] = await Promise.all([
+    siteMenu(site),
+    school.status === "SUSPENDED" ? Promise.resolve([]) : getPublicPopups(school.id, school.code, school.parentSiteId),
+  ]);
+
+  const secondaryColor = settings.layout.secondaryColor;
+  const siteVars: Record<string, string> = {
+    "--brand": settings.primaryColor,
+    "--brand-fg": brandFg,
+    ...(secondaryColor ? { "--brand-2": secondaryColor } : {}),
+  };
 
   return (
     <div
-      className={`site theme-${settings.theme} font-${settings.font} width-${settings.layout.width} flex flex-1 flex-col`}
-      style={{ "--brand": settings.primaryColor, "--brand-fg": brandFg } as React.CSSProperties}
+      className={`site theme-${settings.theme} font-${settings.font} width-${settings.layout.width} ${secondaryColor ? "has-brand-grad" : ""} flex flex-1 flex-col`}
+      style={siteVars as React.CSSProperties}
     >
       {/* React hoists this into <head>; a DB-driven generateViewport would block streaming */}
       <meta name="theme-color" content={settings.primaryColor} />
+      <ScrollProgress options={settings.layout.scrollProgress} backToTopLabel={label(site, "common.backToTop")} />
+      <MourningOverlay
+        schoolMourning={settings.layout.mourning}
+        parentMourning={settings.parentMourning}
+        ribbonLabel={label(site, "common.mourningRibbon")}
+      />
 
       <TopBar site={site} />
       <header className={`site-header sticky top-0 z-40 ${headerCls}`}>
@@ -113,6 +136,20 @@ async function SiteFrame({ children, params }: { children: React.ReactNode; para
 
       <SiteFooter site={site} nav={menu.footer} />
       <EServicePopupSlot site={site} />
+      {popups.length > 0 && (
+        <WelcomePopupModal
+          schoolCode={school.code}
+          items={popups}
+          texts={{
+            close: label(site, "popup.close"),
+            hideToday: label(site, "popup.hideToday"),
+            districtBadge: label(site, "popup.districtBadge"),
+            openLink: label(site, "popup.openLink"),
+            prev: label(site, "popup.prev"),
+            next: label(site, "popup.next"),
+          }}
+        />
+      )}
       {devQuickLoginEnabled() && (
         // TEMPORARY testing aid (src/core/auth/dev.ts): one click to the back office
         <Link
@@ -157,13 +194,35 @@ function TopBar({ site }: { site: Site }) {
   );
 }
 
-function SiteFooter({ site, nav }: { site: Site; nav: NavLink[] }) {
+async function SiteFooter({ site, nav }: { site: Site; nav: NavLink[] }) {
   const { school, settings, modules } = site;
   const links = settings.footerLinks;
   const year = new Date().getFullYear() + 543;
   const linkCls = "inline-flex items-center gap-2 opacity-80 transition-opacity hover:opacity-100 hover:underline";
+  const vs = settings.layout.visitorStats;
+  const visitCounts = vs.enabled ? await getSiteVisitorStats(school.id, vs.startDate, vs.baseCount) : null;
+  const statsWidget =
+    vs.enabled && visitCounts ? (
+      <VisitorStatsFooter
+        schoolCode={school.code}
+        style={vs.style}
+        position={vs.position}
+        counts={visitCounts}
+        texts={{
+          title: label(site, "footer.stats.title"),
+          today: label(site, "footer.stats.today"),
+          month: label(site, "footer.stats.month"),
+          total: label(site, "footer.stats.total"),
+          since: label(site, "footer.stats.since", { date: formatOrderDate(vs.startDate, false) }),
+        }}
+      />
+    ) : null;
+
   return (
     <footer className="site-footer mt-16">
+      {statsWidget && vs.position === "top" && (
+        <div className="mx-auto w-full max-w-[var(--site-max)] px-4 pt-8 sm:px-6">{statsWidget}</div>
+      )}
       <div className={`mx-auto grid w-full max-w-[var(--site-max)] gap-10 px-4 py-12 sm:grid-cols-2 ${links.length ? "lg:grid-cols-[1.4fr_1fr_0.8fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_0.8fr]"}`}>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3">
@@ -224,9 +283,13 @@ function SiteFooter({ site, nav }: { site: Site; nav: NavLink[] }) {
           </div>
         )}
       </div>
+      {statsWidget && vs.position === "middle" && (
+        <div className="mx-auto w-full max-w-[var(--site-max)] px-4 pb-8 sm:px-6">{statsWidget}</div>
+      )}
       <div className="border-t border-white/10">
         <div className="mx-auto flex w-full max-w-[var(--site-max)] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
           <p className="opacity-70">{label(site, "footer.copyright", { year })}</p>
+          {statsWidget && vs.position === "bottom" && statsWidget}
           <div className="flex items-center gap-4">
             {modules.pwa && <PwaSupport schoolCode={school.code} label={label(site, "pwa.install")} iosHint={label(site, "pwa.iosHint")} />}
             <Link href={`/${school.code}/login`} className="opacity-70 hover:underline hover:opacity-100">

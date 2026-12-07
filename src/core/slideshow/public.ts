@@ -5,10 +5,13 @@ import { mediaUrl } from "@/core/site/urls";
 import {
   isSlideAspect,
   isSlideEffect,
+  isSlideFont,
   isSlideShade,
   isSlideTextPos,
+  resolveSlideMediaUrl,
   type SlideAspect,
   type SlideEffect,
+  type SlideFont,
   type SlideShade,
   type SlideTextPos,
   type SlideView,
@@ -35,6 +38,7 @@ async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId
       effect: true,
       textPos: true,
       shade: true,
+      titleFont: true,
       showArrows: true,
       showDots: true,
       slides: {
@@ -50,8 +54,8 @@ async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId
   if (!show || show.slides.length === 0) return null;
   const slides: SlideView[] = show.slides.map((s) => ({
     id: s.id,
-    image: mediaUrl(schoolCode, s.imageKey),
-    mobileImage: s.mobileImageKey ? mediaUrl(schoolCode, s.mobileImageKey) : null,
+    image: resolveSlideMediaUrl(s.imageKey, schoolCode),
+    mobileImage: s.mobileImageKey ? resolveSlideMediaUrl(s.mobileImageKey, schoolCode) : null,
     focusX: s.focusX,
     focusY: s.focusY,
     title: s.title,
@@ -69,6 +73,7 @@ async function cachedSlideshow(schoolId: string, schoolCode: string, slideshowId
     effect: (isSlideEffect(show.effect) ? show.effect : "slide") as SlideEffect,
     textPos: (isSlideTextPos(show.textPos) ? show.textPos : "bottom-left") as SlideTextPos,
     shade: (isSlideShade(show.shade) ? show.shade : "medium") as SlideShade,
+    titleFont: (isSlideFont(show.titleFont) ? show.titleFont : "inherit") as SlideFont,
     showArrows: show.showArrows,
     showDots: show.showDots,
     slides,

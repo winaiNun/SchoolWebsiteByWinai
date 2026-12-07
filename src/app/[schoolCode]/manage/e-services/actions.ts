@@ -14,6 +14,7 @@ import {
   isEServiceHomeMode,
   isEServiceStyle,
   normalizeEServiceUrl,
+  SHARED_ESERVICE_ICON_KEY,
 } from "@/core/e-services/meta";
 
 export type SchoolEServiceState = { ok?: string; error?: string };
@@ -55,6 +56,7 @@ export async function saveSchoolEServiceAction(_prev: SchoolEServiceState, form:
   const showOnHome = form.get("showOnHome") === "on";
   const showInPopup = form.get("showInPopup") === "on";
   const enabled = form.get("enabled") === "on";
+  const shareWithChildren = school.siteType === "EDUCATION_AREA" && form.get("shareWithChildren") === "on";
 
   if (!title) return { error: "กรุณาระบุชื่อบริการ" };
   if (!url) return { error: "ลิงก์ต้องขึ้นต้นด้วย / (หน้าในเว็บนี้) หรือ https://" };
@@ -74,6 +76,9 @@ export async function saveSchoolEServiceAction(_prev: SchoolEServiceState, form:
     } else if (existing?.iconIsPlatform && existing.iconKey === iconKeyRaw && CENTRAL_ESERVICE_ICON_KEY.test(iconKeyRaw)) {
       iconKey = iconKeyRaw;
       iconIsPlatform = true;
+    } else if (existing?.iconKey === iconKeyRaw && SHARED_ESERVICE_ICON_KEY.test(iconKeyRaw)) {
+      iconKey = iconKeyRaw;
+      iconIsPlatform = false;
     } else {
       return { error: "กรุณาอัปโหลดรูปไอคอน (1:1)" };
     }
@@ -94,11 +99,12 @@ export async function saveSchoolEServiceAction(_prev: SchoolEServiceState, form:
     showOnHome,
     showInPopup,
     enabled,
+    shareWithChildren,
   };
 
   if (existing) {
     await db.schoolEService.update({ where: { id: existing.id }, data });
-    if (existing.iconKey && !existing.iconIsPlatform && existing.iconKey !== iconKey) {
+    if (existing.iconKey && !existing.iconIsPlatform && ESERVICE_ICON_KEY.test(existing.iconKey) && existing.iconKey !== iconKey) {
       await deleteSchoolFile(school.id, existing.iconKey);
     }
   } else {
@@ -144,6 +150,53 @@ export async function pickCentralEServiceAction(schoolCode: string, centralId: s
   await refreshEServices(schoolCode);
 }
 
+export async function pickDistrictEServiceAction(schoolCode: string, districtServiceId: string) {
+  const { school, db } = await requireManager(schoolCode);
+  if (!school.parentSiteId) return;
+  const parent = await platformDb().school.findUnique({
+    where: { id: school.parentSiteId },
+    select: { id: true, code: true, name: true },
+  });
+  if (!parent) return;
+
+  const src = await tenantDb(parent.id).schoolEService.findFirst({
+    where: { id: districtServiceId, shareWithChildren: true, enabled: true },
+  });
+  if (!src) return;
+  const dup = await db.schoolEService.findFirst({ where: { sourceServiceId: src.id }, select: { id: true } });
+  if (dup) return;
+
+  const mappedIconKey =
+    src.iconKey && !src.iconIsPlatform && ESERVICE_ICON_KEY.test(src.iconKey)
+      ? `school:${parent.code}:${src.iconKey}`
+      : src.iconKey;
+
+  const last = await db.schoolEService.aggregate({ _max: { sortOrder: true } });
+  await db.schoolEService.create({
+    data: {
+      schoolId: school.id,
+      sourceServiceId: src.id,
+      sourceLabel: parent.name,
+      title: src.title,
+      description: src.description,
+      category: src.category,
+      iconType: src.iconType,
+      iconName: src.iconName,
+      iconColor: src.iconColor,
+      iconKey: mappedIconKey,
+      iconIsPlatform: src.iconIsPlatform,
+      url: src.url,
+      accessMode: src.accessMode,
+      openNewTab: src.openNewTab,
+      showOnHome: true,
+      showInPopup: true,
+      sortOrder: (last._max.sortOrder ?? -1) + 1,
+      enabled: true,
+    },
+  });
+  await refreshEServices(schoolCode);
+}
+
 export async function reorderSchoolEServicesAction(schoolCode: string, ids: string[]) {
   const { db } = await requireManager(schoolCode);
   const own = await db.schoolEService.findMany({ select: { id: true } });
@@ -158,10 +211,11 @@ export async function reorderSchoolEServicesAction(schoolCode: string, ids: stri
 export async function toggleSchoolEServiceAction(
   schoolCode: string,
   id: string,
-  field: "enabled" | "showOnHome" | "showInPopup",
+  field: "enabled" | "showOnHome" | "showInPopup" | "shareWithChildren",
   value: boolean,
 ) {
-  const { db } = await requireManager(schoolCode);
+  const { school, db } = await requireManager(schoolCode);
+  if (field === "shareWithChildren" && school.siteType !== "EDUCATION_AREA") return;
   await db.schoolEService.updateMany({ where: { id }, data: { [field]: value } });
   await refreshEServices(schoolCode);
 }
@@ -171,7 +225,7 @@ export async function deleteSchoolEServiceAction(schoolCode: string, id: string)
   const existing = await db.schoolEService.findFirst({ where: { id } });
   if (!existing) return;
   await db.schoolEService.delete({ where: { id: existing.id } });
-  if (existing.iconKey && !existing.iconIsPlatform) {
+  if (existing.iconKey && !existing.iconIsPlatform && ESERVICE_ICON_KEY.test(existing.iconKey)) {
     await deleteSchoolFile(school.id, existing.iconKey);
   }
   await refreshEServices(schoolCode);

@@ -1,8 +1,7 @@
 import "server-only";
 import { tenantDb } from "@/core/tenant/db";
-import { mediaUrl } from "@/core/site/urls";
 import { isIconName, type IconName } from "@/components/icons/registry";
-import type { PublicEServiceItem } from "./meta";
+import { resolveEServiceIconUrl, type PublicEServiceItem } from "./meta";
 
 /** Load enabled E-Services for a school (used by home section and floating App Launcher popup). */
 export async function getSchoolEServices(schoolId: string, schoolCode: string): Promise<PublicEServiceItem[]> {
@@ -19,11 +18,7 @@ export async function getSchoolEServices(schoolId: string, schoolCode: string): 
     iconType: r.iconType === "IMAGE" && r.iconKey ? "IMAGE" : "ICON",
     iconName: (isIconName(r.iconName) ? r.iconName : "globe") as IconName,
     iconColor: r.iconColor || "#2563eb",
-    iconUrl: r.iconKey
-      ? r.iconIsPlatform
-        ? `/platform-media/${r.iconKey}`
-        : mediaUrl(schoolCode, r.iconKey)
-      : null,
+    iconUrl: resolveEServiceIconUrl(r.iconKey, r.iconIsPlatform, schoolCode),
     url: r.url,
     accessMode: r.accessMode === "AUTH_REQUIRED" ? "AUTH_REQUIRED" : "PUBLIC",
     openNewTab: r.openNewTab,
