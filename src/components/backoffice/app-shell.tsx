@@ -232,10 +232,16 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sea
   useEffect(() => {
     if (!drawer) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onResize = () => {
+      if (mq.matches) setDrawer(false);
+    };
     document.addEventListener("keydown", esc);
+    mq.addEventListener("change", onResize);
     document.documentElement.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", esc);
+      mq.removeEventListener("change", onResize);
       document.documentElement.style.overflow = "";
     };
   }, [drawer]);
@@ -243,7 +249,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sea
   return (
     <div className="flex min-h-dvh flex-1 bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       {/* desktop sidebar */}
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-zinc-200/80 bg-white transition-[width] duration-200 lg:flex dark:border-zinc-800 dark:bg-zinc-900 ${rail ? "w-[76px]" : "w-64"}`}>
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-zinc-200/80 bg-white transition-[width] duration-200 lg:flex print:hidden dark:border-zinc-800 dark:bg-zinc-900 ${rail ? "w-[76px]" : "w-64"}`}>
         <SidebarBody brand={brand} groups={groups} activeHref={active?.item.href} rail={rail} />
         <div className="border-t border-zinc-200/80 p-3 dark:border-zinc-800">
           <button
@@ -260,7 +266,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sea
       </aside>
 
       {/* phone / tablet drawer */}
-      <div className={`fixed inset-0 z-50 lg:hidden ${drawer ? "" : "pointer-events-none"}`} inert={!drawer}>
+      <div className={`fixed inset-0 z-50 lg:hidden print:hidden ${drawer ? "" : "pointer-events-none"}`} inert={!drawer}>
         <div onClick={close} className={`absolute inset-0 bg-zinc-950/50 backdrop-blur-sm transition-opacity duration-200 ${drawer ? "opacity-100" : "opacity-0"}`} aria-hidden />
         <aside
           className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-200 ease-out dark:bg-zinc-900 ${drawer ? "translate-x-0" : "-translate-x-full"}`}
@@ -274,7 +280,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sea
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-zinc-200/80 bg-white/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8 dark:border-zinc-800 dark:bg-zinc-900/85">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-zinc-200/80 bg-white/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-8 print:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
           <button type="button" onClick={() => setDrawer(true)} className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:text-zinc-300 dark:hover:bg-zinc-800" aria-label="เปิดเมนู" aria-expanded={drawer}>
             <AppIcon name="menu" className="h-5 w-5" />
           </button>
@@ -302,7 +308,7 @@ export function AppShell({ brand, groups, user, menuLinks, inbox, topAction, sea
           <UserMenu user={user} menuLinks={menuLinks} signOutRedirect={signOutRedirect} themeTexts={themeTexts} />
         </header>
         {notice}
-        <main className="bo-main mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="bo-main mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:max-w-none print:p-0">{children}</main>
       </div>
     </div>
   );

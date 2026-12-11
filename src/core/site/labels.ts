@@ -32,6 +32,7 @@ export const LABEL_GROUPS = {
   contact: "ติดต่อ",
   studentStats: "สารสนเทศนักเรียน",
   staff: "บุคลากร (ทำเนียบ โครงสร้าง ลงทะเบียน)",
+  academic: "ฝ่ายบริหารวิชาการ (หลักสูตรและตารางเรียน)",
   common: "ปุ่มและการนำทางทั่วไป",
 } as const;
 export type LabelGroup = keyof typeof LABEL_GROUPS;
@@ -45,6 +46,7 @@ export const LABELS = {
   "nav.about": { group: "nav", default: "เกี่ยวกับเรา", where: "เมนูหลัก", max: 30 },
   "nav.contact": { group: "nav", default: "ติดต่อ", where: "เมนูหลัก", max: 30 },
   "nav.staff": { group: "nav", default: "บุคลากร", where: "เมนูหลัก (เมื่อเปิดระบบบุคลากร)", max: 30 },
+  "nav.academic": { group: "nav", default: "วิชาการ", where: "เมนูหลัก (เมื่อเปิดระบบฝ่ายบริหารวิชาการ)", max: 30 },
   "nav.staffLogin": { group: "nav", default: "เข้าสู่ระบบสำหรับครูและบุคลากร", where: "ท้ายเมนูบนมือถือ", max: 60 },
   "footer.login": { group: "nav", default: "เข้าสู่ระบบ", where: "ท้ายเว็บ", max: 30 },
   "footer.contactTitle": { group: "nav", default: "ติดต่อเรา", where: "หัวคอลัมน์ติดต่อ ท้ายเว็บ", max: 40 },
@@ -329,6 +331,17 @@ export const LABELS = {
   "faq.submitting": { group: "faq", default: "กำลังส่ง…", where: "ข้อความขณะกำลังส่งคำถาม", max: 30 },
   "faq.submittedOk": { group: "faq", default: "ส่งคำถามเรียบร้อยแล้ว! เจ้าหน้าที่จะตรวจสอบและตอบกลับโดยเร็วที่สุด", where: "ข้อความยืนยันหลังส่งคำถามสำเร็จ", max: 140 },
   "faq.seeAll": { group: "faq", default: "ดูคำถาม-คำตอบทั้งหมด", where: "ลิงก์เปิดหน้าถาม-ตอบทั้งหมดจากหน้าแรก", max: 50 },
+  // ฝ่ายบริหารวิชาการ
+  "academic.title": { group: "academic", default: "ฝ่ายบริหารวิชาการ", where: "หัวหน้าฝ่ายบริหารวิชาการ + ชื่อแท็บ", max: 60, icon: "library" },
+  "academic.programsTitle": { group: "academic", default: "หลักสูตรและแผนการเรียนที่เปิดสอน", where: "หัวข้อส่วนหลักสูตรในหน้าวิชาการ", max: 80 },
+  "academic.subjectsTitle": { group: "academic", default: "โครงสร้างรายวิชา", where: "หัวข้อส่วนรายวิชาในหน้าวิชาการ", max: 60 },
+  "academic.timetableTitle": { group: "academic", default: "ตารางเรียนรายห้อง", where: "หัวข้อส่วนตารางเรียนในหน้าวิชาการ", max: 60 },
+  "academic.pickYear": { group: "academic", default: "ปีการศึกษา", where: "ป้ายเมนูเลือกปีการศึกษาในหน้าตารางเรียนสาธารณะ", max: 40 },
+  "academic.pickTerm": { group: "academic", default: "ภาคเรียน", where: "ป้ายเมนูเลือกภาคเรียนในหน้าตารางเรียนสาธารณะ", max: 40 },
+  "academic.pickClassroom": { group: "academic", default: "เลือกห้องเรียน", where: "ป้ายเมนูเลือกห้องเรียนในหน้าตารางเรียนสาธารณะ", max: 40 },
+  "academic.allGrades": { group: "academic", default: "ทุกระดับชั้น", where: "ตัวเลือกกรองทุกระดับชั้นในโครงสร้างรายวิชา", max: 30 },
+  "academic.empty": { group: "academic", default: "ยังไม่มีข้อมูลหลักสูตรหรือตารางเรียนที่เผยแพร่", where: "ข้อความเมื่อยังไม่มีข้อมูลวิชาการ", max: 100 },
+  "academic.timetableEmpty": { group: "academic", default: "ยังไม่ได้จัดตารางเรียนสำหรับห้องนี้", where: "ข้อความเมื่อห้องเรียนที่เลือกยังไม่มีตารางเรียน", max: 100 },
 } satisfies Record<string, Entry>;
 
 export type LabelKey = keyof typeof LABELS;

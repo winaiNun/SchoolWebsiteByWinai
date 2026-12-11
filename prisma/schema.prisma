@@ -111,6 +111,14 @@ model School {
   dailyVisits        SiteDailyVisit[]
   popups             SchoolPopup[]
   faqs               SchoolFaq[]
+  academicPrograms   AcademicProgram[]
+  academicSubjects   Subject[]
+  courseOfferings    CourseOffering[]
+  bellSchedules      BellSchedule[]
+  bellPeriods        BellPeriod[]
+  timetableSlots     TimetableSlot[]
+  academicRooms      AcademicRoom[]
+  teacherUnavailabilities TeacherUnavailability[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -201,6 +209,8 @@ model SchoolSettings {
   eServiceStyle       String   @default("glass") @map("e_service_style") @db.VarChar(20)
   /// E-Service homepage layout: compact (click to open) | expanded (always show all)
   eServiceHomeMode    String   @default("compact") @map("e_service_home_mode") @db.VarChar(20)
+  /// Whether public visitors may view class timetables on /{code}/academic
+  academicPublicTimetable Boolean @default(true) @map("academic_public_timetable")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -776,6 +786,8 @@ model AcademicYear {
   enrollments StudentEnrollment[]
   imports     DmcImport[]
   terms       Term[]
+  courseOfferings CourseOffering[]
+  timetableSlots  TimetableSlot[]
 
   @@unique([schoolId, year])
   @@map("academic_years")
@@ -793,6 +805,8 @@ model Classroom {
   school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   year        AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
   enrollments StudentEnrollment[]
+  courseOfferings CourseOffering[]
+  timetableSlots  TimetableSlot[]
 
   @@unique([yearId, grade, room])
   @@index([schoolId])
@@ -1107,6 +1121,10 @@ model Staff {
   person      Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
   user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   assignments StaffAssignment[]
+  courseOfferings CourseOffering[]
+  timetableSlots     TimetableSlot[]
+  unavailabilities   TeacherUnavailability[]
+  ownedAcademicRooms AcademicRoom[] @relation("AcademicRoomOwner")
 
   @@index([schoolId, status])
   @@map("staff")
@@ -1157,6 +1175,7 @@ model Term {
 
   school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  courseOfferings CourseOffering[]
 
   @@unique([yearId, number])
   @@map("terms")
@@ -1853,4 +1872,240 @@ model SchoolFaq {
   @@index([schoolId, status, pinned, sortOrder])
   @@index([schoolId, shareWithChildren])
   @@map("school_faqs")
+}
+
+// ---------------------------------------------------------------------------
+// Academic Division (Phase 6.1): Curriculum & Timetable — school_id + RLS FORCE
+// ---------------------------------------------------------------------------
+
+/// Curriculum program / study track per stage (supports early childhood, primary, secondary, vocational/other in the same school).
+model AcademicProgram {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  code         String   @db.VarChar(30)
+  name         String   @db.VarChar(120)
+  /// EARLY_CHILDHOOD | PRIMARY | LOWER_SECONDARY | UPPER_SECONDARY | OTHER
+  stage        String   @default("PRIMARY") @db.VarChar(24)
+  /// ANNUAL (ประถม) | SEMESTER (มัธยม) | EARLY_CHILDHOOD (ปฐมวัย) | CUSTOM
+  gradingCycle String   @default("ANNUAL") @map("grading_cycle") @db.VarChar(20)
+  /// HOURS (ชั่วโมง/ปี) | CREDITS (หน่วยกิต) | NONE
+  creditUnit   String   @default("HOURS") @map("credit_unit") @db.VarChar(16)
+  description  String?  @db.VarChar(400)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subjects Subject[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId, stage, sortOrder])
+  @@map("academic_programs")
+}
+
+/// Subject catalog owned by a school (OBEC 8 subject groups + learner development activities + early childhood).
+model Subject {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  programId    String?  @map("program_id") @db.Uuid
+  /// Subject code, e.g. ท11101, ค21101, ว30201
+  code         String   @db.VarChar(30)
+  nameTh       String   @map("name_th") @db.VarChar(160)
+  nameEn       String?  @map("name_en") @db.VarChar(160)
+  /// THAI | MATH | SCIENCE | SOCIAL | HEALTH_PE | ART | CAREER | FOREIGN_LANG | ACTIVITY | EARLY_CHILDHOOD | OTHER
+  subjectGroup String   @default("THAI") @map("subject_group") @db.VarChar(32)
+  /// CORE (พื้นฐาน) | ELECTIVE (เพิ่มเติม) | ACTIVITY (กิจกรรมพัฒนาผู้เรียน)
+  kind         String   @default("CORE") @db.VarChar(20)
+  /// K1..K3, P1..P6, M1..M6, ALL, or custom stage code
+  gradeLevel   String   @default("P1") @map("grade_level") @db.VarChar(16)
+  /// Credits (secondary), e.g. 1.50
+  credits      Decimal? @db.Decimal(4, 2)
+  /// Total hours per year/term (primary uses hours/year, e.g. 160)
+  hoursPerYear Int?     @map("hours_per_year")
+  /// Recommended periods per week for timetable scheduling
+  hoursPerWeek Int      @default(1) @map("hours_per_week")
+  /// 1 = คาบเดี่ยว, 2 = คาบคู่ติดกัน (ห้ามคร่อมพักเที่ยง)
+  blockSize     Int     @default(1) @map("block_size")
+  /// Optional explicit period split pattern, e.g. "2+2", "3+1", "4", "2+1+1", "1+1+1+1" (1 chunk per day, consecutive within day)
+  blockPattern  String? @map("block_pattern") @db.VarChar(32)
+  /// ANY | MORNING | AFTERNOON
+  preferredTime String  @default("ANY") @map("preferred_time") @db.VarChar(16)
+  /// Max periods allowed on the same day (1 = ห้ามลงซ้ำวัน; 2 = เฉพาะคาบคู่)
+  maxPerDay     Int     @default(1) @map("max_per_day")
+  description  String?  @db.Text
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  program   AcademicProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  offerings CourseOffering[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId, gradeLevel, subjectGroup])
+  @@map("academic_subjects")
+}
+
+/// A subject offered to a specific classroom in an academic year/term, with assigned lead teacher.
+model CourseOffering {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  yearId         String   @map("year_id") @db.Uuid
+  /// 0 = ตลอดปีการศึกษา (ประถม), 1 = ภาคเรียนที่ 1, 2 = ภาคเรียนที่ 2
+  termNumber     Int      @default(1) @map("term_number")
+  termId         String?  @map("term_id") @db.Uuid
+  classroomId    String   @map("classroom_id") @db.Uuid
+  subjectId      String   @map("subject_id") @db.Uuid
+  teacherId      String?  @map("teacher_id") @db.Uuid
+  roomId         String?  @map("room_id") @db.Uuid
+  roomName       String?  @map("room_name") @db.VarChar(60)
+  /// Optional dynamic room pool for Auto-Scheduler: "GROUP:MATH" | "BUILDING:อาคาร 1" | "ANY"
+  roomPool       String?  @map("room_pool") @db.VarChar(64)
+  periodsPerWeek Int      @default(1) @map("periods_per_week")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  school    School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year      AcademicYear    @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  term      Term?           @relation(fields: [termId], references: [id], onDelete: SetNull)
+  classroom Classroom       @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject   Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher   Staff?          @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  room      AcademicRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  slots     TimetableSlot[]
+
+  @@unique([yearId, termNumber, classroomId, subjectId])
+  @@index([schoolId, yearId, termNumber])
+  @@index([classroomId])
+  @@index([teacherId])
+  @@map("academic_course_offerings")
+}
+
+/// Bell schedule template (e.g. Primary 6 periods/day vs Secondary 8 periods/day).
+model BellSchedule {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  /// ALL | EARLY_CHILDHOOD | PRIMARY | LOWER_SECONDARY | UPPER_SECONDARY | OTHER
+  stage     String   @default("ALL") @db.VarChar(24)
+  /// Days of week: 1 = Mon .. 6 = Sat
+  days      Int[]    @default([1, 2, 3, 4, 5])
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  periods BellPeriod[]
+  slots   TimetableSlot[]
+
+  @@index([schoolId, isDefault])
+  @@map("academic_bell_schedules")
+}
+
+/// Individual period or break row within a bell schedule.
+model BellPeriod {
+  id         String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId   String  @map("school_id") @db.Uuid
+  scheduleId String  @map("schedule_id") @db.Uuid
+  periodNo   Int     @map("period_no")
+  label      String  @db.VarChar(40)
+  startTime  String  @map("start_time") @db.VarChar(5)
+  endTime    String  @map("end_time") @db.VarChar(5)
+  isBreak    Boolean @default(false) @map("is_break")
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  school   School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  schedule BellSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, periodNo])
+  @@index([schoolId, scheduleId, sortOrder])
+  @@map("academic_bell_periods")
+}
+
+/// Scheduled class/teacher timetable slot with conflict checking.
+model TimetableSlot {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  yearId      String   @map("year_id") @db.Uuid
+  /// 0 = ตลอดปี, 1 = ภาคเรียนที่ 1, 2 = ภาคเรียนที่ 2
+  termNumber  Int      @default(1) @map("term_number")
+  scheduleId  String   @map("schedule_id") @db.Uuid
+  classroomId String   @map("classroom_id") @db.Uuid
+  offeringId  String   @map("offering_id") @db.Uuid
+  /// Denormalized from offering.teacherId for fast teacher-conflict detection and teacher timetables
+  teacherId   String?  @map("teacher_id") @db.Uuid
+  /// 1 = Mon .. 7 = Sun
+  dayOfWeek   Int      @map("day_of_week")
+  periodNo    Int      @map("period_no")
+  roomId      String?  @map("room_id") @db.Uuid
+  roomName    String?  @map("room_name") @db.VarChar(60)
+  /// Locked slots (e.g. fixed Scout/Club/Prayer or manually pinned) are preserved by Auto-Scheduler
+  isLocked    Boolean  @default(false) @map("is_locked")
+  note        String?  @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year      AcademicYear   @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  schedule  BellSchedule   @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  classroom Classroom      @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  offering  CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  teacher   Staff?         @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  room      AcademicRoom?  @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@unique([yearId, termNumber, classroomId, dayOfWeek, periodNo])
+  @@index([schoolId, yearId, termNumber, teacherId, dayOfWeek, periodNo])
+  @@index([schoolId, yearId, termNumber, classroomId])
+  @@index([schoolId, yearId, termNumber, roomId, dayOfWeek, periodNo])
+  @@map("academic_timetable_slots")
+}
+
+/// Room / Lab / Building registry per school for typo-proof room conflict detection. RLS-protected.
+model AcademicRoom {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  code      String   @db.VarChar(30)
+  name      String   @db.VarChar(100)
+  building  String?  @db.VarChar(60)
+  /// CLASSROOM | LAB_SCI | LAB_COM | ART_MUSIC | GYM | AUDITORIUM | OTHER
+  roomType     String   @default("CLASSROOM") @map("room_type") @db.VarChar(24)
+  /// Optional subject group department (e.g. MATH, SCIENCE, FOREIGN_LANG) for Room Pool matching
+  subjectGroup String?  @map("subject_group") @db.VarChar(32)
+  /// Optional homeroom/owner teacher who has priority for this room
+  ownerStaffId String?  @map("owner_staff_id") @db.Uuid
+  capacity     Int?
+  /// True for open fields/auditoriums where multiple classrooms can share the same time slot
+  shared    Boolean  @default(false)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school     School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  ownerStaff Staff?           @relation("AcademicRoomOwner", fields: [ownerStaffId], references: [id], onDelete: SetNull)
+  offerings  CourseOffering[]
+  slots      TimetableSlot[]
+
+  @@unique([schoolId, code])
+  @@index([schoolId, roomType, active])
+  @@map("academic_rooms")
+}
+
+/// Blocked / unavailable time windows for specific teachers (e.g. executive meetings, part-time schedules). RLS-protected.
+model TeacherUnavailability {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  /// 1 = Mon .. 6 = Sat
+  dayOfWeek Int      @map("day_of_week")
+  startTime String   @map("start_time") @db.VarChar(5)
+  endTime   String   @map("end_time") @db.VarChar(5)
+  reason    String   @default("ประชุม/ไม่สะดวกสอน") @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, staffId, dayOfWeek])
+  @@map("academic_teacher_unavailabilities")
 }

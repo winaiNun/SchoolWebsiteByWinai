@@ -7,6 +7,7 @@ import { SchoolInfoForm } from "./school-info-form";
 import { SchoolEntitlementsSection } from "./entitlements-section";
 import { ensureDefaultPlans } from "@/core/entitlements";
 import { MODULES, isModuleKey } from "@/core/site/modules";
+import { ACADEMIC_ENTITLEMENT_META, isAcademicFeatureKey } from "@/core/academic/meta";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { ViewSiteLink } from "@/components/view-site-link";
 import { startViewAs } from "@/core/auth/view-as-actions";
@@ -119,9 +120,11 @@ async function Content({ params }: { params: PageProps<"/admin/schools/[schoolId
           targetId: e.targetId,
           targetLabel:
             e.kind === "MODULE"
-              ? isModuleKey(e.targetId)
-                ? MODULES[e.targetId].label
-                : e.targetId
+              ? isAcademicFeatureKey(e.targetId)
+                ? ACADEMIC_ENTITLEMENT_META[e.targetId].label
+                : isModuleKey(e.targetId)
+                  ? MODULES[e.targetId].label
+                  : e.targetId
               : e.kind === "MEDIA_ITEM"
                 ? (itemMap.get(e.targetId) ?? e.targetId)
                 : (colMap.get(e.targetId) ?? e.targetId),

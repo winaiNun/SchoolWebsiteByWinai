@@ -6,6 +6,7 @@ import { getSite } from "@/core/site/data";
 import { label } from "@/core/site/label";
 import { contrastText, initialOf } from "@/core/site/themes";
 import { mediaUrl } from "@/core/site/urls";
+import { tenantPathSegment } from "@/core/district";
 import { devQuickLoginEnabled } from "@/core/auth/dev";
 import { LoginForm } from "@/components/login-form";
 import { DevQuickLogin } from "@/components/dev-quick-login";
@@ -28,7 +29,24 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
   if (!site) notFound();
   const { school, settings } = site;
   const brand = settings.primaryColor;
-  const home = `/${school.code}`;
+  const home = `/${tenantPathSegment(school)}`;
+  const isDistrict = school.siteType === "EDUCATION_AREA";
+  const isOrg = school.siteType === "ORGANIZATION";
+  const isPersonal = school.siteType === "PERSONAL";
+  const systemTitle = isDistrict
+    ? "ระบบสารสนเทศเขตพื้นที่การศึกษา"
+    : isOrg
+      ? "ระบบจัดการเว็บไซต์องค์กร"
+      : isPersonal
+        ? "ระบบจัดการพอร์ตโฟลิโอส่วนตัว"
+        : "ระบบสารสนเทศโรงเรียน";
+  const audienceDesc = isDistrict
+    ? `สำหรับผู้บริหารและเจ้าหน้าที่ของ${school.name}`
+    : isOrg
+      ? `สำหรับผู้ดูแลระบบและทีมงานของ${school.name}`
+      : isPersonal
+        ? `สำหรับเจ้าของเว็บไซต์ ${school.name}`
+        : `สำหรับครู บุคลากร และนักเรียนของ${school.name}`;
 
   return (
     <main
@@ -52,15 +70,15 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-sm opacity-80">ระบบสารสนเทศโรงเรียน</p>
+            <p className="text-sm opacity-80">{systemTitle}</p>
             <h1 className="text-2xl font-bold leading-tight lg:text-4xl">{school.name}</h1>
             {settings.motto && <p className="mt-2 hidden text-base opacity-90 lg:block">“{settings.motto}”</p>}
           </div>
         </div>
         <ul className="relative mt-10 hidden gap-3 text-sm opacity-90 lg:grid">
-          <li className="flex items-center gap-2"><AppIcon name="news" className="h-4 w-4" /> เขียนและเผยแพร่ข่าวประชาสัมพันธ์</li>
-          <li className="flex items-center gap-2"><AppIcon name="settings" className="h-4 w-4" /> จัดการหน้าเว็บไซต์ของโรงเรียน</li>
-          <li className="flex items-center gap-2"><AppIcon name="transparency" className="h-4 w-4" /> ข้อมูลปลอดภัย แยกเฉพาะโรงเรียน</li>
+          <li className="flex items-center gap-2"><AppIcon name="news" className="h-4 w-4" /> {isPersonal ? "เขียนบทความและเผยแพร่ผลงาน" : "เขียนและเผยแพร่ข่าวประชาสัมพันธ์"}</li>
+          <li className="flex items-center gap-2"><AppIcon name="settings" className="h-4 w-4" /> ปรับแต่งหน้าตา ธีม และโมดูลได้เอง</li>
+          <li className="flex items-center gap-2"><AppIcon name="transparency" className="h-4 w-4" /> ข้อมูลปลอดภัย แยกฐานข้อมูลเฉพาะหน่วยงาน</li>
         </ul>
       </section>
 
@@ -72,7 +90,7 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
               <AppIcon name="lock" className="h-6 w-6" />
             </span>
             <h2 className="text-2xl font-bold">เข้าสู่ระบบ</h2>
-            <p className="mt-1 text-sm text-zinc-500">สำหรับครู บุคลากร และนักเรียนของ{school.name}</p>
+            <p className="mt-1 text-sm text-zinc-500">{audienceDesc}</p>
           </div>
 
           {error === "pending" && (
@@ -95,10 +113,20 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
           {devQuickLoginEnabled() && (
             <div className="mt-4">
               <DevQuickLogin
-                buttons={[
-                  { label: "แอดมินโรงเรียน", target: { kind: "school", schoolCode: school.code, user: "admin" }, redirectTo: `${home}/manage` },
-                  { label: "ครู (teacher1)", target: { kind: "school", schoolCode: school.code, user: "teacher1" }, redirectTo: `${home}/manage` },
-                ]}
+                buttons={
+                  school.siteType === "SCHOOL"
+                    ? [
+                        { label: "แอดมินโรงเรียน", target: { kind: "school", schoolCode: school.code, user: "admin" }, redirectTo: `${home}/manage` },
+                        { label: "ครู (teacher1)", target: { kind: "school", schoolCode: school.code, user: "teacher1" }, redirectTo: `${home}/manage` },
+                      ]
+                    : [
+                        {
+                          label: isDistrict ? "แอดมินเขตพื้นที่" : isOrg ? "แอดมินองค์กร" : "เจ้าของพอร์ตโฟลิโอ",
+                          target: { kind: "school", schoolCode: school.code, user: "admin" },
+                          redirectTo: `${home}/manage`,
+                        },
+                      ]
+                }
               />
             </div>
           )}

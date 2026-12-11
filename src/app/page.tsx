@@ -35,8 +35,8 @@ const ECOSYSTEM_CARDS = [
     desc: "ปรับเมนูและคำเรียกอัตโนมัติให้เหมาะกับองค์กร พร้อมคลังเอกสารไร้กระดาษ (Paperless) เชื่อม Google Drive ค้นหาและดาวน์โหลดทันที",
     accent: "from-indigo-500/20 to-violet-600/5 border-indigo-400/25",
     dot: "bg-indigo-400",
-    href: "#register",
-    cta: "สมัครใช้งานระดับองค์กร",
+    href: "/org-edufound",
+    cta: "ชมเว็บองค์กรตัวอย่าง",
   },
   {
     tag: "PORTFOLIO",
@@ -44,8 +44,8 @@ const ECOSYSTEM_CARDS = [
     desc: "สร้างเว็บส่วนตัวโชว์ผลงาน วPA นวัตกรรมการสอน บทความ และคลังสื่อการเรียนรู้ที่แชร์ให้เพื่อนครูและนักเรียนเข้าถึงได้ง่าย",
     accent: "from-amber-500/20 to-orange-600/5 border-amber-400/25",
     dot: "bg-amber-400",
-    href: "#register",
-    cta: "เปิดพอร์ตโฟลิโอของคุณ",
+    href: "/kru-winai",
+    cta: "ชมพอร์ตโฟลิโอตัวอย่าง",
   },
 ] as const;
 
@@ -85,27 +85,27 @@ const FEATURES = [
 const LIVE_DEMOS = [
   {
     badge: "โรงเรียน",
-    title: "หน้าแรกโรงเรียนตัวอย่าง",
-    subtitle: "สไลด์ Ken Burns · แถบคลังสื่อ · ข่าวและแกลเลอรี",
+    title: "โรงเรียนตัวอย่าง (2,567 คน)",
+    subtitle: "สไลด์ Ken Burns · งานวิชาการ & ตารางสอน · คลังสื่อ · สมศ.",
     href: "/1000000001",
   },
   {
-    badge: "เขตพื้นที่",
+    badge: "เขตพื้นที่ (สพท.)",
     title: "สพป.ตัวอย่าง เขต 1",
-    subtitle: "เชื่อมข่าวจากโรงเรียนในสังกัด · ทำเนียบโรงเรียน",
+    subtitle: "เชื่อมข่าวโรงเรียนในสังกัด · ทำเนียบโรงเรียน · คำสั่ง/E-Service เขตฯ",
     href: "/sao-demo1",
   },
   {
-    badge: "สมศ. / Paperless",
-    title: "ศูนย์ประเมินคุณภาพ สมศ.",
-    subtitle: "ครบ 3 มาตรฐาน + ตัวชี้วัด + เจาะโฟลเดอร์ Google Drive",
-    href: "/1000000001/hub/onesqa",
+    badge: "องค์กร / มูลนิธิ",
+    title: "มูลนิธิ EduFound Thailand",
+    subtitle: "ศูนย์โครงการและทุนสนับสนุน · ประกาศ/ระเบียบ · คลังรายงานโปร่งใส",
+    href: "/org-edufound",
   },
   {
-    badge: "คลังสื่อ",
-    title: "คลังสื่อการเรียนรู้โรงเรียน",
-    subtitle: "ตารางค้นหา · หมวดหมู่ · ยอดดู/ถูกใจ · ดึงสื่อกลาง",
-    href: "/1000000001/resources",
+    badge: "พอร์ตโฟลิโอ วPA",
+    title: "ครูนวัตกร วินัย พัฒนาการสอน",
+    subtitle: "แฟ้มสะสมงาน วPA 3 ด้าน · คลังสื่อนวัตกรรม · เกียรติบัตร & วิทยากร",
+    href: "/kru-winai",
   },
 ] as const;
 
@@ -228,6 +228,18 @@ export default function PlatformLandingPage() {
               className="inline-flex items-center gap-2 rounded-full border border-teal-400/35 bg-teal-500/15 px-5 py-3.5 text-sm font-semibold text-teal-200 backdrop-blur-md transition hover:bg-teal-500/25"
             >
               ชมเว็บเขตพื้นที่ (สพท.)
+            </Link>
+            <Link
+              href="/org-edufound"
+              className="inline-flex items-center gap-2 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-5 py-3.5 text-sm font-semibold text-indigo-200 backdrop-blur-md transition hover:bg-indigo-500/25"
+            >
+              ชมเว็บองค์กร
+            </Link>
+            <Link
+              href="/kru-winai"
+              className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/15 px-5 py-3.5 text-sm font-semibold text-amber-200 backdrop-blur-md transition hover:bg-amber-500/25"
+            >
+              ชมพอร์ตโฟลิโอ
             </Link>
           </div>
 

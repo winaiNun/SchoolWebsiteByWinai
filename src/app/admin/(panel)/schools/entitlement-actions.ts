@@ -5,6 +5,7 @@ import { requireSuperAdmin } from "@/core/auth/session";
 import { platformDb } from "@/core/tenant/db";
 import { refreshSite } from "@/core/tenant/cache";
 import { GRACE_DAYS } from "@/core/entitlements/meta";
+import { isAcademicFeatureKey } from "@/core/academic/meta";
 import type { EntitlementKind, SubscriptionStatus } from "@/generated/prisma/client";
 
 export type EntitlementState = { ok?: string; error?: string };
@@ -123,4 +124,61 @@ export async function revokeSchoolEntitlement(form: FormData) {
   await pdb.schoolEntitlement.delete({ where: { id } }).catch(() => {});
   revalidatePath(`/admin/schools/${schoolId}`);
   if (school) await refreshSite(school.code);
+}
+
+export async function toggleAcademicEntitlement(form: FormData) {
+  const session = await requireSuperAdmin();
+  const schoolId = String(form.get("schoolId") ?? "");
+  const featureKey = String(form.get("featureKey") ?? "");
+  const enable = String(form.get("enable") ?? "") === "true";
+
+  if (!UUID.test(schoolId) || !isAcademicFeatureKey(featureKey)) return;
+
+  const pdb = platformDb();
+  const school = await pdb.school.findUnique({ where: { id: schoolId }, select: { code: true } });
+  if (!school) return;
+
+  if (enable) {
+    await pdb.schoolEntitlement.upsert({
+      where: {
+        schoolId_kind_targetId: {
+          schoolId,
+          kind: "MODULE",
+          targetId: featureKey,
+        },
+      },
+      create: {
+        schoolId,
+        kind: "MODULE",
+        targetId: featureKey,
+        note: "เปิดสิทธิ์ฝ่ายบริหารวิชาการโดยแอดมินกลาง",
+        grantedByUserId: session.user.id,
+      },
+      update: {
+        endsAt: null,
+        grantedByUserId: session.user.id,
+      },
+    });
+    // Also ensure the school_modules row for "academic" is enabled when turning on any academic feature
+    await pdb.schoolModule.upsert({
+      where: { schoolId_module: { schoolId, module: "academic" } },
+      create: { schoolId, module: "academic", enabled: true },
+      update: { enabled: true },
+    });
+  } else {
+    await pdb.schoolEntitlement
+      .delete({
+        where: {
+          schoolId_kind_targetId: {
+            schoolId,
+            kind: "MODULE",
+            targetId: featureKey,
+          },
+        },
+      })
+      .catch(() => {});
+  }
+
+  revalidatePath(`/admin/schools/${schoolId}`);
+  await refreshSite(school.code);
 }

@@ -20,9 +20,9 @@ export const auth = betterAuth({
   },
   plugins: [
     username({
-      // "{10-digit school code}_{local id}"
-      maxUsernameLength: 51,
-      usernameValidator: (u) => /^\d{10}_[a-zA-Z0-9._-]{1,40}$/.test(u),
+      // "{tenant code (10 digits or alphanumeric code)}_{local id}"
+      maxUsernameLength: 65,
+      usernameValidator: (u) => /^[a-zA-Z0-9]{3,20}_[a-zA-Z0-9._-]{1,40}$/.test(u),
     }),
     nextCookies(), // must stay last
   ],

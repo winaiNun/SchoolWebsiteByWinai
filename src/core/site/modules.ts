@@ -140,6 +140,29 @@ export const MODULES = {
     labelGroups: ["staff"],
     tables: ["staff", "org_units", "staff_assignments"],
   },
+  academic: {
+    label: "ฝ่ายบริหารวิชาการ (หลักสูตร ตารางเรียน–สอน ทะเบียน เช็คชื่อ วัดผล)",
+    description: "ระบบบริหารวิชาการครบวงจร เปิดสิทธิ์โดยผู้ดูแลแพลตฟอร์ม รองรับปฐมวัย ประถม มัธยม และอื่น ๆ",
+    icon: "library",
+    category: "school",
+    default: false,
+    manageNav: [
+      { path: "/academic", label: "ภาพรวมวิชาการ", icon: "library", group: "academic", roles: STAFF_ROLES },
+      { path: "/academic/curriculum", label: "งานหลักสูตร/รายวิชา", icon: "document", group: "academic", roles: STAFF_ROLES },
+      { path: "/academic/timetable", label: "ตารางเรียน–ตารางสอน", icon: "calendar", group: "academic", roles: STAFF_ROLES },
+    ],
+    labelGroups: ["academic"],
+    tables: [
+      "academic_programs",
+      "academic_subjects",
+      "academic_course_offerings",
+      "academic_bell_schedules",
+      "academic_bell_periods",
+      "academic_timetable_slots",
+      "academic_rooms",
+      "academic_teacher_unavailabilities",
+    ],
+  },
 } as const satisfies Record<string, ModuleManifest>;
 
 export type ModuleKey = keyof typeof MODULES;

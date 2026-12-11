@@ -17,10 +17,24 @@ export async function devQuickSignIn(target: DevLoginTarget): Promise<{ ok?: tru
       if (!email || !password) return { error: "ยังไม่ได้ตั้ง SEED_SUPERADMIN_* ใน .env" };
       await auth.api.signInEmail({ body: { email, password }, headers: await headers() });
     } else {
-      if (!SCHOOL_CODE_PATTERN.test(target.schoolCode) || !["admin", "teacher1"].includes(target.user)) return { error: "ข้อมูลไม่ถูกต้อง" };
-      const password = process.env.SEED_SCHOOL_ADMIN_PASSWORD;
-      if (!password) return { error: "ยังไม่ได้ตั้ง SEED_SCHOOL_ADMIN_PASSWORD ใน .env" };
-      await auth.api.signInUsername({ body: { username: `${target.schoolCode}_${target.user}`, password }, headers: await headers() });
+      if (!SCHOOL_CODE_PATTERN.test(target.schoolCode) && !/^[A-Za-z0-9_-]{3,24}$/.test(target.schoolCode)) {
+        return { error: "ข้อมูลไม่ถูกต้อง" };
+      }
+      if (!["admin", "teacher1"].includes(target.user)) return { error: "ข้อมูลไม่ถูกต้อง" };
+      const username = `${target.schoolCode}_${target.user}`.toLowerCase();
+      const candidates = [process.env.SEED_SCHOOL_ADMIN_PASSWORD, "Admin1234!"].filter((p): p is string => Boolean(p));
+      if (candidates.length === 0) return { error: "ยังไม่ได้ตั้ง SEED_SCHOOL_ADMIN_PASSWORD ใน .env" };
+      let signedIn = false;
+      for (const password of candidates) {
+        try {
+          await auth.api.signInUsername({ body: { username, password }, headers: await headers() });
+          signedIn = true;
+          break;
+        } catch {
+          // try next dev seed password
+        }
+      }
+      if (!signedIn) throw new Error("invalid");
     }
     return { ok: true };
   } catch {

@@ -20,6 +20,7 @@ export const SYSTEM_PAGES = {
   staff: { path: "/staff", labelKey: "nav.staff", icon: "staff", module: "staff" },
   staffStructure: { path: "/staff/structure", labelKey: "staff.structureTitle", icon: "directory", module: "staff" },
   studentStats: { path: "/student-stats", labelKey: "studentStats.pageTitle", icon: "stats", module: "students" },
+  academic: { path: "/academic", labelKey: "nav.academic", icon: "library", module: "academic" },
   contact: { path: "/contact", labelKey: "nav.contact", icon: "phone", module: "contact" },
 } as const satisfies Record<string, { path: string; labelKey: LabelKey; icon: IconName; module: ModuleKey | null }>;
 export type SystemPage = keyof typeof SYSTEM_PAGES;

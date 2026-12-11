@@ -28,8 +28,8 @@ export function LoginForm(props: Props) {
 
     const { error } =
       props.mode === "school"
-        ? // School comes from the URL: the user types only their local ID
-          await authClient.signIn.username({ username: `${props.schoolCode}_${id}`, password })
+        ? // School comes from the URL: the user types only their local ID (stored lowercase by schoolUsername)
+          await authClient.signIn.username({ username: `${props.schoolCode}_${id}`.toLowerCase(), password })
         : await authClient.signIn.email({ email: id, password });
 
     if (error) {

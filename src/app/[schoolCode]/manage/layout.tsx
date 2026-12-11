@@ -6,6 +6,7 @@ import { mediaUrl } from "@/core/site/urls";
 import { ROLE_LABEL } from "@/core/auth/roles";
 import { moduleManageNav, NAV_GROUPS, resolveModules, type NavGroupKey } from "@/core/site/modules";
 import { approvalInbox } from "@/core/approvals";
+import { getAcademicAccess, canManageAcademic } from "@/core/academic/access";
 import { getPendingDistrictShareCount, tenantPathSegment } from "@/core/district";
 import { SchoolLogo } from "@/components/school-logo";
 import { ViewSiteLink } from "@/components/view-site-link";
@@ -50,39 +51,70 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const isStaff = membership.role !== "STUDENT";
   const isDistrict = school.siteType === "EDUCATION_AREA";
   const isSchool = school.siteType === "SCHOOL";
+  const isOrg = school.siteType === "ORGANIZATION";
+  const isPersonal = school.siteType === "PERSONAL";
   const siteSeg = tenantPathSegment(school);
   const base = `/${siteSeg}/manage`;
   const modules = site?.modules ?? resolveModules([]);
-  const [inbox, staffProfile, pendingDistrictNews, pendingFaqs] = await Promise.all([
-    isStaff ? approvalInbox({ schoolId: school.id, code: siteSeg, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
+  const [inbox, staffProfile, pendingDistrictNews, pendingFaqs, academicAccess] = await Promise.all([
+    isStaff && !isPersonal ? approvalInbox({ schoolId: school.id, code: siteSeg, userId: session.user.id, role: membership.role, modules }) : Promise.resolve(null),
     tenantDb(school.id).staff.findUnique({ where: { userId: session.user.id }, select: { photoKey: true, position: true } }),
     isDistrict && isAdmin ? getPendingDistrictShareCount(school.id) : Promise.resolve(0),
     isStaff ? tenantDb(school.id).schoolFaq.count({ where: { status: "PENDING" } }) : Promise.resolve(0),
+    isSchool && isStaff ? getAcademicAccess(school.id) : Promise.resolve(null),
   ]);
+  const hasAcademicPerm = canManageAcademic(membership);
   const avatarUrl = staffProfile?.photoKey ? mediaUrl(school.code, staffProfile.photoKey) : session.user.image ?? null;
 
-  const siteSubtitle =
-    school.siteType === "EDUCATION_AREA"
-      ? "หลังบ้านเขตพื้นที่การศึกษา"
-      : school.siteType === "ORGANIZATION"
-        ? "หลังบ้านองค์กร"
-        : school.siteType === "PERSONAL"
-          ? "หลังบ้านเว็บไซต์ส่วนตัว"
-          : "หลังบ้านโรงเรียน";
+  const siteSubtitle = isDistrict
+    ? "หลังบ้านเขตพื้นที่การศึกษา"
+    : isOrg
+      ? "หลังบ้านองค์กร / หน่วยงาน"
+      : isPersonal
+        ? "หลังบ้านพอร์ตโฟลิโอส่วนตัว"
+        : "หลังบ้านโรงเรียน";
+
+  const adaptNavLabel = (path: string, fallback: string): string => {
+    if (isDistrict) {
+      if (path === "/news") return "ข่าวประชาสัมพันธ์เขตฯ";
+      if (path === "/orders") return "คำสั่ง / ประกาศเขตฯ";
+      if (path === "/staff") return "ทำเนียบบุคลากรเขตฯ";
+      if (path === "/hub") return "ศูนย์ข้อมูล / ITA เขตฯ";
+    } else if (isOrg) {
+      if (path === "/news") return "ข่าวและกิจกรรมองค์กร";
+      if (path === "/orders") return "ประกาศ / ระเบียบองค์กร";
+      if (path === "/media-library") return "คลังเอกสาร / ความรู้";
+      if (path === "/hub") return "ศูนย์ข้อมูล / โครงการ";
+      if (path === "/staff") return "คณะกรรมการ / ทีมงาน";
+      if (path === "/e-services") return "บริการออนไลน์ (E-Service)";
+    } else if (isPersonal) {
+      if (path === "/news") return "บทความ / ผลงานเด่น";
+      if (path === "/gallery") return "อัลบั้มภาพผลงาน";
+      if (path === "/media-library") return "คลังสื่อนวัตกรรม";
+      if (path === "/hub") return "แฟ้มสะสมงาน (วPA / รางวัล)";
+      if (path === "/orders") return "เกียรติบัตร / คำสั่งแต่งตั้ง";
+      if (path === "/e-services") return "ลิงก์โซเชียล / ช่องทางด่วน";
+    }
+    return fallback;
+  };
 
   const items: Item[] = [
     { href: base, label: "ภาพรวม", icon: "dashboard", group: "main", on: true },
     { href: `${base}/district-schools`, label: "โรงเรียนในสังกัด", icon: "globe", group: "main", on: isDistrict && isAdmin },
     { href: `${base}/district-news`, label: "ข่าวจากโรงเรียน", icon: "news", group: "main", on: isDistrict && isAdmin, badge: pendingDistrictNews || undefined },
-    { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff, badge: inbox?.total },
+    { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff && !isPersonal, badge: inbox?.total },
     ...moduleManageNav(modules, membership.role)
       .filter((n) => {
         if (!isSchool && n.group === "academic") return false;
+        if (isPersonal && n.group === "people") return false;
         if (n.path === "/orders") return isAdmin || membership.delegatedModules.includes("orders");
         if (n.path === "/e-services") return isAdmin || membership.delegatedModules.includes("eServices");
+        if (n.path === "/academic") return hasAcademicPerm && Boolean(academicAccess?.any);
+        if (n.path === "/academic/curriculum") return hasAcademicPerm && Boolean(academicAccess?.curriculum);
+        if (n.path === "/academic/timetable") return hasAcademicPerm && Boolean(academicAccess?.timetable);
         return true;
       })
-      .map((n) => ({ href: `${base}${n.path}`, label: n.label, icon: n.icon, group: n.group, on: true })),
+      .map((n) => ({ href: `${base}${n.path}`, label: adaptNavLabel(n.path, n.label), icon: n.icon, group: n.group, on: true })),
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
     { href: `${base}/blocks`, label: "บล็อกตกแต่งหน้าเว็บ", icon: "sparkles", group: "website", on: isAdmin || membership.delegatedModules.includes("blocks") },

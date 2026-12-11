@@ -5,9 +5,11 @@ import {
   grantSchoolEntitlement,
   revokeSchoolEntitlement,
   saveSchoolSubscription,
+  toggleAcademicEntitlement,
   type EntitlementState,
 } from "../entitlement-actions";
 import { ENTITLEMENT_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from "@/core/entitlements/meta";
+import { ACADEMIC_ENTITLEMENT_META, ACADEMIC_FEATURE_KEYS } from "@/core/academic/meta";
 import { MODULE_KEYS, MODULES } from "@/core/site/modules";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { btn } from "@/components/backoffice/styles";
@@ -47,9 +49,79 @@ export function SchoolEntitlementsSection({
   const [kind, setKind] = useState<"MODULE" | "MEDIA_ITEM" | "MEDIA_COLLECTION">("MEDIA_ITEM");
 
   const defaultPlanId = subscription?.planId ?? plans.find((p) => p.code === "free")?.id ?? plans[0]?.id ?? "";
+  const activeModuleSet = new Set(entitlements.filter((e) => e.kind === "MODULE").map((e) => e.targetId));
+  const hasAcademicBundle = activeModuleSet.has("academic");
 
   return (
     <div className="space-y-6">
+      {/* เปิดสิทธิ์ระบบฝ่ายบริหารวิชาการ (1 คลิก แบบเหมาชุดหรือแยกงาน) */}
+      <section className="rounded-2xl border border-blue-200 bg-blue-50/40 p-5 dark:border-blue-900/60 dark:bg-blue-950/20">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-blue-950 dark:text-blue-200">
+              สิทธิ์ใช้งานระบบฝ่ายบริหารวิชาการ (Academic Division)
+            </h2>
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              ปิดเป็นค่าเริ่มต้นสำหรับทุกโรงเรียน — แอดมินใหญ่สามารถเปิดแบบเหมาชุด (ปลดล็อกทุกงาน) หรือเปิดแยกทีละงานย่อยได้ทันที
+            </p>
+          </div>
+          <form action={toggleAcademicEntitlement}>
+            <input type="hidden" name="schoolId" value={schoolId} />
+            <input type="hidden" name="featureKey" value="academic" />
+            <input type="hidden" name="enable" value={hasAcademicBundle ? "false" : "true"} />
+            <button className={btn(hasAcademicBundle ? "danger" : "primary", "sm")}>
+              {hasAcademicBundle ? "ปิดสิทธิ์เหมาชุดวิชาการ" : "เปิดสิทธิ์วิชาการครบชุด (1 คลิก)"}
+            </button>
+          </form>
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {ACADEMIC_FEATURE_KEYS.filter((k) => k !== "academic").map((key) => {
+            const meta = ACADEMIC_ENTITLEMENT_META[key];
+            const directOn = activeModuleSet.has(key);
+            const effectiveOn = hasAcademicBundle || directOn;
+            return (
+              <div
+                key={key}
+                className="flex flex-col justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{meta.shortLabel}</span>
+                    <span
+                      className={
+                        effectiveOn
+                          ? "rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                      }
+                    >
+                      {hasAcademicBundle ? "เปิด (เหมาชุด)" : directOn ? "เปิดใช้งาน" : "ปิดอยู่"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{meta.description}</p>
+                </div>
+                {!hasAcademicBundle && (
+                  <form action={toggleAcademicEntitlement} className="pt-1">
+                    <input type="hidden" name="schoolId" value={schoolId} />
+                    <input type="hidden" name="featureKey" value={key} />
+                    <input type="hidden" name="enable" value={directOn ? "false" : "true"} />
+                    <button
+                      className={
+                        directOn
+                          ? "text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                          : "text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400"
+                      }
+                    >
+                      {directOn ? "ปิดสิทธิ์งานนี้" : "+ เปิดสิทธิ์เฉพาะงานนี้"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {/* แพ็กเกจหลัก */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-base font-semibold">แพ็กเกจและวันหมดอายุ</h2>

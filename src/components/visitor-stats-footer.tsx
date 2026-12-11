@@ -46,7 +46,7 @@ export function VisitorStatsFooter({ schoolCode, style, position, counts, texts,
   // Compact bottom bar layout when placed alongside copyright
   if (position === "bottom") {
     return (
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-white/85 sm:justify-end">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-white/85">
         {metrics.map((m) => (
           <span
             key={m.key}
@@ -67,16 +67,17 @@ export function VisitorStatsFooter({ schoolCode, style, position, counts, texts,
     );
   }
 
-  // Style 3: Minimal editorial inline bar
+  // Style 3: Minimal editorial inline bar (centered together)
   if (style === "minimal") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/15 py-3.5 text-sm text-white/90">
-        <div className="flex items-center gap-2 font-semibold text-white">
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border-y border-white/15 py-3.5 text-center text-sm text-white/90">
+        <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-white">
           <AppIcon name="stats" className="h-4 w-4 opacity-80" />
           <span>{texts.title}</span>
           <span className="text-xs font-normal opacity-65">({texts.since})</span>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+        <span className="hidden h-4 w-px bg-white/20 md:inline-block" aria-hidden />
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
           {metrics.map((m, idx) => (
             <div key={m.key} className="flex items-baseline gap-1.5">
               {idx > 0 && <span className="mr-3 hidden opacity-30 sm:inline">|</span>}
@@ -89,25 +90,25 @@ export function VisitorStatsFooter({ schoolCode, style, position, counts, texts,
     );
   }
 
-  // Style 2: 3 Luxury Mini Metric Cards
+  // Style 2: 3 Luxury Mini Metric Cards (centered compact container)
   if (style === "cards") {
     return (
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
+      <div className="mx-auto max-w-2xl space-y-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-white/80">
           <span className="inline-flex items-center gap-1.5 font-semibold text-white">
             <AppIcon name="stats" className="h-4 w-4" />
             {texts.title}
           </span>
-          <span className="opacity-70">{texts.since}</span>
+          <span className="opacity-70">({texts.since})</span>
         </div>
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           {metrics.map((m) => (
             <div
               key={m.key}
-              className="flex flex-col items-center gap-1 rounded-2xl border border-white/15 bg-white/10 px-3 py-3 text-center backdrop-blur-md transition-colors hover:bg-white/15 sm:flex-row sm:justify-between sm:px-5 sm:text-left"
+              className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/15 bg-white/10 px-3 py-3 text-center backdrop-blur-md transition-colors hover:bg-white/15 sm:flex-row sm:gap-3 sm:px-4"
             >
-              <div className="flex items-center gap-2.5">
-                <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white sm:flex">
+              <div className="flex items-center gap-2">
+                <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white sm:flex">
                   <AppIcon name={m.icon} className="h-4 w-4" />
                 </span>
                 <span className="text-xs text-white/75 sm:text-sm">{m.label}</span>
@@ -120,10 +121,10 @@ export function VisitorStatsFooter({ schoolCode, style, position, counts, texts,
     );
   }
 
-  // Style 4: Luminous Digital Counter
+  // Style 4: Luminous Digital Counter (centered together)
   if (style === "led") {
     return (
-      <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-sky-400/25 bg-gradient-to-r from-slate-950/75 via-slate-900/70 to-slate-950/75 px-5 py-3.5 shadow-[0_0_24px_-8px_rgba(56,189,248,0.45)] backdrop-blur-md sm:flex-row">
+      <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-x-6 gap-y-3 rounded-2xl border border-sky-400/25 bg-gradient-to-r from-slate-950/75 via-slate-900/70 to-slate-950/75 px-5 py-3.5 shadow-[0_0_24px_-8px_rgba(56,189,248,0.45)] backdrop-blur-md sm:flex-row">
         <div className="text-center sm:text-left">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-sky-300 uppercase">
             <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" aria-hidden />
@@ -148,9 +149,9 @@ export function VisitorStatsFooter({ schoolCode, style, position, counts, texts,
     );
   }
 
-  // Style 1 (default): Frosted Glass Pill Bar
+  // Style 1 (default): Frosted Glass Pill Bar (centered together)
   return (
-    <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/10 px-5 py-3.5 backdrop-blur-md sm:flex-row">
+    <div className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-x-6 gap-y-3 rounded-2xl border border-white/15 bg-white/10 px-5 py-3.5 backdrop-blur-md sm:flex-row">
       <div className="flex items-center gap-2.5 text-center sm:text-left">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
           <AppIcon name="stats" className="h-4 w-4" />
