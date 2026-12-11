@@ -244,6 +244,49 @@ export const BRAND_GRADIENT_PRESETS: readonly { name: string; hint: string; prim
   { name: "ชาร์โคล – ทองคำ", hint: "องค์กรหรู / พอร์ตส่วนตัว", primary: "#1e293b", secondary: "#a16207" },
 ];
 
+/** Login page left brand panel background options */
+export type LoginBgMode = "brand" | "hero" | "custom";
+export type LoginOverlayTone = "brand" | "dark" | "minimal";
+
+export const LOGIN_BG_MODES: Record<LoginBgMode, { label: string; hint: string }> = {
+  brand: { label: "กราฟิกสีแบรนด์ (ค่าเริ่มต้น)", hint: "พื้นสีประจำหน่วยงานพร้อมลวดลายกราฟิกเรียบหรู" },
+  hero: { label: "ใช้ภาพปกหน้าแรก", hint: "ดึงภาพปก (Hero) ของเว็บไซต์มาแสดงอัตโนมัติ" },
+  custom: { label: "อัปโหลดภาพเฉพาะหน้าล็อกอิน", hint: "กำหนดภาพเฉพาะสำหรับฝั่งซ้ายของหน้าเข้าสู่ระบบ" },
+};
+
+export const LOGIN_OVERLAY_TONES: Record<LoginOverlayTone, { label: string; hint: string }> = {
+  brand: { label: "ฟิล์มสีแบรนด์", hint: "ย้อมโทนสีประจำหน่วยงานทับภาพ ตัวอักษรอ่านชัด" },
+  dark: { label: "ฟิล์มเข้มโปร่งแสง", hint: "คงสีจริงของภาพพร้อมฟิล์มดำนุ่ม อ่านง่ายทุกโทนภาพ" },
+  minimal: { label: "ภาพสว่างชัด", hint: "เน้นโชว์ภาพเต็มตา ใส่เงาเข้มเฉพาะขอบบน–ล่าง" },
+};
+
+export type LoginPanelOptions = {
+  bgMode: LoginBgMode;
+  imageKey?: string;
+  overlay: LoginOverlayTone;
+};
+
+export const LOGIN_DEFAULTS: LoginPanelOptions = {
+  bgMode: "brand",
+  overlay: "dark",
+};
+
+const LOGIN_IMAGE_KEY_RE = /^branding\/hero\/[a-z0-9._-]+\.(?:webp|png|jpe?g)$/i;
+
+export function normalizeLogin(v: unknown): LoginPanelOptions {
+  const o = (v ?? {}) as Partial<Record<keyof LoginPanelOptions, unknown>>;
+  const bgMode: LoginBgMode =
+    typeof o.bgMode === "string" && o.bgMode in LOGIN_BG_MODES ? (o.bgMode as LoginBgMode) : LOGIN_DEFAULTS.bgMode;
+  const overlay: LoginOverlayTone =
+    typeof o.overlay === "string" && o.overlay in LOGIN_OVERLAY_TONES ? (o.overlay as LoginOverlayTone) : LOGIN_DEFAULTS.overlay;
+  const imageKey = typeof o.imageKey === "string" && LOGIN_IMAGE_KEY_RE.test(o.imageKey) ? o.imageKey : undefined;
+  return {
+    bgMode,
+    overlay,
+    ...(imageKey ? { imageKey } : {}),
+  };
+}
+
 /** Site header: logo + name + motto, or one picture instead of all three */
 export type HeaderBrand = "logoText" | "image";
 export type SiteLayout = {
@@ -255,6 +298,7 @@ export type SiteLayout = {
   visitorStats: VisitorStatsOptions;
   scrollProgress: ScrollProgressOptions;
   mourning: MourningOptions;
+  login: LoginPanelOptions;
   /** Optional 2nd brand colour for 2-tone gradient theme (undefined = classic single colour) */
   secondaryColor?: string;
   headerBrand: HeaderBrand;
@@ -319,6 +363,7 @@ export const LAYOUT_DEFAULTS: SiteLayout = {
   visitorStats: VISITOR_STATS_DEFAULTS,
   scrollProgress: SCROLL_PROGRESS_DEFAULTS,
   mourning: MOURNING_DEFAULTS,
+  login: LOGIN_DEFAULTS,
   headerBrand: "logoText",
 };
 
@@ -357,6 +402,7 @@ export function normalizeLayout(v: unknown): SiteLayout {
     visitorStats: normalizeVisitorStats(o.visitorStats),
     scrollProgress: normalizeScrollProgress(o.scrollProgress),
     mourning: normalizeMourning(o.mourning),
+    login: normalizeLogin(o.login),
     headerBrand: o.headerBrand === "image" ? "image" : "logoText",
   };
 }

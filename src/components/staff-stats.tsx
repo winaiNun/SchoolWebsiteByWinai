@@ -28,8 +28,10 @@ function buildSpotlight(
   const nowMs = Date.now();
   const earliestMs = Math.min(...staff.map((s) => s.createdAt.getTime()));
   const directoryStaff = staff.filter((s) => s.showInDirectory);
-  const newOnes: StaffSpotlightItem[] = [];
-  const regularOnes: StaffSpotlightItem[] = [];
+  const newWithPhoto: StaffSpotlightItem[] = [];
+  const newNoPhoto: StaffSpotlightItem[] = [];
+  const regularWithPhoto: StaffSpotlightItem[] = [];
+  const regularNoPhoto: StaffSpotlightItem[] = [];
   for (const s of directoryStaff) {
     const createdMs = s.createdAt.getTime();
     const isNew = nowMs - createdMs <= THIRTY_DAYS && createdMs - earliestMs > ONE_DAY;
@@ -42,12 +44,21 @@ function buildSpotlight(
       photo: s.photoKey ? mediaUrl(schoolCode, s.photoKey) : null,
       isNew,
     };
-    if (isNew) newOnes.push(item);
-    else regularOnes.push(item);
+    if (isNew) {
+      if (item.photo) newWithPhoto.push(item);
+      else newNoPhoto.push(item);
+    } else if (item.photo) {
+      regularWithPhoto.push(item);
+    } else {
+      regularNoPhoto.push(item);
+    }
   }
-  const offset = regularOnes.length > 1 ? Math.floor(nowMs / (60 * 1000)) % regularOnes.length : 0;
-  const rotatedRegular = [...regularOnes.slice(offset), ...regularOnes.slice(0, offset)];
-  return [...newOnes, ...rotatedRegular].slice(0, 20);
+  const rotate = (arr: StaffSpotlightItem[]) => {
+    const offset = arr.length > 1 ? Math.floor(nowMs / (60 * 1000)) % arr.length : 0;
+    return [...arr.slice(offset), ...arr.slice(0, offset)];
+  };
+  // Always prioritize staff with real portraits so bulk-imported staff without photos don't push portraits off the spotlight
+  return [...newWithPhoto, ...rotate(regularWithPhoto), ...newNoPhoto, ...rotate(regularNoPhoto)].slice(0, 20);
 }
 
 /**

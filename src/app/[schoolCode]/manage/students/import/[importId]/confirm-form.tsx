@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { MISSING_ACTIONS } from "@/core/students/dmc-import-meta";
 import { confirmDmcImport, type StudentsState } from "../../actions";
@@ -29,12 +29,49 @@ export function ConfirmImportForm({
   total: number;
 }) {
   const [state, action, pending] = useActionState<StudentsState, FormData>(confirmDmcImport.bind(null, schoolCode), {});
+  const [mode, setMode] = useState<"sync" | "stats-only">("sync");
   const others = missing.length - finalCount;
 
   return (
     <form onSubmit={submitWithoutReset(action)} className="flex flex-col gap-4">
       <input type="hidden" name="id" value={importId} />
-      {missing.length > 0 && (
+      <input type="hidden" name="mode" value={mode} />
+
+      <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="font-semibold">เลือกรูปแบบการนำเข้า DMC</h2>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setMode("sync")}
+            className={`rounded-lg border p-3 text-left text-sm transition ${
+              mode === "sync"
+                ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 dark:bg-blue-950/40"
+                : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/50"
+            }`}
+          >
+            <span className="block font-semibold">1. กระทบยอดและซิงก์ทะเบียนนักเรียน (แนะนำ)</span>
+            <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">
+              อัปเดตทะเบียนนักเรียน ห้องเรียน + เก็บยอดสารสนเทศ DMC (รักษาเลขบัตรผู้ปกครอง/ข้อมูล GPAX เดิมไว้ไม่ให้หาย)
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("stats-only")}
+            className={`rounded-lg border p-3 text-left text-sm transition ${
+              mode === "stats-only"
+                ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 dark:bg-blue-950/40"
+                : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/50"
+            }`}
+          >
+            <span className="block font-semibold">2. เก็บยอดสารสนเทศ DMC เท่านั้น (10 มิ.ย. / 10 พ.ย.)</span>
+            <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">
+              บันทึกเฉพาะตัวเลขสถิติทางการ ณ วันที่ยืนยัน โดยไม่แก้ไขห้องเรียน สถานะ หรือทะเบียนเรียนที่ครูจัดไว้แล้ว
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {mode === "sync" && missing.length > 0 && (
         <section id="missing" className="rounded-xl border border-orange-200 bg-white p-4 dark:border-orange-900 dark:bg-zinc-900">
           <h2 className="font-semibold">นักเรียนที่ไม่มีชื่อในไฟล์นี้ ({missing.length})</h2>
           <p className="mb-3 text-sm text-zinc-500">ระบบไม่เปลี่ยนสถานะเองอัตโนมัติ — เลือกว่าจะบันทึกอย่างไร (แก้รายคนภายหลังได้ที่หน้านักเรียน)</p>

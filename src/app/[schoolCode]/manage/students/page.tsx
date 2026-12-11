@@ -85,6 +85,28 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   // every word must match somewhere: "สมชาย ใจ" → first name AND last name
   const words = q.split(/\s+/).filter(Boolean).slice(0, 4);
 
+  const gpaxTargets = isAdmin
+    ? await tdb.studentEnrollment.findMany({
+        where: { yearId: year.id, classroom: { grade: { in: ["M3", "M6"] } }, student: { status: "ACTIVE" } },
+        select: {
+          classroom: { select: { grade: true } },
+          student: {
+            select: {
+              person: { select: { nationalIdHash: true, firstNameEn: true, lastNameEn: true } },
+              contacts: { where: { role: { in: ["FATHER", "MOTHER"] } }, select: { role: true, nationalIdHash: true } },
+            },
+          },
+        },
+      })
+    : [];
+  const gpaxReady = gpaxTargets.filter((x) => {
+    const p = x.student.person;
+    const fId = x.student.contacts.some((c) => c.role === "FATHER" && c.nationalIdHash);
+    const mId = x.student.contacts.some((c) => c.role === "MOTHER" && c.nationalIdHash);
+    return Boolean(p.nationalIdHash && p.firstNameEn && p.lastNameEn && fId && mId);
+  }).length;
+  const gpaxPct = gpaxTargets.length > 0 ? Math.round((gpaxReady / gpaxTargets.length) * 100) : 0;
+
   const rows = await tdb.studentEnrollment.findMany({
     where: {
       yearId: year.id,
@@ -166,6 +188,22 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
           ✓ นำเข้าเรียบร้อย — หน้าเว็บส่วน “สารสนเทศนักเรียน” อัปเดตแล้ว
         </p>
+      )}
+
+      {isAdmin && gpaxTargets.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 text-sm dark:border-indigo-900/60 dark:bg-indigo-950/30">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-indigo-950 dark:text-indigo-200">ความพร้อมข้อมูลส่ง GPAX (ม.3 / ม.6):</span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold tabular-nums text-indigo-800 shadow-sm dark:bg-indigo-900/60 dark:text-indigo-200">
+              ครบ {fmt.format(gpaxReady)} / {fmt.format(gpaxTargets.length)} คน ({gpaxPct}%)
+            </span>
+            {gpaxReady < gpaxTargets.length && (
+              <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                คลิกชื่อนักเรียนเพื่อเติมเลขบัตร 13 หลักบิดา–มารดา และชื่อ–สกุลภาษาอังกฤษ (ตรวจสอบสูตร Mod 11 + กันซ้ำอัตโนมัติ)
+              </span>
+            )}
+          </div>
+        </div>
       )}
 
       <StudentFilters

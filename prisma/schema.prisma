@@ -119,6 +119,12 @@ model School {
   timetableSlots     TimetableSlot[]
   academicRooms      AcademicRoom[]
   teacherUnavailabilities TeacherUnavailability[]
+  studentProfileRequests  StudentProfileRequest[]
+  courseEnrollments       CourseEnrollment[]
+  attendanceRecords       AttendanceRecord[]
+  scoreRatioRequests      ScoreRatioRequest[]
+  gradingWindows          GradingWindow[]
+  gradingOverrides        GradingOverride[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -788,6 +794,9 @@ model AcademicYear {
   terms       Term[]
   courseOfferings CourseOffering[]
   timetableSlots  TimetableSlot[]
+  courseEnrollments CourseEnrollment[]
+  gradingWindows    GradingWindow[]
+  gradingOverrides  GradingOverride[]
 
   @@unique([schoolId, year])
   @@map("academic_years")
@@ -825,6 +834,10 @@ model Person {
   prefix      String?
   firstName   String    @map("first_name")
   lastName    String    @map("last_name")
+  firstNameEn String?   @map("first_name_en")
+  lastNameEn  String?   @map("last_name_en")
+  phone       String?
+  email       String?
   gender      Gender?
   birthDate   DateTime? @map("birth_date") @db.Date
   nationality String?
@@ -875,6 +888,8 @@ model Student {
   status      StudentStatus @default(ACTIVE)
   /// ด้อยโอกาส flags from the latest import, e.g. ["เด็กยากจน"]
   disadvantages String[]    @default([])
+  previousSchool    String?   @map("previous_school")
+  profileVerifiedAt DateTime? @map("profile_verified_at")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
 
@@ -884,6 +899,9 @@ model Student {
   events      StudentEvent[]
   contacts    StudentContact[]
   snapshots   StudentSnapshot[]
+  profileRequests   StudentProfileRequest[]
+  courseEnrollments CourseEnrollment[]
+  attendanceRecords AttendanceRecord[]
 
   @@unique([schoolId, studentCode])
   @@index([schoolId, status])
@@ -958,16 +976,21 @@ enum ContactRole {
 }
 
 model StudentContact {
-  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId   String      @map("school_id") @db.Uuid
-  studentId  String      @map("student_id") @db.Uuid
-  role       ContactRole
-  firstName  String?     @map("first_name")
-  lastName   String?     @map("last_name")
-  occupation String?
+  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String      @map("school_id") @db.Uuid
+  studentId       String      @map("student_id") @db.Uuid
+  role            ContactRole
+  prefix          String?
+  firstName       String?     @map("first_name")
+  lastName        String?     @map("last_name")
+  occupation      String?
   /// guardian's relation to the student (มารดา, ยาย, …)
-  relation   String?
-  phone      String?
+  relation        String?
+  phone           String?
+  /// AES-256-GCM encrypted 13-digit Thai National ID (required for OBEC GPAX / ปพ.1 export)
+  nationalIdEnc   String?     @map("national_id_enc")
+  nationalIdHash  String?     @map("national_id_hash") @db.VarChar(64)
+  nationalIdLast4 String?     @map("national_id_last4") @db.VarChar(4)
 
   school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -975,6 +998,28 @@ model StudentContact {
   @@unique([studentId, role])
   @@index([schoolId])
   @@map("student_contacts")
+}
+
+/// Student/guardian self-edit profile request awaiting teacher/registrar approval. RLS-protected.
+model StudentProfileRequest {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String    @map("school_id") @db.Uuid
+  studentId         String    @map("student_id") @db.Uuid
+  requestedByUserId String?   @map("requested_by_user_id")
+  /// PENDING | APPROVED | REJECTED
+  status            String    @default("PENDING") @db.VarChar(16)
+  payload           Json
+  note              String?   @db.VarChar(300)
+  reviewedByUserId  String?   @map("reviewed_by_user_id")
+  reviewedAt        DateTime? @map("reviewed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status, createdAt])
+  @@index([studentId])
+  @@map("student_profile_requests")
 }
 
 enum DmcImportStatus {
@@ -1963,6 +2008,8 @@ model CourseOffering {
   /// Optional dynamic room pool for Auto-Scheduler: "GROUP:MATH" | "BUILDING:อาคาร 1" | "ANY"
   roomPool       String?  @map("room_pool") @db.VarChar(64)
   periodsPerWeek Int      @default(1) @map("periods_per_week")
+  /// Per-offering scoring structure JSON: { collectMax, midtermMax, finalMax, units: [{ id, name, maxScore, indicator? }] }
+  scoringConfig  Json?    @map("scoring_config")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -1974,6 +2021,9 @@ model CourseOffering {
   teacher   Staff?          @relation(fields: [teacherId], references: [id], onDelete: SetNull)
   room      AcademicRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
   slots     TimetableSlot[]
+  courseEnrollments  CourseEnrollment[]
+  attendanceRecords  AttendanceRecord[]
+  scoreRatioRequests ScoreRatioRequest[]
 
   @@unique([yearId, termNumber, classroomId, subjectId])
   @@index([schoolId, yearId, termNumber])
@@ -2108,4 +2158,145 @@ model TeacherUnavailability {
 
   @@index([schoolId, staffId, dayOfWeek])
   @@map("academic_teacher_unavailabilities")
+}
+
+/// Phase 6.2: Student registration & gradebook (ปพ.5) per course offering. RLS-protected.
+model CourseEnrollment {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  yearId       String   @map("year_id") @db.Uuid
+  termNumber   Int      @default(1) @map("term_number")
+  offeringId   String   @map("offering_id") @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  /// ENROLLED | DROPPED | COMPLETED
+  status       String   @default("ENROLLED") @db.VarChar(16)
+  /// Per-unit scores JSON: { [unitId]: number | null } — sum syncs into scoreCollect
+  unitScores   Json?    @map("unit_scores")
+  scoreCollect Decimal? @map("score_collect") @db.Decimal(5, 2)
+  scoreMidterm Decimal? @map("score_midterm") @db.Decimal(5, 2)
+  scoreFinal   Decimal? @map("score_final") @db.Decimal(5, 2)
+  scoreTotal   Decimal? @map("score_total") @db.Decimal(5, 2)
+  /// OBEC grade: "4" | "3.5" | "3" | "2.5" | "2" | "1.5" | "1" | "0" | "ร" | "มส" | "ผ" | "มผ"
+  grade         String?   @db.VarChar(8)
+  gradePoint    Decimal?  @map("grade_point") @db.Decimal(3, 2)
+  /// Remedial / Re-exam tracking (preserves original 0 / ร / มส per OBEC regulations)
+  originalGrade String?   @map("original_grade") @db.VarChar(8)
+  remedialScore Decimal?  @map("remedial_score") @db.Decimal(5, 2)
+  remedialGrade String?   @map("remedial_grade") @db.VarChar(8)
+  remedialRound Int       @default(0) @map("remedial_round")
+  remedialNote  String?   @map("remedial_note") @db.VarChar(160)
+  remedialAt    DateTime? @map("remedial_at")
+  locked        Boolean   @default(false)
+  note         String?  @db.VarChar(120)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year     AcademicYear   @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  offering CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  student  Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([offeringId, studentId])
+  @@index([schoolId, yearId, termNumber, studentId])
+  @@index([schoolId, offeringId])
+  @@map("academic_course_enrollments")
+}
+
+/// Phase 6.2: Per-course daily/period student attendance (ปพ.5). RLS-protected.
+model AttendanceRecord {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  offeringId   String   @map("offering_id") @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  date         DateTime @db.Date
+  periodNo     Int      @default(0) @map("period_no")
+  /// PRESENT | LATE | ABSENT | SICK | LEAVE
+  status       String   @default("PRESENT") @db.VarChar(16)
+  note         String?  @db.VarChar(120)
+  recordedById String?  @map("recorded_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  offering CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  student  Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([offeringId, studentId, date, periodNo])
+  @@index([schoolId, offeringId, date])
+  @@index([schoolId, studentId])
+  @@map("academic_attendance_records")
+}
+
+/// Teacher request to Measurement/Registrar to change Midterm/Final scoring ratio (sum must equal 100). RLS-protected.
+model ScoreRatioRequest {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String    @map("school_id") @db.Uuid
+  offeringId        String    @map("offering_id") @db.Uuid
+  requestedByUserId String?   @map("requested_by_user_id")
+  collectMax        Int       @map("collect_max")
+  midtermMax        Int       @map("midterm_max")
+  finalMax          Int       @map("final_max")
+  reason            String?   @db.VarChar(300)
+  /// PENDING | APPROVED | REJECTED
+  status            String    @default("PENDING") @db.VarChar(16)
+  reviewedByUserId  String?   @map("reviewed_by_user_id")
+  reviewedAt        DateTime? @map("reviewed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  offering CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status, createdAt])
+  @@index([offeringId])
+  @@map("academic_score_ratio_requests")
+}
+
+/// Global school-wide open/close grading windows per academic year + term. RLS-protected.
+model GradingWindow {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  yearId       String   @map("year_id") @db.Uuid
+  termNumber   Int      @default(1) @map("term_number")
+  collectOpen  Boolean  @default(true) @map("collect_open")
+  midtermOpen  Boolean  @default(false) @map("midterm_open")
+  finalOpen    Boolean  @default(false) @map("final_open")
+  remedialOpen Boolean  @default(false) @map("remedial_open")
+  updatedById  String?  @map("updated_by_id")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+
+  @@unique([yearId, termNumber])
+  @@index([schoolId, yearId, termNumber])
+  @@map("academic_grading_windows")
+}
+
+/// Per-teacher or per-offering open/close override (avoids unlocking the whole school like SGS). RLS-protected.
+model GradingOverride {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  yearId       String    @map("year_id") @db.Uuid
+  termNumber   Int       @default(1) @map("term_number")
+  /// Target teacher (Staff.id) — applies to all their offerings in this term unless offeringId is set
+  staffId      String?   @map("staff_id") @db.Uuid
+  /// Optional specific CourseOffering.id for single-room override
+  offeringId   String?   @map("offering_id") @db.Uuid
+  /// Tri-state per section: null = inherit global, true = force open, false = force lock
+  collectOpen  Boolean?  @map("collect_open")
+  midtermOpen  Boolean?  @map("midterm_open")
+  finalOpen    Boolean?  @map("final_open")
+  remedialOpen Boolean?  @map("remedial_open")
+  expiresAt    DateTime? @map("expires_at")
+  note         String?   @db.VarChar(200)
+  createdById  String?   @map("created_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, yearId, termNumber, staffId])
+  @@index([schoolId, yearId, termNumber, offeringId])
+  @@map("academic_grading_overrides")
 }

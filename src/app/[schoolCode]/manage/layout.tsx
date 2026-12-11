@@ -112,9 +112,21 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
         if (n.path === "/academic") return hasAcademicPerm && Boolean(academicAccess?.any);
         if (n.path === "/academic/curriculum") return hasAcademicPerm && Boolean(academicAccess?.curriculum);
         if (n.path === "/academic/timetable") return hasAcademicPerm && Boolean(academicAccess?.timetable);
+        if (n.path === "/academic/gradebook")
+          return (
+            Boolean(academicAccess?.registry || academicAccess?.attendance || academicAccess?.grading) &&
+            (hasAcademicPerm || isStaff)
+          );
+        if (n.path === "/academic/measurement") return hasAcademicPerm && Boolean(academicAccess?.grading || academicAccess?.any);
         return true;
       })
-      .map((n) => ({ href: `${base}${n.path}`, label: adaptNavLabel(n.path, n.label), icon: n.icon, group: n.group, on: true })),
+      .map((n) => ({
+        href: `${base}${n.path}`,
+        label: !hasAcademicPerm && n.path === "/academic/gradebook" ? "เช็คชื่อ · ปพ.5" : adaptNavLabel(n.path, n.label),
+        icon: n.icon,
+        group: n.group,
+        on: true,
+      })),
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
     { href: `${base}/blocks`, label: "บล็อกตกแต่งหน้าเว็บ", icon: "sparkles", group: "website", on: isAdmin || membership.delegatedModules.includes("blocks") },

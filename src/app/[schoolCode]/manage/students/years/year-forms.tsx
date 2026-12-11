@@ -94,3 +94,53 @@ export function NewYearForm({
     </form>
   );
 }
+
+export function ManualYearForm({
+  action,
+  suggestedYear,
+  hasCurrentRooms,
+}: {
+  action: (p: StudentsState, f: FormData) => Promise<StudentsState>;
+  suggestedYear: number;
+  hasCurrentRooms: boolean;
+}) {
+  const [state, run, pending] = useActionState(action, {});
+  return (
+    <form onSubmit={submitWithoutReset(run)} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">ปีการศึกษา (พ.ศ.)</span>
+          <input
+            name="year"
+            type="number"
+            min={2540}
+            max={2650}
+            defaultValue={suggestedYear}
+            required
+            className="w-36 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-900"
+          />
+        </label>
+        <button
+          disabled={pending}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+        >
+          <AppIcon name="add" className="h-4 w-4" /> {pending ? "กำลังสร้าง…" : "เพิ่มปีการศึกษา"}
+        </button>
+      </div>
+      <div className="flex flex-col gap-1.5 text-sm text-zinc-700 dark:text-zinc-300">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="makeCurrent" className="h-4 w-4" />
+          <span>ตั้งเป็นปีการศึกษาปัจจุบันทันที (ไม่ติ๊ก = สร้างไว้เตรียมงานล่วงหน้า)</span>
+        </label>
+        {hasCurrentRooms && (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="copyClassrooms" defaultChecked className="h-4 w-4" />
+            <span>คัดลอกโครงสร้างห้องเรียนจากปีปัจจุบัน (ไว้เปิดรายวิชาและจัดตารางสอนล่วงหน้าก่อนรับนักเรียนใหม่)</span>
+          </label>
+        )}
+      </div>
+      {state.ok && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">✓ {state.ok}</p>}
+      {state.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.error}</p>}
+    </form>
+  );
+}

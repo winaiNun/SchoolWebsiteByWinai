@@ -57,8 +57,11 @@ export const isFieldGroup = (v: string): v is FieldGroup => v in FIELD_GROUPS;
  */
 export const SELF_EDIT_FIELDS = {
   photo: { label: "รูปนักเรียน", dmc: false },
+  englishName: { label: "ชื่อ–สกุลภาษาอังกฤษ (สำหรับ ปพ.1 / GPAX)", dmc: false },
+  contactPhone: { label: "เบอร์โทรศัพท์ / อีเมลนักเรียน", dmc: false },
   address: { label: "ที่อยู่ปัจจุบัน", dmc: true },
-  contacts: { label: "ผู้ปกครอง บิดา มารดา (ชื่อ อาชีพ)", dmc: true },
+  contacts: { label: "ผู้ปกครอง บิดา มารดา (ชื่อ อาชีพ เบอร์โทร)", dmc: true },
+  parentNationalId: { label: "เลขบัตรประชาชน 13 หลัก บิดา–มารดา–ผู้ปกครอง (ส่ง GPAX)", dmc: false },
   religion: { label: "ศาสนา", dmc: true },
   bloodGroup: { label: "กลุ่มเลือด", dmc: true },
 } as const;

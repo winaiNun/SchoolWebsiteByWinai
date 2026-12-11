@@ -5,7 +5,7 @@ import { refreshSite } from "@/core/tenant/cache";
 import { tenantDb } from "@/core/tenant/db";
 import { HEX_COLOR, isTheme } from "@/core/site/themes";
 import { isFont } from "@/core/site/fonts-meta";
-import { normalizeHero, normalizeLayout, normalizeMourning, normalizeScrollProgress, normalizeVisitorStats } from "@/core/site/layout";
+import { normalizeHero, normalizeLayout, normalizeLogin, normalizeMourning, normalizeScrollProgress, normalizeVisitorStats } from "@/core/site/layout";
 import { VIDEO_KEY } from "@/core/media/video";
 import { normalizePageSections, referencedBlockIds, referencedSlideshowIds, sectionBgKeys } from "@/core/site/sections";
 import { normalizeFooterLinks } from "@/core/site/footer-links";
@@ -127,6 +127,21 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
   } catch {
     mourningOptions = normalizeMourning({});
   }
+  let loginOptions;
+  try {
+    loginOptions = normalizeLogin(JSON.parse(String(form.get("loginOptions") ?? "{}")));
+  } catch {
+    loginOptions = normalizeLogin({});
+  }
+  const oldLoginKey = current ? normalizeLayout(current.layout).login.imageKey : undefined;
+  if (loginOptions.imageKey && loginOptions.imageKey !== oldLoginKey && loginOptions.imageKey !== current?.heroImageKey) {
+    if (!MEDIA_KEY.test(loginOptions.imageKey) || !loginOptions.imageKey.startsWith("branding/hero/")) {
+      return { error: "ภาพหน้าเข้าสู่ระบบไม่ถูกต้อง" };
+    }
+    if (!(await objectExists(schoolKeyPrefix(school.id) + loginOptions.imageKey))) {
+      return { error: "ไม่พบไฟล์ภาพหน้าเข้าสู่ระบบ กรุณาอัปโหลดใหม่" };
+    }
+  }
   let footerLinks;
   try {
     footerLinks = normalizeFooterLinks(JSON.parse(String(form.get("footerLinks") ?? "[]")));
@@ -156,6 +171,7 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       visitorStats: visitorStatsOptions,
       scrollProgress: scrollProgressOptions,
       mourning: mourningOptions,
+      login: loginOptions,
       secondaryColor: String(form.get("secondaryColor") ?? "").trim() || undefined,
       headerBrand: String(form.get("headerBrand") ?? "logoText"),
       headerBg: barBgs.headerBg,
@@ -174,7 +190,12 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
     if (current?.[k] && current[k] !== headerKeys[k]) await deleteSchoolFile(school.id, current[k]);
   }
   if (current?.heroVideoKey && current.heroVideoKey !== heroVideoKey) await deleteSchoolFile(school.id, current.heroVideoKey);
-  if (current?.heroImageKey && current.heroImageKey !== heroImageKey) await deleteSchoolFile(school.id, current.heroImageKey);
+  if (current?.heroImageKey && current.heroImageKey !== heroImageKey && current.heroImageKey !== loginOptions.imageKey) {
+    await deleteSchoolFile(school.id, current.heroImageKey);
+  }
+  if (oldLoginKey && oldLoginKey !== loginOptions.imageKey && oldLoginKey !== heroImageKey) {
+    await deleteSchoolFile(school.id, oldLoginKey);
+  }
   for (const k of oldBgKeys.filter((k) => !bgKeys.includes(k))) await deleteSchoolFile(school.id, k);
 
   await refreshSite(schoolCode);

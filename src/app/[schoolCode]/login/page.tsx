@@ -29,6 +29,14 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
   if (!site) notFound();
   const { school, settings } = site;
   const brand = settings.primaryColor;
+  const secondary = settings.layout.secondaryColor;
+  const loginCfg = settings.layout.login;
+  const loginBgKey =
+    loginCfg.bgMode === "custom"
+      ? loginCfg.imageKey ?? null
+      : loginCfg.bgMode === "hero"
+        ? settings.heroImageKey
+        : null;
   const home = `/${tenantPathSegment(school)}`;
   const isDistrict = school.siteType === "EDUCATION_AREA";
   const isOrg = school.siteType === "ORGANIZATION";
@@ -54,13 +62,50 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
       style={{ "--brand": brand, "--brand-fg": contrastText(brand) } as React.CSSProperties}
     >
       {/* Brand panel (top banner on phones, left half on desktop) */}
-      <section className="relative overflow-hidden bg-[var(--brand)] px-6 py-8 text-[var(--brand-fg)] lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-black/10" />
+      <section
+        className={`relative overflow-hidden px-6 py-8 lg:flex lg:flex-col lg:justify-between lg:p-12 ${
+          loginBgKey ? "bg-zinc-900 text-white" : "bg-[var(--brand)] text-[var(--brand-fg)]"
+        }`}
+        style={
+          !loginBgKey && secondary
+            ? { background: `linear-gradient(135deg, ${brand}, ${secondary})` }
+            : undefined
+        }
+      >
+        {loginBgKey ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- tenant login background image */}
+            <img
+              src={mediaUrl(school.code, loginBgKey)}
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            {loginCfg.overlay === "brand" && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background: `linear-gradient(150deg, color-mix(in srgb, ${brand} 78%, #000) 0%, color-mix(in srgb, ${brand} 45%, transparent) 55%, color-mix(in srgb, ${brand} 84%, #000) 100%)`,
+                }}
+              />
+            )}
+            {loginCfg.overlay === "dark" && (
+              <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/60 via-black/35 to-black/75" />
+            )}
+            {loginCfg.overlay === "minimal" && (
+              <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65" />
+            )}
+          </>
+        ) : (
+          <>
+            <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-black/10" />
+          </>
+        )}
         <Link href={home} className="relative inline-flex w-fit items-center gap-1.5 self-start rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium backdrop-blur hover:bg-white/25">
           <AppIcon name="back" className="h-4 w-4" /> กลับหน้าหลัก
         </Link>
-        <div className="relative mt-6 flex items-center gap-4 lg:mt-0 lg:flex-col lg:items-start lg:gap-6">
+        <div className={`relative mt-6 flex items-center gap-4 lg:mt-0 lg:flex-col lg:items-start lg:gap-6 ${loginBgKey ? "drop-shadow-sm" : ""}`}>
           {settings.logoKey ? (
             // eslint-disable-next-line @next/next/no-img-element -- our own resized logo
             <img src={mediaUrl(school.code, settings.logoKey)} alt="" className="h-16 w-16 rounded-2xl bg-white/90 object-contain p-1.5 shadow-lg lg:h-24 lg:w-24" />
@@ -70,12 +115,12 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-sm opacity-80">{systemTitle}</p>
+            <p className="text-sm opacity-90">{systemTitle}</p>
             <h1 className="text-2xl font-bold leading-tight lg:text-4xl">{school.name}</h1>
             {settings.motto && <p className="mt-2 hidden text-base opacity-90 lg:block">“{settings.motto}”</p>}
           </div>
         </div>
-        <ul className="relative mt-10 hidden gap-3 text-sm opacity-90 lg:grid">
+        <ul className={`relative mt-10 hidden gap-3 text-sm opacity-90 lg:grid ${loginBgKey ? "drop-shadow-sm" : ""}`}>
           <li className="flex items-center gap-2"><AppIcon name="news" className="h-4 w-4" /> {isPersonal ? "เขียนบทความและเผยแพร่ผลงาน" : "เขียนและเผยแพร่ข่าวประชาสัมพันธ์"}</li>
           <li className="flex items-center gap-2"><AppIcon name="settings" className="h-4 w-4" /> ปรับแต่งหน้าตา ธีม และโมดูลได้เอง</li>
           <li className="flex items-center gap-2"><AppIcon name="transparency" className="h-4 w-4" /> ข้อมูลปลอดภัย แยกฐานข้อมูลเฉพาะหน่วยงาน</li>

@@ -150,6 +150,8 @@ export const MODULES = {
       { path: "/academic", label: "ภาพรวมวิชาการ", icon: "library", group: "academic", roles: STAFF_ROLES },
       { path: "/academic/curriculum", label: "งานหลักสูตร/รายวิชา", icon: "document", group: "academic", roles: STAFF_ROLES },
       { path: "/academic/timetable", label: "ตารางเรียน–ตารางสอน", icon: "calendar", group: "academic", roles: STAFF_ROLES },
+      { path: "/academic/gradebook", label: "ลงทะเบียน·เช็คชื่อ·ปพ.5", icon: "approved", group: "academic", roles: STAFF_ROLES },
+      { path: "/academic/measurement", label: "ศูนย์งานวัดผล·ติดตามคะแนน", icon: "transparency", group: "academic", roles: STAFF_ROLES },
     ],
     labelGroups: ["academic"],
     tables: [

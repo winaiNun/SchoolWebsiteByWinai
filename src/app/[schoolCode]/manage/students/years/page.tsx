@@ -9,8 +9,8 @@ import { planNewYear } from "@/core/years/new-year";
 import { TERM_NAME, currentTerm, defaultTerms } from "@/core/years/terms";
 import { AppIcon } from "@/components/icons/registry";
 import { ConfirmButton } from "@/components/confirm-button";
-import { cancelNewYear, runNewYear, saveTerms, setCurrentYear } from "../actions";
-import { NewYearForm, TermsForm } from "./year-forms";
+import { cancelNewYear, createManualAcademicYear, deleteAcademicYear, runNewYear, saveTerms, setCurrentYear } from "../actions";
+import { ManualYearForm, NewYearForm, TermsForm } from "./year-forms";
 import { PageHeader } from "@/components/backoffice/page-header";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -31,7 +31,18 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/students/year
   const [years, plan] = await Promise.all([
     tdb.academicYear.findMany({
       orderBy: { year: "desc" },
-      include: { terms: { orderBy: { number: "asc" } }, _count: { select: { enrollments: true, classrooms: true, imports: { where: { status: "CONFIRMED" } } } } },
+      include: {
+        terms: { orderBy: { number: "asc" } },
+        _count: {
+          select: {
+            enrollments: true,
+            classrooms: true,
+            imports: { where: { status: "CONFIRMED" } },
+            timetableSlots: true,
+            courseEnrollments: true,
+          },
+        },
+      },
     }),
     planNewYear(school.id),
   ]);
@@ -92,6 +103,22 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/students/year
         </section>
       )}
 
+      <section className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <AppIcon name="calendar" className="h-5 w-5 text-zinc-700 dark:text-zinc-300" /> เพิ่มปีการศึกษาเอง (ไม่ต้องรอไฟล์ DMC)
+          </h2>
+          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+            สร้างปีการศึกษาใหม่พร้อมภาคเรียนที่ 1–2 ล่วงหน้า เพื่อเตรียมหลักสูตร จัดตารางสอน หรือรับนักเรียนใหม่ระดับเริ่มต้น (อ.2 / ป.1 / ม.1 / ม.4)
+          </p>
+        </div>
+        <ManualYearForm
+          action={createManualAcademicYear.bind(null, schoolCode)}
+          suggestedYear={years.length > 0 ? Math.max(...years.map((y) => y.year)) + 1 : new Date().getFullYear() + 543}
+          hasCurrentRooms={Boolean(cur && cur._count.classrooms > 0)}
+        />
+      </section>
+
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">ปีการศึกษาทั้งหมด</h2>
         {years.length === 0 && <p className="rounded-xl border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-700">ยังไม่มีปีการศึกษา — นำเข้า DMC ครั้งแรกแล้วปีจะถูกสร้างให้</p>}
@@ -134,6 +161,24 @@ async function Content({ params }: PageProps<"/[schoolCode]/manage/students/year
                       </ConfirmButton>
                     </form>
                   )}
+                  {!fromWizard &&
+                    y._count.enrollments === 0 &&
+                    y._count.imports === 0 &&
+                    y._count.timetableSlots === 0 &&
+                    y._count.courseEnrollments === 0 && (
+                      <form action={deleteAcademicYear.bind(null, schoolCode)}>
+                        <input type="hidden" name="id" value={y.id} />
+                        <ConfirmButton
+                          message={`ลบปีการศึกษา ${y.year}?`}
+                          detail="ปีการศึกษานี้ยังไม่มีนักเรียน ข้อมูล DMC หรือตารางสอน — ภาคเรียนและห้องเรียนเปล่าในปีนี้จะถูกลบออกทั้งหมด"
+                          confirmText="ลบปีการศึกษา"
+                          icon="delete"
+                          className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+                        >
+                          ลบปีการศึกษา
+                        </ConfirmButton>
+                      </form>
+                    )}
                 </div>
               </div>
             </details>

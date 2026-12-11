@@ -86,9 +86,19 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/aca
         title="ฝ่ายบริหารวิชาการ"
         description="ศูนย์ควบคุมงานหลักสูตร ตารางเรียน–ตารางสอน และสิทธิ์การใช้งานฝ่ายวิชาการของโรงเรียน"
         actions={
-          <Link href={`/${seg}/academic`} target="_blank" className={btn("secondary", "sm")}>
-            <AppIcon name="globe" className="h-4 w-4" /> ดูหน้าวิชาการบนเว็บไซต์
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={`${base}/academic/measurement`} className={btn("primary", "sm")}>
+              <AppIcon name="approved" className="h-4 w-4" /> ศูนย์งานวัดผล & ติดตามคะแนน
+            </Link>
+            {isAdmin && (
+              <Link href={`${base}/students/years`} className={btn("secondary", "sm")}>
+                <AppIcon name="calendar" className="h-4 w-4" /> จัดการปีการศึกษา / ภาคเรียน
+              </Link>
+            )}
+            <Link href={`/${seg}/academic`} target="_blank" className={btn("secondary", "sm")}>
+              <AppIcon name="globe" className="h-4 w-4" /> ดูหน้าวิชาการบนเว็บไซต์
+            </Link>
+          </div>
         }
       />
 
@@ -147,7 +157,11 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/aca
                 ? `${base}/academic/curriculum`
                 : key === "academic_timetable"
                   ? `${base}/academic/timetable`
-                  : null;
+                  : key === "academic_registry"
+                    ? `${base}/academic/gradebook`
+                    : key === "academic_attendance"
+                      ? `${base}/academic/gradebook?tab=attendance`
+                      : `${base}/academic/gradebook?tab=grades`;
             return (
               <div
                 key={key}

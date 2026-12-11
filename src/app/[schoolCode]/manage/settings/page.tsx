@@ -58,6 +58,7 @@ async function Settings({ params }: { params: PageProps<"/[schoolCode]/manage/se
           heroVideo: heroVideoKey ? { key: heroVideoKey, url: mediaUrl(schoolCode, heroVideoKey) } : null,
           headerImage: headerImageKey ? { key: headerImageKey, url: mediaUrl(schoolCode, headerImageKey) } : null,
           headerImageDark: headerImageDarkKey ? { key: headerImageDarkKey, url: mediaUrl(schoolCode, headerImageDarkKey) } : null,
+          loginImage: rest.layout.login.imageKey ? { key: rest.layout.login.imageKey, url: mediaUrl(schoolCode, rest.layout.login.imageKey) } : null,
         }} />
     </div>
   );

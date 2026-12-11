@@ -121,6 +121,8 @@ type ConfirmInput = {
   round: number;
   dataDate: Date;
   rows: DmcRow[];
+  /** "sync" = update registry + snapshot; "stats-only" = record official DMC snapshot/totals only without touching classrooms or enrollments */
+  mode?: "sync" | "stats-only";
   /** action for missing students who finished a final grade last year, and for everyone else */
   missingFinal: MissingAction;
   missingOther: MissingAction;
@@ -130,6 +132,7 @@ type ConfirmInput = {
 /** Apply a draft import in one transaction. Returns the counts that were written. */
 export async function confirmImport(input: ConfirmInput) {
   const { schoolId, importId, userId, year, dataDate, rows } = input;
+  const mode = input.mode ?? "sync";
   const { planned, missing, counts } = await classify(schoolId, rows, year);
 
   return tenantTx(
@@ -138,6 +141,64 @@ export async function confirmImport(input: ConfirmInput) {
       // what this confirm changes, so the latest import can be undone (undoImport)
       const prevYear = await tx.academicYear.findUnique({ where: { schoolId_year: { schoolId, year } }, select: { id: true } });
       const prevCurrent = await tx.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+
+      // Stats-only mode: record official DMC census snapshot (10 มิ.ย. / 10 พ.ย.) without modifying classrooms, enrollments, or verified profiles
+      if (mode === "stats-only") {
+        const ay = await tx.academicYear.upsert({ where: { schoolId_year: { schoolId, year } }, create: { schoolId, year, isCurrent: !prevCurrent }, update: {}, select: { id: true } });
+        const matched = planned.filter((p) => p.studentId);
+        if (matched.length > 0) {
+          await tx.studentSnapshot.createMany({
+            data: matched.map((p) => ({
+              schoolId,
+              importId,
+              studentId: p.studentId!,
+              grade: p.row.grade,
+              room: p.row.room,
+              gender: p.row.gender,
+              ageYears: p.row.age,
+              weightKg: p.row.weight,
+              heightCm: p.row.height,
+              disadvantaged: p.row.disadvantages.length > 0,
+              subdistrict: p.row.subdistrict,
+              district: p.row.district,
+            })),
+            skipDuplicates: true,
+          });
+        }
+        const byGrade: Record<string, { total: number; male: number; female: number }> = {};
+        for (const r of rows) {
+          const g = (byGrade[r.grade] ??= { total: 0, male: 0, female: 0 });
+          g.total++;
+          if (r.gender === "MALE") g.male++;
+          else if (r.gender === "FEMALE") g.female++;
+        }
+        const summary = {
+          ...counts,
+          mode: "stats-only",
+          total: rows.length,
+          snapshotted: matched.length,
+          missing: missing.length,
+          missingClosed: 0,
+          byGrade,
+        };
+        const dmcCodeSet = input.fileSchoolCode ? (await tx.school.updateMany({ where: { id: schoolId, dmcCode: null }, data: { dmcCode: input.fileSchoolCode } })).count > 0 : false;
+        const undo: UndoData = {
+          yearCreated: prevYear ? null : ay.id,
+          prevCurrentId: prevCurrent?.id ?? null,
+          roomsCreated: [],
+          peopleCreated: [],
+          before: { people: [], students: [], contacts: [] },
+          enrollCreated: [],
+          enrollUpdated: [],
+          closed: [],
+          dmcCodeSet,
+        };
+        await tx.dmcImport.updateMany({ where: { id: { not: importId }, undo: { not: Prisma.DbNull } }, data: { undo: Prisma.DbNull } });
+        await tx.dmcImport.update({ where: { id: importId }, data: { status: "CONFIRMED", rows: Prisma.DbNull, yearId: ay.id, confirmedAt: new Date(), summary, undo: undo as unknown as Prisma.InputJsonValue } });
+        await tx.auditLog.create({ data: { schoolId, userId, action: "dmc.import.confirm", detail: { importId, year, round: input.round, mode: "stats-only", rows: rows.length, snapshotted: matched.length } } });
+        return summary;
+      }
+
       const roomsBefore = new Set((await tx.classroom.findMany({ where: { year: { year } }, select: { id: true } })).map((c) => c.id));
 
       // 1. year (newest = current) + classrooms
@@ -205,15 +266,39 @@ export async function confirmImport(input: ConfirmInput) {
         });
       }
 
-      // 3. contacts: replaced with the file's version
+      // 3. contacts: merge with file's version while PRESERVING school-verified GPAX fields (parent 13-digit IDs, phone, prefix)
+      const prevContactMap = new Map(before.contacts.map((c) => [`${c.studentId}|${c.role}`, c]));
       const ids = planned.map((p) => p.studentId!);
       await tx.studentContact.deleteMany({ where: { studentId: { in: ids } } });
       const contacts: Prisma.StudentContactCreateManyInput[] = [];
       for (const p of planned) {
         const { guardian: g, father: f, mother: m } = p.row;
-        if (g.firstName || g.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "GUARDIAN", firstName: g.firstName, lastName: g.lastName, occupation: g.occupation, relation: g.relation });
-        if (f.firstName || f.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "FATHER", firstName: f.firstName, lastName: f.lastName, occupation: f.occupation });
-        if (m.firstName || m.lastName) contacts.push({ schoolId, studentId: p.studentId!, role: "MOTHER", firstName: m.firstName, lastName: m.lastName, occupation: m.occupation });
+        const mergeRole = (
+          role: "GUARDIAN" | "FATHER" | "MOTHER",
+          incoming: { firstName: string | null; lastName: string | null; occupation: string | null; relation?: string | null },
+        ) => {
+          const prev = prevContactMap.get(`${p.studentId!}|${role}`);
+          const firstName = incoming.firstName || prev?.firstName || null;
+          const lastName = incoming.lastName || prev?.lastName || null;
+          if (!firstName && !lastName && !prev?.nationalIdEnc) return;
+          contacts.push({
+            schoolId,
+            studentId: p.studentId!,
+            role,
+            prefix: prev?.prefix ?? null,
+            firstName,
+            lastName,
+            occupation: incoming.occupation || prev?.occupation || null,
+            relation: incoming.relation ?? prev?.relation ?? null,
+            phone: prev?.phone ?? null,
+            nationalIdEnc: prev?.nationalIdEnc ?? null,
+            nationalIdHash: prev?.nationalIdHash ?? null,
+            nationalIdLast4: prev?.nationalIdLast4 ?? null,
+          });
+        };
+        mergeRole("GUARDIAN", g);
+        mergeRole("FATHER", f);
+        mergeRole("MOTHER", m);
       }
       if (contacts.length) await tx.studentContact.createMany({ data: contacts });
 

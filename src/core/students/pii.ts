@@ -46,13 +46,10 @@ export function maskId(last4: string | null) {
   return last4 ? `x-xxxx-xxxxx-${last4.slice(0, 2)}-${last4.slice(2)}` : "—";
 }
 
+import { validGCode as _validGCode, validThaiId as _validThaiId } from "@/core/thai-id";
+
 /** Thai 13-digit ID checksum (mod 11). */
-export function validThaiId(id: string) {
-  if (!/^\d{13}$/.test(id)) return false;
-  let sum = 0;
-  for (let i = 0; i < 12; i++) sum += Number(id[i]) * (13 - i);
-  return (11 - (sum % 11)) % 10 === Number(id[12]);
-}
+export const validThaiId = _validThaiId;
 
 /** ID for students without Thai nationality: "G" + 12 digits. */
-export const validGCode = (id: string) => /^G\d{12}$/i.test(id);
+export const validGCode = _validGCode;

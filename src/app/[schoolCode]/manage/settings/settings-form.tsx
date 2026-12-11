@@ -23,6 +23,8 @@ import {
   HERO_MOBILE_STYLES,
   HERO_SHADE_LEVELS,
   HERO_STYLES,
+  LOGIN_BG_MODES,
+  LOGIN_OVERLAY_TONES,
   MOURNING_LEVELS,
   MOURNING_RIBBON_STYLES,
   ROW_OPTIONS,
@@ -39,6 +41,9 @@ import {
   type HeroOptions,
   type HeroShadeLevel,
   type HeroStyle,
+  type LoginBgMode,
+  type LoginOverlayTone,
+  type LoginPanelOptions,
   type MourningLevel,
   type MourningOptions,
   type MourningRibbonStyle,
@@ -79,6 +84,7 @@ type Values = {
   heroVideo: { key: string; url: string } | null;
   headerImage: { key: string; url: string } | null;
   headerImageDark: { key: string; url: string } | null;
+  loginImage: { key: string; url: string } | null;
   footerLinks: FooterLink[];
 };
 
@@ -112,6 +118,8 @@ export function SettingsForm({
   const [vsOpts, setVsOpts] = useState<VisitorStatsOptions>(values.layout.visitorStats);
   const [scrollOpts, setScrollOpts] = useState<ScrollProgressOptions>(values.layout.scrollProgress);
   const [mourningOpts, setMourningOpts] = useState<MourningOptions>(values.layout.mourning);
+  const [loginOpts, setLoginOpts] = useState<LoginPanelOptions>(values.layout.login);
+  const [loginImage, setLoginImage] = useState(values.loginImage);
   const [focus, setFocus] = useState(values.layout.heroFocus);
   const [headerBg, setHeaderBg] = useState<SectionBg | undefined>(values.layout.headerBg);
   const [megaBg, setMegaBg] = useState<SectionBg | undefined>(values.layout.megaBg);
@@ -146,6 +154,7 @@ export function SettingsForm({
       <input type="hidden" name="visitorStatsOptions" value={JSON.stringify(vsOpts)} />
       <input type="hidden" name="scrollProgressOptions" value={JSON.stringify(scrollOpts)} />
       <input type="hidden" name="mourningOptions" value={JSON.stringify(mourningOpts)} />
+      <input type="hidden" name="loginOptions" value={JSON.stringify({ ...loginOpts, imageKey: loginImage?.key })} />
       <input type="hidden" name="headerBg" value={headerBg ? JSON.stringify(headerBg) : ""} />
       <input type="hidden" name="megaBg" value={megaBg ? JSON.stringify(megaBg) : ""} />
 
@@ -1030,6 +1039,130 @@ export function SettingsForm({
             <span>รับการเปิดโหมดไว้ทุกข์อัตโนมัติจากเขตพื้นที่ต้นสังกัด (เมื่อโรงเรียนไม่ได้เปิดเอง)</span>
           </label>
         )}
+      </Section>
+
+      <Section title="หน้าเข้าสู่ระบบ (Login)">
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          ปรับแต่งพื้นหลังฝั่งซ้ายของหน้าเข้าสู่ระบบ (<code className="rounded bg-zinc-100 px-1 py-0.5 dark:bg-zinc-800">/{schoolCode}/login</code>) ให้แสดงภาพบรรยากาศโรงเรียน/องค์กร หรือภาพกราฟิกที่ออกแบบเองได้
+        </p>
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(Object.keys(LOGIN_BG_MODES) as LoginBgMode[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setLoginOpts({ ...loginOpts, bgMode: k })}
+              className={`rounded-lg border p-3 text-left transition ${
+                loginOpts.bgMode === k
+                  ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 dark:bg-blue-950/40"
+                  : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/60"
+              }`}
+            >
+              <span className="block text-sm font-medium">{LOGIN_BG_MODES[k].label}</span>
+              <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">{LOGIN_BG_MODES[k].hint}</span>
+            </button>
+          ))}
+        </div>
+
+        {loginOpts.bgMode === "hero" && !hero && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+            ยังไม่ได้อัปโหลดภาพปกหน้าแรก (Hero) ด้านบน ระบบจะแสดงพื้นสีแบรนด์จนกว่าจะอัปโหลดภาพปก
+          </p>
+        )}
+
+        {loginOpts.bgMode === "custom" && (
+          <ImageField
+            name=""
+            label="ภาพพื้นหลังหน้าเข้าสู่ระบบ"
+            hint="แนะนำภาพแนวตั้งหรือสี่เหลี่ยมจัตุรัสความละเอียดสูง (เช่น 1200×1600 px) · รองรับ JPG, PNG, WebP, GIF"
+            uploadUrl={`/${schoolCode}/manage/upload`}
+            preset="hero"
+            initial={loginImage}
+            value={loginImage}
+            onChange={setLoginImage}
+            previewClassName="aspect-[4/3] w-full max-w-sm object-cover"
+          />
+        )}
+
+        {loginOpts.bgMode !== "brand" && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">โทนฟิล์มทับภาพ (เพื่อให้อ่านตัวอักษรชัดเจน)</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(Object.keys(LOGIN_OVERLAY_TONES) as LoginOverlayTone[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setLoginOpts({ ...loginOpts, overlay: k })}
+                  className={`rounded-lg border p-2.5 text-left transition ${
+                    loginOpts.overlay === k
+                      ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600 dark:bg-blue-950/40"
+                      : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/60"
+                  }`}
+                >
+                  <span className="block text-sm font-medium">{LOGIN_OVERLAY_TONES[k].label}</span>
+                  <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">{LOGIN_OVERLAY_TONES[k].hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Live miniature preview of the login page */}
+        {(() => {
+          const previewImg = loginOpts.bgMode === "custom" ? loginImage?.url : loginOpts.bgMode === "hero" ? hero?.url : undefined;
+          const brandBg = useGradient ? `linear-gradient(135deg, ${color}, ${secondaryColor})` : color;
+          return (
+            <div className="overflow-hidden rounded-xl border border-zinc-200 shadow-sm dark:border-zinc-700">
+              <div className="grid h-44 grid-cols-[1.05fr_1fr] bg-zinc-50 dark:bg-zinc-950">
+                <div
+                  className="relative flex flex-col justify-between overflow-hidden p-4 text-white"
+                  style={{ background: brandBg }}
+                >
+                  {previewImg && (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- live login preview */}
+                      <img src={previewImg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      {loginOpts.overlay === "brand" && (
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            background: `linear-gradient(150deg, color-mix(in srgb, ${color} 78%, #000) 0%, color-mix(in srgb, ${color} 45%, transparent) 55%, color-mix(in srgb, ${color} 82%, #000) 100%)`,
+                          }}
+                        />
+                      )}
+                      {loginOpts.overlay === "dark" && (
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/35 to-black/75" />
+                      )}
+                      {loginOpts.overlay === "minimal" && (
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65" />
+                      )}
+                    </>
+                  )}
+                  <span className="relative inline-block w-fit rounded-full bg-white/20 px-2 py-0.5 text-[10px] backdrop-blur">
+                    ← กลับหน้าหลัก
+                  </span>
+                  <div className="relative drop-shadow-sm">
+                    <p className="text-[10px] opacity-85">ตัวอย่างฝั่งซ้ายหน้าล็อกอิน</p>
+                    <p className="truncate text-sm font-bold">{schoolName}</p>
+                  </div>
+                  <div className="relative flex gap-2 text-[9px] opacity-80">
+                    <span>• ข่าวสาร</span>
+                    <span>• ธีม</span>
+                    <span>• ปลอดภัย</span>
+                  </div>
+                </div>
+                <div className="flex flex-col items-center justify-center gap-2 p-4">
+                  <div className="w-full max-w-[140px] space-y-1.5 rounded-lg border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <div className="h-2 w-12 rounded bg-zinc-300 dark:bg-zinc-700" />
+                    <div className="h-4 w-full rounded bg-zinc-100 dark:bg-zinc-800" />
+                    <div className="h-4 w-full rounded bg-zinc-100 dark:bg-zinc-800" />
+                    <div className="h-4 w-full rounded" style={{ background: color }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </Section>
 
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-zinc-200 bg-zinc-50/95 py-3 dark:border-zinc-800 dark:bg-zinc-950/95">

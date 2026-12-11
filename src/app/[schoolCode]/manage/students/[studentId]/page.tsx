@@ -10,6 +10,7 @@ import { formatThaiDate, toBangkokLocal } from "@/core/thai-date";
 import { BackLink } from "@/components/back-link";
 import { StudentEventForm } from "./event-form";
 import { StudentPhotoField } from "./photo-field";
+import { GpaxProfileForm } from "./gpax-profile-form";
 import { studentPhotoUrl } from "@/core/students/access";
 
 const ROLE = { GUARDIAN: "ผู้ปกครอง", FATHER: "บิดา", MOTHER: "มารดา" } as const;
@@ -111,7 +112,9 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
                   if (!c) return null;
                   return (
                     <Field key={role} label={ROLE[role] + (c.relation ? ` (${c.relation})` : "")}>
-                      {[c.firstName, c.lastName].filter(Boolean).join(" ")}
+                      {[c.prefix, c.firstName, c.lastName].filter(Boolean).join(" ")}
+                      {c.nationalIdLast4 && <span className="block font-mono text-xs text-emerald-700 dark:text-emerald-400">บัตร {maskId(c.nationalIdLast4)}</span>}
+                      {c.phone && <span className="block text-xs text-zinc-500">โทร {c.phone}</span>}
                       {c.occupation && <span className="block text-xs text-zinc-500">{c.occupation}</span>}
                     </Field>
                   );
@@ -119,6 +122,23 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
               </dl>
             )}
           </section>
+
+          <GpaxProfileForm
+            schoolCode={schoolCode}
+            studentId={s.id}
+            initial={{
+              studentNationalIdLast4: p.nationalIdLast4,
+              firstNameEn: p.firstNameEn,
+              lastNameEn: p.lastNameEn,
+              phone: p.phone,
+              email: p.email,
+              previousSchool: s.previousSchool,
+              profileVerifiedAt: s.profileVerifiedAt ? s.profileVerifiedAt.toISOString() : null,
+              father: s.contacts.find((c) => c.role === "FATHER") ?? null,
+              mother: s.contacts.find((c) => c.role === "MOTHER") ?? null,
+              guardian: s.contacts.find((c) => c.role === "GUARDIAN") ?? null,
+            }}
+          />
 
           <section className={box}>
             <h2 className="mb-3 font-semibold">ประวัติการเรียน</h2>

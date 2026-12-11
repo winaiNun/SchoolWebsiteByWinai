@@ -1,0 +1,153 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireSchoolMember } from "@/core/auth/session";
+import { tenantTx } from "@/core/tenant/db";
+import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
+
+export type MeasurementState = { ok?: string; error?: string };
+const UUID = /^[0-9a-f-]{36}$/i;
+
+async function requireMeasurementAdmin(schoolCode: string) {
+  const ctx = await requireSchoolMember(schoolCode);
+  if (!canManageAcademic(ctx.membership)) {
+    throw new Error("เฉพาะผู้ดูแลระบบหรือฝ่ายวิชาการ/งานวัดผลเท่านั้น");
+  }
+  const access = await getAcademicAccess(ctx.school.id);
+  if (!access.any) throw new Error("ยังไม่ได้เปิดสิทธิ์ฝ่ายบริหารวิชาการ");
+  return ctx;
+}
+
+/** Save Global School-Wide Grading Window for a specific AcademicYear + Term. */
+export async function saveGlobalGradingWindow(
+  schoolCode: string,
+  _prev: MeasurementState,
+  form: FormData,
+): Promise<MeasurementState> {
+  const { school, session } = await requireMeasurementAdmin(schoolCode);
+  const yearId = String(form.get("yearId") ?? "");
+  const termNumber = Number(form.get("termNumber") ?? 1);
+  if (!UUID.test(yearId) || ![0, 1, 2].includes(termNumber)) {
+    return { error: "ปีการศึกษาหรือภาคเรียนไม่ถูกต้อง" };
+  }
+
+  const collectOpen = form.get("collectOpen") === "on";
+  const midtermOpen = form.get("midtermOpen") === "on";
+  const finalOpen = form.get("finalOpen") === "on";
+  const remedialOpen = form.get("remedialOpen") === "on";
+
+  await tenantTx(school.id, async (tx) => {
+    await tx.gradingWindow.upsert({
+      where: { yearId_termNumber: { yearId, termNumber } },
+      create: {
+        schoolId: school.id,
+        yearId,
+        termNumber,
+        collectOpen,
+        midtermOpen,
+        finalOpen,
+        remedialOpen,
+        updatedById: session.user.id,
+      },
+      update: {
+        collectOpen,
+        midtermOpen,
+        finalOpen,
+        remedialOpen,
+        updatedById: session.user.id,
+      },
+    });
+  });
+
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  return {
+    ok: `บันทึกสถานะเปิด–ปิดทั้งโรงเรียนแล้ว (เก็บ: ${collectOpen ? "เปิด" : "ปิด"} · กลางภาค: ${midtermOpen ? "เปิด" : "ปิด"} · ปลายภาค: ${finalOpen ? "เปิด" : "ปิด"} · แก้ตัว: ${remedialOpen ? "เปิด" : "ปิด"})`,
+  };
+}
+
+function parseTriState(v: FormDataEntryValue | null): boolean | null {
+  const s = String(v ?? "inherit");
+  if (s === "open") return true;
+  if (s === "lock") return false;
+  return null;
+}
+
+/** Create or update a per-teacher (or per-offering) grading override with optional auto-expiry. */
+export async function saveGradingOverride(
+  schoolCode: string,
+  _prev: MeasurementState,
+  form: FormData,
+): Promise<MeasurementState> {
+  const { school, session } = await requireMeasurementAdmin(schoolCode);
+  const yearId = String(form.get("yearId") ?? "");
+  const termNumber = Number(form.get("termNumber") ?? 1);
+  const staffId = String(form.get("staffId") ?? "").trim() || null;
+  const offeringId = String(form.get("offeringId") ?? "").trim() || null;
+
+  if (!UUID.test(yearId) || ![0, 1, 2].includes(termNumber)) {
+    return { error: "ปีการศึกษาหรือภาคเรียนไม่ถูกต้อง" };
+  }
+  if (!staffId && !offeringId) {
+    return { error: "กรุณาเลือกครูผู้สอนหรือรายวิชาที่ต้องการกำหนดสิทธิ์เฉพาะบุคคล" };
+  }
+  if ((staffId && !UUID.test(staffId)) || (offeringId && !UUID.test(offeringId))) {
+    return { error: "รหัสครูหรือรายวิชาไม่ถูกต้อง" };
+  }
+
+  const collectOpen = parseTriState(form.get("collectOpen"));
+  const midtermOpen = parseTriState(form.get("midtermOpen"));
+  const finalOpen = parseTriState(form.get("finalOpen"));
+  const remedialOpen = parseTriState(form.get("remedialOpen"));
+  const durationHours = Number(form.get("durationHours") ?? 0);
+  const expiresAt = durationHours > 0 ? new Date(Date.now() + durationHours * 3600 * 1000) : null;
+  const note = String(form.get("note") ?? "").trim().slice(0, 200) || null;
+
+  await tenantTx(school.id, async (tx) => {
+    // Replace existing override for the same target so there are never conflicting duplicates
+    await tx.gradingOverride.deleteMany({
+      where: {
+        yearId,
+        termNumber,
+        staffId: offeringId ? null : staffId,
+        offeringId: offeringId ?? null,
+      },
+    });
+    await tx.gradingOverride.create({
+      data: {
+        schoolId: school.id,
+        yearId,
+        termNumber,
+        staffId: offeringId ? null : staffId,
+        offeringId: offeringId ?? null,
+        collectOpen,
+        midtermOpen,
+        finalOpen,
+        remedialOpen,
+        expiresAt,
+        note,
+        createdById: session.user.id,
+      },
+    });
+  });
+
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  return { ok: "บันทึกสิทธิ์เปิด–ปิดเฉพาะบุคคลเรียบร้อยแล้ว (ไม่กระทบครูท่านอื่น)" };
+}
+
+/** Delete a per-teacher/per-offering override so that target falls back to Global Policy. */
+export async function deleteGradingOverride(
+  schoolCode: string,
+  _prev: MeasurementState,
+  form: FormData,
+): Promise<MeasurementState> {
+  const { school } = await requireMeasurementAdmin(schoolCode);
+  const id = String(form.get("id") ?? "");
+  if (!UUID.test(id)) return { error: "ไม่พบรายการสิทธิ์พิเศษ" };
+
+  await tenantTx(school.id, async (tx) => {
+    await tx.gradingOverride.deleteMany({ where: { id } });
+  });
+
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  return { ok: "ยกเลิกสิทธิ์พิเศษแล้ว (กลับไปใช้นโยบายรวมของโรงเรียน)" };
+}
