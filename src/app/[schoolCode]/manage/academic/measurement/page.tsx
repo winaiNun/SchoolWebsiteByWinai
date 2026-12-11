@@ -5,6 +5,7 @@ import { tenantDb } from "@/core/tenant/db";
 import { tenantPathSegment } from "@/core/district";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { DEFAULT_GRADING_WINDOW, REMEDIAL_ELIGIBLE_GRADES } from "@/core/academic/grading-window";
+import { normalizeAcademicDocConfig } from "@/core/academic/doc-config";
 import { classLabel } from "@/core/students/grades";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
@@ -67,7 +68,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   const termRaw = Number(one("term") || "1");
   const selectedTerm = [0, 1, 2].includes(termRaw) ? termRaw : 1;
 
-  const [win, overridesRaw, offerings, enrollments] = await Promise.all([
+  const [win, overridesRaw, offerings, enrollments, settingsRow] = await Promise.all([
     tdb.gradingWindow.findUnique({ where: { yearId_termNumber: { yearId: selectedYear.id, termNumber: selectedTerm } } }),
     tdb.gradingOverride.findMany({
       where: {
@@ -97,6 +98,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         updatedAt: true,
       },
     }),
+    tdb.schoolSettings.findUnique({ where: { schoolId: school.id }, select: { academicDocConfig: true } }),
   ]);
 
   const activeOverrides = overridesRaw;
@@ -202,6 +204,8 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
           finalOpen: win?.finalOpen ?? DEFAULT_GRADING_WINDOW.finalOpen,
           remedialOpen: win?.remedialOpen ?? DEFAULT_GRADING_WINDOW.remedialOpen,
         }}
+        resultsPublished={win?.resultsPublished ?? false}
+        docConfig={normalizeAcademicDocConfig(settingsRow?.academicDocConfig)}
         overrides={overridesView}
         teacherProgress={teacherProgress}
         allTeachers={allTeachers}

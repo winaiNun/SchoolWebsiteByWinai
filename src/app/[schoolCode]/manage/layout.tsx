@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { getSite } from "@/core/site/data";
 import { tenantDb } from "@/core/tenant/db";
@@ -54,6 +55,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
   const isOrg = school.siteType === "ORGANIZATION";
   const isPersonal = school.siteType === "PERSONAL";
   const siteSeg = tenantPathSegment(school);
+  if (membership.role === "STUDENT") redirect(`/${siteSeg}/student`);
   const base = `/${siteSeg}/manage`;
   const modules = site?.modules ?? resolveModules([]);
   const [inbox, staffProfile, pendingDistrictNews, pendingFaqs, academicAccess] = await Promise.all([

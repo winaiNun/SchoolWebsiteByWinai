@@ -7,6 +7,7 @@ import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { byGrade, classLabel } from "@/core/students/grades";
 import { ATTENDANCE_STATUS_META, type AttendanceStatus } from "@/core/academic/grading";
 import { resolveEffectiveGradingAccess } from "@/core/academic/grading-window";
+import { normalizeCourseAssessment } from "@/core/academic/assessments";
 import { normalizeScoringConfig, normalizeUnitScores } from "@/core/academic/scoring";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
@@ -82,7 +83,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       },
       include: {
         classroom: { select: { id: true, grade: true, room: true } },
-        subject: { select: { code: true, nameTh: true, kind: true } },
+        subject: { select: { code: true, nameTh: true, kind: true, program: { select: { code: true, stage: true } } } },
         teacher: { select: { id: true, person: { select: { prefix: true, firstName: true, lastName: true } } } },
         _count: { select: { courseEnrollments: true } },
       },
@@ -170,7 +171,8 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   const todayIso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(one("date")) ? one("date") : todayIso;
   const selectedPeriod = Math.max(0, Math.min(12, Math.floor(Number(one("period") || "0"))));
-  const initialTab: "grades" | "attendance" = one("tab") === "attendance" ? "attendance" : "grades";
+  const initialTab: "grades" | "attendance" | "assessments" =
+    one("tab") === "attendance" ? "attendance" : one("tab") === "assessments" ? "assessments" : "grades";
 
   let students: GradebookStudentRow[] = [];
   if (selectedOffering) {
@@ -239,6 +241,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
           attPresent: st?.present ?? 0,
           todayStatus: st?.today ?? "PRESENT",
           todayNote: st?.todayNote ?? "",
+          assessments: normalizeCourseAssessment(e.assessments),
         };
       })
       .sort((a, b) => a.studentCode.localeCompare(b.studentCode, "th", { numeric: true }));
@@ -289,6 +292,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
           enrolledCount: o._count.courseEnrollments,
         }))}
         selectedOfferingId={selectedOffering?.id ?? ""}
+        defaultAssessmentMode={
+          selectedOffering?.subject.program?.code?.includes("2568") || selectedOffering?.subject.program?.stage === "PRIMARY"
+            ? "cbec2568"
+            : "obec2551"
+        }
         selectedDate={selectedDate}
         selectedPeriod={selectedPeriod}
         initialTab={initialTab}

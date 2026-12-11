@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantTx } from "@/core/tenant/db";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
+import { normalizeAcademicDocConfig } from "@/core/academic/doc-config";
+import { Prisma } from "@/generated/prisma/client";
 
 export type MeasurementState = { ok?: string; error?: string };
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -35,6 +37,7 @@ export async function saveGlobalGradingWindow(
   const midtermOpen = form.get("midtermOpen") === "on";
   const finalOpen = form.get("finalOpen") === "on";
   const remedialOpen = form.get("remedialOpen") === "on";
+  const resultsPublished = form.get("resultsPublished") === "on";
 
   await tenantTx(school.id, async (tx) => {
     await tx.gradingWindow.upsert({
@@ -47,6 +50,7 @@ export async function saveGlobalGradingWindow(
         midtermOpen,
         finalOpen,
         remedialOpen,
+        resultsPublished,
         updatedById: session.user.id,
       },
       update: {
@@ -54,15 +58,56 @@ export async function saveGlobalGradingWindow(
         midtermOpen,
         finalOpen,
         remedialOpen,
+        resultsPublished,
         updatedById: session.user.id,
       },
     });
   });
 
   revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  revalidatePath(`/${schoolCode}/student`, "layout");
   return {
-    ok: `บันทึกสถานะเปิด–ปิดทั้งโรงเรียนแล้ว (เก็บ: ${collectOpen ? "เปิด" : "ปิด"} · กลางภาค: ${midtermOpen ? "เปิด" : "ปิด"} · ปลายภาค: ${finalOpen ? "เปิด" : "ปิด"} · แก้ตัว: ${remedialOpen ? "เปิด" : "ปิด"})`,
+    ok: `บันทึกสถานะทั้งโรงเรียนแล้ว (เก็บ: ${collectOpen ? "เปิด" : "ปิด"} · กลางภาค: ${midtermOpen ? "เปิด" : "ปิด"} · ปลายภาค: ${finalOpen ? "เปิด" : "ปิด"} · แก้ตัว: ${remedialOpen ? "เปิด" : "ปิด"} · ประกาศผลผู้เรียน: ${resultsPublished ? "ประกาศแล้ว" : "ยังไม่ประกาศ"})`,
   };
+}
+
+/** Save official ปพ.1/5/6/7 signatories & school document metadata (Director, Registrar, Checker, Measurement Head, etc.). */
+export async function saveAcademicDocConfig(
+  schoolCode: string,
+  _prev: MeasurementState,
+  form: FormData,
+): Promise<MeasurementState> {
+  const { school } = await requireMeasurementAdmin(schoolCode);
+  const cfg = normalizeAcademicDocConfig({
+    schoolNameEn: form.get("schoolNameEn"),
+    affiliationLabel: form.get("affiliationLabel"),
+    obecSchoolCode: form.get("obecSchoolCode"),
+    directorName: form.get("directorName"),
+    directorTitle: form.get("directorTitle"),
+    academicHeadName: form.get("academicHeadName"),
+    academicHeadTitle: form.get("academicHeadTitle"),
+    registrarName: form.get("registrarName"),
+    registrarTitle: form.get("registrarTitle"),
+    measurementHeadName: form.get("measurementHeadName"),
+    measurementHeadTitle: form.get("measurementHeadTitle"),
+    checkerName: form.get("checkerName"),
+    checkerTitle: form.get("checkerTitle"),
+    writerName: form.get("writerName"),
+    docNumberPrefix: form.get("docNumberPrefix"),
+    pp6FooterNote: form.get("pp6FooterNote"),
+  });
+
+  await tenantTx(school.id, async (tx) => {
+    await tx.schoolSettings.upsert({
+      where: { schoolId: school.id },
+      create: { schoolId: school.id, academicDocConfig: cfg as unknown as Prisma.InputJsonValue },
+      update: { academicDocConfig: cfg as unknown as Prisma.InputJsonValue },
+    });
+  });
+
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  revalidatePath(`/${schoolCode}/student`, "layout");
+  return { ok: "บันทึกข้อมูลผู้ลงนาม (นายทะเบียน · ผู้ตรวจทาน · หัวหน้าวัดผล · ผอ.) และหัวเอกสาร ปพ. เรียบร้อยแล้ว" };
 }
 
 function parseTriState(v: FormDataEntryValue | null): boolean | null {

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { submitWithoutReset } from "@/lib/form-submit";
 import type { GradingWindowState } from "@/core/academic/grading-window";
-import { deleteGradingOverride, saveGlobalGradingWindow, saveGradingOverride, type MeasurementState } from "./actions";
+import type { AcademicDocConfig } from "@/core/academic/doc-config";
+import { deleteGradingOverride, saveAcademicDocConfig, saveGlobalGradingWindow, saveGradingOverride, type MeasurementState } from "./actions";
 
 export type TeacherProgressRow = {
   staffId: string;
@@ -44,6 +45,8 @@ export function MeasurementDashboard({
   selectedYearId,
   selectedTerm,
   globalWindow,
+  resultsPublished,
+  docConfig,
   overrides,
   teacherProgress,
   allTeachers,
@@ -54,6 +57,8 @@ export function MeasurementDashboard({
   selectedYearId: string;
   selectedTerm: number;
   globalWindow: GradingWindowState;
+  resultsPublished: boolean;
+  docConfig: AcademicDocConfig;
   overrides: ActiveOverrideItem[];
   teacherProgress: TeacherProgressRow[];
   allTeachers: { id: string; name: string }[];
@@ -61,6 +66,10 @@ export function MeasurementDashboard({
   const router = useRouter();
   const [globalState, globalAction, savingGlobal] = useActionState<MeasurementState, FormData>(
     saveGlobalGradingWindow.bind(null, schoolCode),
+    {},
+  );
+  const [docState, docAction, savingDoc] = useActionState<MeasurementState, FormData>(
+    saveAcademicDocConfig.bind(null, schoolCode),
     {},
   );
   const [ovState, ovAction, savingOv] = useActionState<MeasurementState, FormData>(
@@ -145,13 +154,14 @@ export function MeasurementDashboard({
           <input type="hidden" name="yearId" value={selectedYearId} />
           <input type="hidden" name="termNumber" value={selectedTerm} />
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {(
               [
                 { name: "collectOpen", title: "คะแนนเก็บรายหน่วย", desc: "เปิดให้ครูทยอยกรอกระหว่างภาค", checked: globalWindow.collectOpen },
                 { name: "midtermOpen", title: "คะแนนกลางภาค", desc: "เปิดเฉพาะช่วงหลังสอบกลางภาค", checked: globalWindow.midtermOpen },
                 { name: "finalOpen", title: "คะแนนปลายภาค", desc: "เปิดเฉพาะช่วงสอบปลายภาค", checked: globalWindow.finalOpen },
                 { name: "remedialOpen", title: "สอบแก้ตัว (0 / ร / มส)", desc: "เปิดให้บันทึกคะแนนสอบซ่อม/ส่งงาน", checked: globalWindow.remedialOpen },
+                { name: "resultsPublished", title: "📢 ประกาศผลให้ผู้เรียนดู", desc: "เปิดให้นักเรียนดูเกรด & พิมพ์ ปพ.6", checked: resultsPublished },
               ] as const
             ).map((item) => (
               <label
@@ -446,6 +456,103 @@ export function MeasurementDashboard({
             ไปหน้าบันทึกคะแนน ปพ.5 →
           </Link>
         </div>
+      </section>
+
+      {/* 4. Official ปพ.1 / ปพ.5 / ปพ.6 / ปพ.7 Signatories & School Document Metadata */}
+      <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="text-base font-bold">4. ตั้งค่าผู้ลงนามและข้อมูลหัวเอกสาร ปพ.1 / ปพ.5 / ปพ.6 / ปพ.7</h2>
+        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+          กำหนดชื่อและตำแหน่งของผู้ลงนามทางการ (ผู้อำนวยการ, หัวหน้าฝ่ายวิชาการ, นายทะเบียน, หัวหน้างานวัดผล, ผู้ตรวจทาน, ผู้จัดทำ) เพื่อนำไปพิมพ์บนเอกสาร ปพ. ทุกฉบับอัตโนมัติ
+        </p>
+
+        <form onSubmit={submitWithoutReset(docAction)} className="mt-4 space-y-4">
+          <datalist id="staff-names-list">
+            {allTeachers.map((t) => (
+              <option key={t.id} value={t.name} />
+            ))}
+          </datalist>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1 text-xs font-medium">
+              ชื่อโรงเรียนภาษาอังกฤษ (สำหรับ ปพ.1 / ใบรับรอง)
+              <input name="schoolNameEn" defaultValue={docConfig.schoolNameEn} placeholder="e.g. Demo Wittaya School" className={inp} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium">
+              สังกัดเขตพื้นที่การศึกษา
+              <input name="affiliationLabel" defaultValue={docConfig.affiliationLabel} placeholder="เช่น สพม.กรุงเทพมหานคร เขต 1" className={inp} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium">
+              รหัสสถานศึกษา 10 หลัก (สพฐ.)
+              <input name="obecSchoolCode" defaultValue={docConfig.obecSchoolCode} placeholder="เช่น 1010100001" className={`${inp} font-mono`} />
+            </label>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                { nameKey: "directorName", titleKey: "directorTitle", label: "ผู้อำนวยการสถานศึกษา (ปพ.1 / ปพ.5 / ปพ.6 / ปพ.7)" },
+                { nameKey: "academicHeadName", titleKey: "academicHeadTitle", label: "รอง ผอ. / หัวหน้าฝ่ายบริหารวิชาการ (ปพ.5 / ปพ.6)" },
+                { nameKey: "registrarName", titleKey: "registrarTitle", label: "นายทะเบียน (ลงนาม ปพ.1 / ปพ.7)" },
+                { nameKey: "measurementHeadName", titleKey: "measurementHeadTitle", label: "หัวหน้างานวัดผลและประเมินผล (ปพ.5 / ปพ.6)" },
+                { nameKey: "checkerName", titleKey: "checkerTitle", label: "ผู้ตรวจทาน (ลงนาม ปพ.1 / ปพ.5)" },
+              ] as const
+            ).map((s) => (
+              <div key={s.nameKey} className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+                <p className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">{s.label}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    name={s.nameKey}
+                    list="staff-names-list"
+                    defaultValue={docConfig[s.nameKey]}
+                    placeholder="ชื่อ–นามสกุล (เลือกหรือพิมพ์เอง)"
+                    className={inp}
+                  />
+                  <input
+                    name={s.titleKey}
+                    defaultValue={docConfig[s.titleKey]}
+                    placeholder="ตำแหน่ง (รองรับ รักษาราชการแทน)"
+                    className={inp}
+                  />
+                </div>
+              </div>
+            ))}
+
+            <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+              <p className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">ผู้จัดทำ / ผู้เขียนเอกสาร & เลขหนังสือ ปพ.7</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  name="writerName"
+                  list="staff-names-list"
+                  defaultValue={docConfig.writerName}
+                  placeholder="ชื่อผู้จัดทำ/ผู้เขียน (ปพ.1)"
+                  className={inp}
+                />
+                <input
+                  name="docNumberPrefix"
+                  defaultValue={docConfig.docNumberPrefix}
+                  placeholder="เลขที่หนังสือ เช่น ศธ 04xxx.xx/"
+                  className={inp}
+                />
+              </div>
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-1 text-xs font-medium">
+            หมายเหตุท้ายสมุดพก ปพ.6 ถึงผู้ปกครอง
+            <input name="pp6FooterNote" defaultValue={docConfig.pp6FooterNote} className={`${inp} w-full`} />
+          </label>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              disabled={savingDoc}
+              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+            >
+              {savingDoc ? "กำลังบันทึก…" : "บันทึกผู้ลงนาม & ข้อมูลเอกสาร ปพ."}
+            </button>
+            {docState.ok && <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ {docState.ok}</span>}
+            {docState.error && <span className="text-xs font-semibold text-red-600 dark:text-red-400">{docState.error}</span>}
+          </div>
+        </form>
       </section>
     </div>
   );

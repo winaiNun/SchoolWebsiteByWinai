@@ -163,6 +163,7 @@ async function SchoolLogin({ params, searchParams }: PageProps<"/[schoolCode]/lo
                     ? [
                         { label: "แอดมินโรงเรียน", target: { kind: "school", schoolCode: school.code, user: "admin" }, redirectTo: `${home}/manage` },
                         { label: "ครู (teacher1)", target: { kind: "school", schoolCode: school.code, user: "teacher1" }, redirectTo: `${home}/manage` },
+                        { label: "นักเรียน (student1)", target: { kind: "school", schoolCode: school.code, user: "student1" }, redirectTo: `${home}/student` },
                       ]
                     : [
                         {

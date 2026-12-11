@@ -125,6 +125,7 @@ model School {
   scoreRatioRequests      ScoreRatioRequest[]
   gradingWindows          GradingWindow[]
   gradingOverrides        GradingOverride[]
+  studentTermEvaluations  StudentTermEvaluation[]
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -217,6 +218,8 @@ model SchoolSettings {
   eServiceHomeMode    String   @default("compact") @map("e_service_home_mode") @db.VarChar(20)
   /// Whether public visitors may view class timetables on /{code}/academic
   academicPublicTimetable Boolean @default(true) @map("academic_public_timetable")
+  /// Official ปพ.1/5/6/7 signatories & school document metadata JSON (registrar, checker, director, etc.)
+  academicDocConfig       Json?   @map("academic_doc_config")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -797,6 +800,7 @@ model AcademicYear {
   courseEnrollments CourseEnrollment[]
   gradingWindows    GradingWindow[]
   gradingOverrides  GradingOverride[]
+  studentTermEvaluations StudentTermEvaluation[]
 
   @@unique([schoolId, year])
   @@map("academic_years")
@@ -883,6 +887,8 @@ model Student {
   id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   schoolId    String        @map("school_id") @db.Uuid
   personId    String        @unique @map("person_id") @db.Uuid
+  /// Optional link to Better Auth user account (STUDENT role) for Student Portal access
+  userId      String?       @unique @map("user_id")
   /// เลขประจำตัวนักเรียน (school's own number)
   studentCode String        @map("student_code") @db.VarChar(20)
   status      StudentStatus @default(ACTIVE)
@@ -902,6 +908,7 @@ model Student {
   profileRequests   StudentProfileRequest[]
   courseEnrollments CourseEnrollment[]
   attendanceRecords AttendanceRecord[]
+  termEvaluations   StudentTermEvaluation[]
 
   @@unique([schoolId, studentCode])
   @@index([schoolId, status])
@@ -2172,6 +2179,8 @@ model CourseEnrollment {
   status       String   @default("ENROLLED") @db.VarChar(16)
   /// Per-unit scores JSON: { [unitId]: number | null } — sum syncs into scoreCollect
   unitScores   Json?    @map("unit_scores")
+  /// OBEC 2551 (RTW + 8 desirable traits) or Primary 2568 Competency assessments JSON
+  assessments  Json?    @map("assessments")
   scoreCollect Decimal? @map("score_collect") @db.Decimal(5, 2)
   scoreMidterm Decimal? @map("score_midterm") @db.Decimal(5, 2)
   scoreFinal   Decimal? @map("score_final") @db.Decimal(5, 2)
@@ -2259,9 +2268,11 @@ model GradingWindow {
   termNumber   Int      @default(1) @map("term_number")
   collectOpen  Boolean  @default(true) @map("collect_open")
   midtermOpen  Boolean  @default(false) @map("midterm_open")
-  finalOpen    Boolean  @default(false) @map("final_open")
-  remedialOpen Boolean  @default(false) @map("remedial_open")
-  updatedById  String?  @map("updated_by_id")
+  finalOpen        Boolean  @default(false) @map("final_open")
+  remedialOpen     Boolean  @default(false) @map("remedial_open")
+  /// When true, students can view grades & print ปพ.6 for this year/term in Student Portal
+  resultsPublished Boolean  @default(false) @map("results_published")
+  updatedById      String?  @map("updated_by_id")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -2299,4 +2310,34 @@ model GradingOverride {
   @@index([schoolId, yearId, termNumber, staffId])
   @@index([schoolId, yearId, termNumber, offeringId])
   @@map("academic_grading_overrides")
+}
+
+/// Consolidated per-student term/annual evaluation summary for ปพ.6 & ปพ.1 (traits, RTW, activities, 2568 competencies, homeroom comment). RLS-protected.
+model StudentTermEvaluation {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId            String   @map("school_id") @db.Uuid
+  yearId              String   @map("year_id") @db.Uuid
+  termNumber          Int      @default(1) @map("term_number")
+  studentId           String   @map("student_id") @db.Uuid
+  /// OBEC 2551 Reading/Thinking/Writing summary (0..3)
+  rtwLevel            Int?     @map("rtw_level")
+  /// OBEC 2551 Desirable Traits summary (0..3) + JSON breakdown of 8 traits
+  traitsLevel         Int?     @map("traits_level")
+  traitsDetail        Json?    @map("traits_detail")
+  /// Learner Development Activities: { guidance: "ผ"|"มผ", club: "ผ"|"มผ", social: "ผ"|"มผ" }
+  activities          Json?
+  /// Primary 2568 Competency summary: { levels: Record<string, 1..4>, overall: 1..4, narrative: string }
+  competencySummary   Json?    @map("competency_summary")
+  homeroomComment     String?  @map("homeroom_comment") @db.VarChar(500)
+  updatedById         String?  @map("updated_by_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  school  School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year    AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([yearId, termNumber, studentId])
+  @@index([schoolId, yearId, termNumber])
+  @@map("academic_student_term_evaluations")
 }

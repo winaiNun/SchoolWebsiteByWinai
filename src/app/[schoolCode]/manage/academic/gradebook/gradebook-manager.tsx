@@ -14,8 +14,10 @@ import {
 } from "@/core/academic/grading";
 import { saveAttendanceBatch, saveGradesBatch, saveRemedialGrade, syncCourseEnrollments, type GradebookState } from "./actions";
 import { REMEDIAL_ELIGIBLE_GRADES, type EffectiveGradingAccess } from "@/core/academic/grading-window";
+import type { CourseAssessmentData } from "@/core/academic/assessments";
 import { sumUnitScores, type ScoringConfig } from "@/core/academic/scoring";
 import { ScoringAndExcelPanel, type PendingRatioRequest } from "./scoring-and-excel-panel";
+import { AssessmentTab } from "./assessment-tab";
 
 export type GradebookPeriod = {
   periodNo: number;
@@ -90,6 +92,7 @@ export type GradebookStudentRow = {
   attPresent: number;
   todayStatus: AttendanceStatus;
   todayNote: string;
+  assessments: CourseAssessmentData;
 };
 
 const inp =
@@ -107,6 +110,7 @@ export function GradebookManager({
   selectedRoomId,
   offerings,
   selectedOfferingId,
+  defaultAssessmentMode,
   selectedDate,
   selectedPeriod,
   initialTab,
@@ -130,9 +134,10 @@ export function GradebookManager({
   selectedRoomId: string;
   offerings: GradebookOffering[];
   selectedOfferingId: string;
+  defaultAssessmentMode: "obec2551" | "cbec2568";
   selectedDate: string;
   selectedPeriod: number;
-  initialTab: "grades" | "attendance";
+  initialTab: "grades" | "attendance" | "assessments";
   students: GradebookStudentRow[];
   scoringConfig: ScoringConfig;
   pendingRatioRequests: PendingRatioRequest[];
@@ -143,7 +148,7 @@ export function GradebookManager({
   timetableSlots: GradebookTimetableSlot[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"grades" | "attendance">(initialTab);
+  const [tab, setTab] = useState<"grades" | "attendance" | "assessments">(initialTab);
   const [showTimetable, setShowTimetable] = useState(false);
   const [entryDir, setEntryDir] = useState<"down" | "right">("down");
   // Default-locked (empty set = all columns read-only until teacher ticks which column(s) to edit!)
@@ -649,6 +654,15 @@ export function GradebookManager({
               >
                 เช็คชื่อเข้าเรียน (มส.)
               </button>
+              <button
+                type="button"
+                onClick={() => setTab("assessments")}
+                className={`rounded-md px-3 py-1.5 transition ${
+                  tab === "assessments" ? "bg-white text-blue-700 shadow-sm dark:bg-zinc-900 dark:text-blue-400" : "text-zinc-600 dark:text-zinc-400"
+                }`}
+              >
+                คุณลักษณะ · สมรรถนะ
+              </button>
             </div>
           </div>
 
@@ -656,6 +670,18 @@ export function GradebookManager({
             <p className="py-8 text-center text-sm text-zinc-500">
               ยังไม่มีนักเรียนลงทะเบียนในรายวิชานี้ — กดปุ่ม <b>ลงทะเบียนนักเรียน</b> ด้านบนเพื่อดึงรายชื่อทั้งห้องเข้ามาอัตโนมัติ
             </p>
+          ) : tab === "assessments" ? (
+            <AssessmentTab
+              schoolCode={schoolCode}
+              offeringId={activeOffering.id}
+              defaultMode={defaultAssessmentMode}
+              students={students.map((s) => ({
+                enrollmentId: s.enrollmentId,
+                studentCode: s.studentCode,
+                fullName: s.fullName,
+                assessments: s.assessments,
+              }))}
+            />
           ) : tab === "grades" ? (
             <div className="mt-4 space-y-4">
               {/* Measurement Grading Window Status Banner */}

@@ -6,6 +6,7 @@ import { tenantDb, tenantTx } from "@/core/tenant/db";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { ATTENDANCE_STATUS_META, computeObecGrade, GRADE_CHOICES, gradeToPoint, type AttendanceStatus } from "@/core/academic/grading";
 import { computeRemedialGrade, REMEDIAL_ELIGIBLE_GRADES, resolveEffectiveGradingAccess } from "@/core/academic/grading-window";
+import { normalizeCourseAssessment } from "@/core/academic/assessments";
 import {
   normalizeScoringConfig,
   normalizeUnitScores,
@@ -698,4 +699,40 @@ export async function saveRemedialGrade(
   if (res.error) return res;
   revalidatePath(`/${schoolCode}/manage/academic`, "layout");
   return res;
+}
+
+/** Save OBEC 2551 (RTW + 8 desirable traits) or Primary 2568 Competency assessments per student in a course offering. */
+export async function saveAssessmentsBatch(
+  schoolCode: string,
+  _prev: GradebookState,
+  form: FormData,
+): Promise<GradebookState> {
+  const offeringId = String(form.get("offeringId") ?? "");
+  if (!UUID.test(offeringId)) return { error: "ไม่พบรายวิชาที่เลือก" };
+  const ctx = await requireOfferingTeacherOrAcademic(schoolCode, offeringId);
+
+  let entries: { enrollmentId: string; data: unknown }[];
+  try {
+    entries = JSON.parse(String(form.get("entries") ?? "[]"));
+    if (!Array.isArray(entries) || entries.length === 0) return { error: "ไม่มีรายการให้บันทึก" };
+  } catch {
+    return { error: "ข้อมูลประเมินไม่ถูกต้อง" };
+  }
+
+  let saved = 0;
+  await tenantTx(ctx.school.id, async (tx) => {
+    for (const item of entries) {
+      if (!UUID.test(item.enrollmentId)) continue;
+      const clean = normalizeCourseAssessment(item.data);
+      const r = await tx.courseEnrollment.updateMany({
+        where: { id: item.enrollmentId, offeringId },
+        data: { assessments: clean as unknown as Prisma.InputJsonValue },
+      });
+      saved += r.count;
+    }
+  });
+
+  revalidatePath(`/${schoolCode}/manage/academic/gradebook`);
+  revalidatePath(`/${schoolCode}/student`, "layout");
+  return { ok: `บันทึกผลประเมินคุณลักษณะ / อ่านคิดวิเคราะห์ / สมรรถนะ เรียบร้อยแล้ว (${saved} คน)` };
 }
