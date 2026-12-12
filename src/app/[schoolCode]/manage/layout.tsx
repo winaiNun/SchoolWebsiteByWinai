@@ -107,7 +107,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff && !isPersonal, badge: inbox?.total },
     ...moduleManageNav(modules, membership.role)
       .filter((n) => {
-        if (!isSchool && n.group === "academic") return false;
+        if (!isSchool && (n.group === "academic" || n.group === "registry")) return false;
         if (isPersonal && n.group === "people") return false;
         if (n.path === "/orders") return isAdmin || membership.delegatedModules.includes("orders");
         if (n.path === "/e-services") return isAdmin || membership.delegatedModules.includes("eServices");
@@ -132,16 +132,24 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     { href: `${base}/menu`, label: "เมนูเว็บไซต์", icon: "menu", group: "website", on: isAdmin },
     { href: `${base}/slideshows`, label: "แบนเนอร์สไลด์", icon: "film", group: "website", on: isAdmin },
     { href: `${base}/blocks`, label: "บล็อกตกแต่งหน้าเว็บ", icon: "sparkles", group: "website", on: isAdmin || membership.delegatedModules.includes("blocks") },
-    { href: `${base}/popups`, label: "ป๊อปอัปต้อนรับ", icon: "announcement", group: "website", on: isAdmin },
-    { href: `${base}/faq`, label: "ถาม-ตอบ (Q&A)", icon: "chat", group: "website", on: isStaff, badge: pendingFaqs || undefined },
+    { href: `${base}/popups`, label: "ป๊อปอัปต้อนรับ", icon: "announcement", group: "content", on: isAdmin },
+    { href: `${base}/faq`, label: "ถาม-ตอบ (Q&A)", icon: "chat", group: "content", on: isStaff, badge: pendingFaqs || undefined },
     { href: `${base}/labels`, label: "ข้อความและสีหัวข้อ", icon: "tag", group: "website", on: isAdmin },
     { href: `${base}/settings`, label: "ตั้งค่าเว็บไซต์", icon: "settings", group: "website", on: isAdmin },
     { href: `${base}/users`, label: "ผู้ใช้", icon: "staff", group: "system", on: isAdmin },
     { href: `${base}/modules`, label: "ระบบย่อย", icon: "modules", group: "system", on: isAdmin },
     { href: `${base}/files`, label: "ไฟล์และพื้นที่", icon: "folder", group: "system", on: isAdmin },
   ];
+  // section names for sites that are not schools (เขต / องค์กร / ส่วนตัว)
+  const groupLabel = (g: NavGroupKey): string => {
+    if (isSchool) return NAV_GROUPS[g].label;
+    if (g === "people") return isDistrict ? "บุคลากร" : "ทีมงาน";
+    if (g === "general") return isDistrict ? "บริหารทั่วไป / ITA" : "เอกสารและบริการ";
+    if (g === "content") return isPersonal ? "ผลงานและบทความ" : NAV_GROUPS[g].label;
+    return NAV_GROUPS[g].label;
+  };
   const groups: ShellNavGroup[] = (Object.keys(NAV_GROUPS) as NavGroupKey[])
-    .map((g) => ({ key: g, label: NAV_GROUPS[g], items: items.filter((i) => i.on && i.group === g).map(({ href, label, icon, badge }) => ({ href, label, icon, badge })) }))
+    .map((g) => ({ key: g, label: groupLabel(g), title: isSchool ? NAV_GROUPS[g].full : undefined, icon: NAV_GROUPS[g].icon, tone: NAV_GROUPS[g].tone, items: items.filter((i) => i.on && i.group === g).map(({ href, label, icon, badge }) => ({ href, label, icon, badge })) }))
     .filter((g) => g.items.length > 0);
 
   return (

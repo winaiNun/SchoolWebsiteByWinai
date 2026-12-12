@@ -803,6 +803,16 @@ export function GradebookManager({
                     🖨 ปพ.5 ทุกวิชาของห้องนี้
                   </a>
                 )}
+                {canSyncAll && (selectedRoomId || activeOffering.classroomId) && (
+                  <a
+                    href={`/${schoolCode}/manage/students/transcript?class=${selectedRoomId || activeOffering.classroomId}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    📄 ใบตรวจสอบผลการเรียนสะสม (ทั้งห้อง)
+                  </a>
+                )}
               </div>
             </div>
             <div className="flex rounded-lg bg-zinc-100 p-1 text-xs font-semibold dark:bg-zinc-800">

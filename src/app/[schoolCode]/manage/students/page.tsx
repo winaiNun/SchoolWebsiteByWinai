@@ -176,6 +176,9 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
             <Link href={`${base}/years`} className={btn("secondary")}>
               <AppIcon name="calendar" className="h-4 w-4" /> ปีการศึกษา / ภาคเรียน
             </Link>
+            <Link href={`${base}/numbers`} className={btn("secondary")}>
+              <AppIcon name="checklist" className="h-4 w-4" /> จัดเลขที่
+            </Link>
             <Link href={`${base}/photos`} className={btn("secondary")}>
               <AppIcon name="camera" className="h-4 w-4" /> รูปนักเรียน
             </Link>

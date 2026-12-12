@@ -14,14 +14,22 @@ type Role = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
 export type ModuleCategory = "website" | "school";
 
 /** Back-office sidebar groups, in display order ("main" has no heading). */
+/**
+ * Back-office menu sections — short noun labels (modern app style, no "ฝ่าย" prefix).
+ * academic/people/budget/general map to the 4 กลุ่มบริหารงาน of a school; `full` is the
+ * official name shown as a tooltip. Order here = order in the sidebar; empty sections are hidden.
+ */
 export const NAV_GROUPS = {
-  main: "",
-  website: "เว็บไซต์",
-  academic: "นักเรียนและวิชาการ",
-  people: "บุคลากร",
-  admin: "งานบริหาร",
-  system: "ระบบ",
-} as const;
+  main: { label: "", full: "", icon: "dashboard", tone: "zinc" },
+  content: { label: "ข่าวสาร", full: "ข่าวและประชาสัมพันธ์", icon: "news", tone: "sky" },
+  website: { label: "หน้าเว็บ", full: "หน้าเว็บและการแสดงผล", icon: "design", tone: "violet" },
+  registry: { label: "ทะเบียนนักเรียน", full: "งานทะเบียนนักเรียน", icon: "student", tone: "emerald" },
+  academic: { label: "วิชาการ", full: "กลุ่มบริหารงานวิชาการ", icon: "library", tone: "blue" },
+  people: { label: "บุคลากร", full: "กลุ่มบริหารงานบุคคล", icon: "staff", tone: "amber" },
+  budget: { label: "งบประมาณ", full: "กลุ่มบริหารงานงบประมาณ", icon: "budget", tone: "lime" },
+  general: { label: "บริหารทั่วไป", full: "กลุ่มบริหารงานทั่วไป", icon: "building", tone: "orange" },
+  system: { label: "ตั้งค่า", full: "ตั้งค่าระบบ", icon: "settings", tone: "zinc" },
+} as const satisfies Record<string, { label: string; full: string; icon: IconName; tone: string }>;
 export type NavGroupKey = keyof typeof NAV_GROUPS;
 export type ModuleManifest = {
   label: string;
@@ -49,7 +57,7 @@ export const MODULES = {
     icon: "news",
     category: "website",
     default: true,
-    manageNav: [{ path: "/news", label: "ข่าว", icon: "news", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/news", label: "ข่าว", icon: "news", group: "content", roles: STAFF_ROLES }],
     labelGroups: ["news"],
     tables: ["posts", "post_stats"],
   },
@@ -59,7 +67,7 @@ export const MODULES = {
     icon: "gallery",
     category: "website",
     default: true,
-    manageNav: [{ path: "/gallery", label: "แกลเลอรี", icon: "gallery", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/gallery", label: "แกลเลอรี", icon: "gallery", group: "content", roles: STAFF_ROLES }],
     labelGroups: ["gallery"],
     tables: ["albums", "album_photos"],
   },
@@ -79,7 +87,7 @@ export const MODULES = {
     icon: "library",
     category: "website",
     default: true,
-    manageNav: [{ path: "/media-library", label: "คลังสื่อการเรียนรู้", icon: "library", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/media-library", label: "คลังสื่อการเรียนรู้", icon: "library", group: "content", roles: STAFF_ROLES }],
     labelGroups: ["mediaLibrary"],
     tables: ["school_media_items", "school_central_media_picks"],
   },
@@ -89,7 +97,7 @@ export const MODULES = {
     icon: "ita",
     category: "website",
     default: true,
-    manageNav: [{ path: "/hub", label: "ศูนย์ข้อมูล / หัวข้อ", icon: "ita", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/hub", label: "ศูนย์ข้อมูล / ITA", icon: "ita", group: "general", roles: STAFF_ROLES }],
     labelGroups: ["topicHub"],
     tables: ["topic_boards", "topic_sections", "topic_items"],
   },
@@ -99,7 +107,7 @@ export const MODULES = {
     icon: "document",
     category: "website",
     default: true,
-    manageNav: [{ path: "/orders", label: "คำสั่งโรงเรียน", icon: "document", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/orders", label: "คำสั่งโรงเรียน", icon: "document", group: "general", roles: STAFF_ROLES }],
     labelGroups: ["orders"],
     tables: ["school_orders"],
   },
@@ -109,7 +117,7 @@ export const MODULES = {
     icon: "modules",
     category: "website",
     default: true,
-    manageNav: [{ path: "/e-services", label: "บริการ E-Service", icon: "modules", group: "website", roles: STAFF_ROLES }],
+    manageNav: [{ path: "/e-services", label: "บริการ E-Service", icon: "modules", group: "general", roles: STAFF_ROLES }],
     labelGroups: ["eServices"],
     tables: ["school_e_services"],
   },
@@ -123,9 +131,12 @@ export const MODULES = {
     category: "school",
     default: false,
     manageNav: [
-      { path: "/students", label: "นักเรียน", icon: "student", group: "academic", roles: STAFF_ROLES },
-      { path: "/students/years", label: "ปีการศึกษา / ภาคเรียน", icon: "calendar", group: "academic", roles: ADMIN },
-      { path: "/students/import", label: "นำเข้าจาก DMC", icon: "download", group: "academic", roles: ADMIN },
+      { path: "/students", label: "รายชื่อนักเรียน", icon: "student", group: "registry", roles: STAFF_ROLES },
+      { path: "/students/years", label: "ปีการศึกษา / ภาคเรียน", icon: "calendar", group: "registry", roles: ADMIN },
+      { path: "/students/import", label: "นำเข้าจาก DMC", icon: "download", group: "registry", roles: ADMIN },
+      { path: "/students/numbers", label: "จัดเลขที่ในห้อง", icon: "checklist", group: "registry", roles: ADMIN },
+      { path: "/students/photos", label: "รูปนักเรียน", icon: "camera", group: "registry", roles: ADMIN },
+      { path: "/students/accounts", label: "บัญชีนักเรียน", icon: "key", group: "registry", roles: ADMIN },
     ],
     labelGroups: ["studentStats"],
     tables: ["academic_years", "terms", "classrooms", "students", "student_enrollments", "student_events", "student_contacts", "student_snapshots", "dmc_imports"],

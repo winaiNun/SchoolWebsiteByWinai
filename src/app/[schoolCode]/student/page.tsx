@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
+import { buildTranscript } from "@/core/academic/transcript";
 import { getSite } from "@/core/site/data";
 import { mediaUrl } from "@/core/site/urls";
 import { tenantPathSegment } from "@/core/district";
@@ -131,10 +132,8 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/studen
     attByOffering.set(a.offeringId, cur);
   }
 
-  // Cumulative GPAX across all published/graded courses + Term GPA
-  let cumWeighted = 0;
-  let cumCredits = 0;
-  let totalCreditsEarned = 0;
+  // Cumulative GPAX / credits: same rules as ใบตรวจสอบผลการเรียนสะสม (published terms only for students)
+  const transcript = await buildTranscript(school.id, student.id, { publishedOnly: membership.role !== "SCHOOL_ADMIN" });
   let termWeighted = 0;
   let termCredits = 0;
 
@@ -143,9 +142,6 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/studen
     const cr = e.offering.subject.credits !== null ? Number(e.offering.subject.credits) : 0;
     const gp = e.gradePoint !== null ? Number(e.gradePoint) : null;
     if (cr > 0 && gp !== null) {
-      cumWeighted += cr * gp;
-      cumCredits += cr;
-      if (gp >= 1.0) totalCreditsEarned += cr;
       if (e.yearId === selectedYear?.id && e.termNumber === selectedTerm) {
         termWeighted += cr * gp;
         termCredits += cr;
@@ -215,8 +211,9 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/studen
       resultsPublished={resultsPublished}
       courses={courses}
       termGpa={termCredits > 0 ? Math.round((termWeighted / termCredits) * 100) / 100 : null}
-      cumulativeGpax={cumCredits > 0 ? Math.round((cumWeighted / cumCredits) * 100) / 100 : null}
-      totalCreditsEarned={totalCreditsEarned}
+      cumulativeGpax={transcript.gpax}
+      totalCreditsEarned={transcript.coreEarned + transcript.electiveEarned}
+      transcriptHref={`/${seg}/student/transcript${previewId ? `?studentId=${previewId}` : ""}`}
       rtwSummary={computeModeLevel(rtwVals)}
       traitsSummary={computeModeLevel(traitVals)}
       competencySummary={computeModeLevel(compVals)}

@@ -203,6 +203,14 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
         </div>
 
         <div className="flex flex-col gap-5">
+          <a
+            href={`/${schoolCode}/manage/students/transcript?student=${s.id}`}
+            target="_blank"
+            rel="noopener"
+            className="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm font-semibold hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+          >
+            📄 ใบตรวจสอบผลการเรียนสะสม (ปพ.1 ฉบับตรวจสอบ) →
+          </a>
           <StudentAccountBox schoolCode={schoolCode} studentId={s.id} studentCode={s.studentCode} status={accountStatus} hasBirthDate={Boolean(p.birthDate)} />
           <section className={box}>
             <h2 className="mb-3 font-semibold">บันทึกเหตุการณ์</h2>

@@ -9,7 +9,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { CommandPalette } from "./command-palette";
 
 export type ShellNavItem = { href: string; label: string; icon: IconName; badge?: number };
-export type ShellNavGroup = { key: string; label: string; items: ShellNavItem[] };
+export type ShellNavGroup = { key: string; label: string; items: ShellNavItem[]; icon?: IconName; tone?: string; /** full/official name, shown as tooltip */ title?: string };
 
 type Props = {
   brand: { name: string; subtitle: string; href: string; logo: React.ReactNode };
@@ -47,6 +47,35 @@ function setRail(on: boolean) {
   railListeners.forEach((l) => l());
 }
 
+/* ---- collapsed menu sections (this browser only) ---- */
+const COLLAPSE_KEY = "bo:nav-collapsed";
+const collapseListeners = new Set<() => void>();
+function subscribeCollapse(cb: () => void) {
+  collapseListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    collapseListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+const getCollapsedRaw = () => localStorage.getItem(COLLAPSE_KEY) ?? "";
+function setCollapsed(keys: string[]) {
+  localStorage.setItem(COLLAPSE_KEY, keys.join(","));
+  collapseListeners.forEach((l) => l());
+}
+
+// literal classes so Tailwind keeps them
+const TONES: Record<string, { chip: string; text: string }> = {
+  sky: { chip: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300", text: "text-sky-800 dark:text-sky-300" },
+  violet: { chip: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300", text: "text-violet-800 dark:text-violet-300" },
+  emerald: { chip: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300", text: "text-emerald-800 dark:text-emerald-300" },
+  blue: { chip: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300", text: "text-blue-800 dark:text-blue-300" },
+  amber: { chip: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300", text: "text-amber-800 dark:text-amber-300" },
+  lime: { chip: "bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300", text: "text-lime-800 dark:text-lime-300" },
+  orange: { chip: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300", text: "text-orange-800 dark:text-orange-300" },
+  zinc: { chip: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300", text: "text-zinc-700 dark:text-zinc-300" },
+};
+
 function useActiveHref(groups: ShellNavGroup[]) {
   const pathname = usePathname();
   let best: { item: ShellNavItem; group: ShellNavGroup } | null = null;
@@ -68,6 +97,15 @@ function Badge({ n, rail }: { n?: number; rail?: boolean }) {
 
 function SidebarBody({ brand, groups, activeHref, rail, onNavigate }: { brand: Props["brand"]; groups: ShellNavGroup[]; activeHref?: string; rail: boolean; onNavigate?: () => void }) {
   const inDrawer = Boolean(onNavigate);
+  const collapsedRaw = useSyncExternalStore(subscribeCollapse, getCollapsedRaw, () => "");
+  const collapsed = new Set(collapsedRaw.split(",").filter(Boolean));
+  const collapsible = groups.filter((g) => g.label);
+  const toggle = (key: string) => {
+    const next = new Set(collapsed);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setCollapsed([...next]);
+  };
   return (
     <>
       <Link href={brand.href} onClick={onNavigate} className={`flex h-16 shrink-0 items-center gap-3 border-b border-zinc-200/80 dark:border-zinc-800 ${rail ? "justify-center px-2" : inDrawer ? "pl-4 pr-14" : "px-4"}`}>
@@ -80,41 +118,87 @@ function SidebarBody({ brand, groups, activeHref, rail, onNavigate }: { brand: P
         )}
       </Link>
       <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-4" aria-label="เมนูหลังบ้าน">
-        {groups.map((g, gi) => (
-          <div key={g.key} className={gi ? "mt-5" : ""}>
-            {g.label &&
-              (rail ? (
-                <div className="mx-auto mb-2 h-px w-6 bg-zinc-200 dark:bg-zinc-800" aria-hidden />
-              ) : (
-                <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-zinc-400 dark:text-zinc-500">{g.label}</p>
-              ))}
-            <ul className="flex flex-col gap-0.5">
-              {g.items.map((it) => {
-                const on = it.href === activeHref;
-                return (
-                  <li key={it.href}>
-                    <Link
-                      href={it.href}
-                      onClick={onNavigate}
-                      title={rail ? it.label : undefined}
-                      aria-current={on ? "page" : undefined}
-                      className={`group relative flex items-center gap-3 rounded-lg text-sm transition-colors ${rail ? "h-10 justify-center" : "px-3 py-2"} ${
-                        on
-                          ? "bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
-                          : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
-                      }`}
-                    >
-                      {on && !rail && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-blue-600 dark:bg-blue-400" aria-hidden />}
-                      <AppIcon name={it.icon} className={`h-[18px] w-[18px] shrink-0 ${on ? "" : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300"}`} />
-                      {rail ? <span className="sr-only">{it.label}</span> : <span className="truncate">{it.label}</span>}
-                      <Badge n={it.badge} rail={rail} />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+        {!rail && collapsible.length > 2 && (
+          <div className="mb-2 flex justify-end gap-2 px-1 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+            <button type="button" onClick={() => setCollapsed(collapsible.map((g) => g.key))} className="hover:text-zinc-700 dark:hover:text-zinc-200">
+              พับทั้งหมด
+            </button>
+            <span aria-hidden>·</span>
+            <button type="button" onClick={() => setCollapsed([])} className="hover:text-zinc-700 dark:hover:text-zinc-200">
+              กางทั้งหมด
+            </button>
           </div>
-        ))}
+        )}
+        {groups.map((g, gi) => {
+          const hasActive = g.items.some((it) => it.href === activeHref);
+          const isCollapsed = !rail && Boolean(g.label) && collapsed.has(g.key) && !hasActive;
+          const tone = TONES[g.tone ?? "zinc"] ?? TONES.zinc;
+          const badgeSum = g.items.reduce((a, it) => a + (it.badge ?? 0), 0);
+          return (
+            <div key={g.key} className={gi ? (rail ? "mt-3" : "mt-2") : ""}>
+              {g.label &&
+                (rail ? (
+                  <div className="mx-auto mb-2 h-px w-6 bg-zinc-200 dark:bg-zinc-800" aria-hidden />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggle(g.key)}
+                    title={g.title || undefined}
+                    aria-expanded={!isCollapsed}
+                    className="group/sec mb-0.5 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/70"
+                  >
+                    {g.icon && (
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${tone.chip}`}>
+                        <AppIcon name={g.icon} className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                    <span className={`min-w-0 flex-1 truncate text-[12.5px] font-bold ${tone.text}`}>{g.label}</span>
+                    {isCollapsed && (
+                      <span className="rounded-full bg-zinc-100 px-1.5 text-[10px] font-semibold tabular-nums text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        {g.items.length}
+                      </span>
+                    )}
+                    {isCollapsed && badgeSum > 0 && <span className="h-2 w-2 rounded-full bg-amber-500" aria-label={`${badgeSum} รายการรอ`} />}
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden
+                      className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover/sec:text-zinc-600 dark:group-hover/sec:text-zinc-300 ${isCollapsed ? "-rotate-90" : ""}`}
+                    >
+                      <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                ))}
+              {!isCollapsed && (
+                <ul className={`flex flex-col gap-0.5 ${g.label && !rail ? "ml-3 border-l border-zinc-200 pl-2 dark:border-zinc-800" : ""}`}>
+                  {g.items.map((it) => {
+                    const on = it.href === activeHref;
+                    return (
+                      <li key={it.href}>
+                        <Link
+                          href={it.href}
+                          onClick={onNavigate}
+                          title={rail ? it.label : undefined}
+                          aria-current={on ? "page" : undefined}
+                          className={`group relative flex items-center gap-3 rounded-lg text-sm transition-colors ${rail ? "h-10 justify-center" : "px-2.5 py-1.5"} ${
+                            on
+                              ? "bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"
+                              : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
+                          }`}
+                        >
+                          {on && !rail && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-blue-600 dark:bg-blue-400" aria-hidden />}
+                          <AppIcon name={it.icon} className={`h-[18px] w-[18px] shrink-0 ${on ? "" : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300"}`} />
+                          {rail ? <span className="sr-only">{it.label}</span> : <span className="truncate">{it.label}</span>}
+                          <Badge n={it.badge} rail={rail} />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </nav>
     </>
   );
