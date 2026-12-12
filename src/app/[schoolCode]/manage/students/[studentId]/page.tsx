@@ -14,6 +14,10 @@ import { GpaxProfileForm } from "./gpax-profile-form";
 import { studentPhotoUrl } from "@/core/students/access";
 import { StudentAccountBox } from "./account-box";
 import { BasicInfoCard } from "./basic-info-form";
+import { getSite } from "@/core/site/data";
+import { getDailySettings, studentMonths } from "@/core/attendance/daily";
+import { bangkokToday, monthStartIso, dateValue, isoOf } from "@/core/attendance/daily-codes";
+import { DailyHistory } from "@/components/attendance/daily-history";
 
 const ROLE = { GUARDIAN: "ผู้ปกครอง", FATHER: "บิดา", MOTHER: "มารดา" } as const;
 const box = "rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
@@ -57,6 +61,20 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
     ? await tenantDb(school.id).user.findUnique({ where: { id: s.userId }, select: { mustChangePassword: true } })
     : null;
   const accountStatus = !account ? "none" : account.mustChangePassword ? "pending" : "active";
+  // daily line-up attendance: this month and the 3 before (only when the module is on)
+  const site = await getSite(schoolCode);
+  let daily: { months: [string, string | undefined][]; schoolDays: number[] } | null = null;
+  if (site?.modules.dailyAttendance) {
+    const months: string[] = [];
+    let m = monthStartIso(bangkokToday());
+    for (let i = 0; i < 4; i++) {
+      months.push(m);
+      m = monthStartIso(isoOf(new Date(dateValue(m).getTime() - 86400000)));
+    }
+    const tdb = tenantDb(school.id);
+    const [rows, settings] = await Promise.all([studentMonths(tdb, s.id, months), getDailySettings(tdb)]);
+    daily = { months: months.map((x) => [x, rows.get(x)]), schoolDays: settings.schoolDays };
+  }
   const today = new Date();
   const age = p.birthDate
     ? today.getUTCFullYear() - p.birthDate.getUTCFullYear() - (today.getUTCMonth() * 100 + today.getUTCDate() < p.birthDate.getUTCMonth() * 100 + p.birthDate.getUTCDate() ? 1 : 0)
@@ -212,6 +230,12 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
             📄 ใบตรวจสอบผลการเรียนสะสม (ปพ.1 ฉบับตรวจสอบ) →
           </a>
           <StudentAccountBox schoolCode={schoolCode} studentId={s.id} studentCode={s.studentCode} status={accountStatus} hasBirthDate={Boolean(p.birthDate)} />
+          {daily && (
+            <section className={box}>
+              <h2 className="mb-3 font-semibold">มาเรียนรายวัน (เข้าแถว)</h2>
+              <DailyHistory months={daily.months} schoolDays={daily.schoolDays} />
+            </section>
+          )}
           <section className={box}>
             <h2 className="mb-3 font-semibold">บันทึกเหตุการณ์</h2>
             <StudentEventForm schoolCode={schoolCode} studentId={s.id} today={toBangkokLocal(new Date()).slice(0, 10)} />

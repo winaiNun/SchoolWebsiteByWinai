@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { StudentStatsSection } from "@/components/student-stats";
 import { StaffStatsSection } from "@/components/staff-stats";
+import { DailyAttendanceSection } from "@/components/daily-attendance-section";
 import { FaqHomeSection } from "@/components/faq-section";
 import { EServiceHomeSection } from "@/components/e-service-sections";
 import Link from "next/link";
@@ -56,6 +57,8 @@ async function Home({ params }: { params: PageProps<"/[schoolCode]">["params"] }
               return <AboutPreview site={site} />;
             case "studentStats":
               return isDistrict ? null : <StudentStatsSection site={site} />;
+            case "dailyAttendance":
+              return isDistrict ? null : <DailyAttendanceSection site={site} />;
             case "staffStats":
               return <StaffStatsSection site={site} />;
             case "faq":

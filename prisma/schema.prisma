@@ -29,40 +29,40 @@ enum SiteType {
 }
 
 model School {
-  id        String       @id @default(uuid()) @db.Uuid
+  id           String       @id @default(uuid()) @db.Uuid
   /// 10-digit Ministry school code (or generated code for non-school tenants), used in URLs: /{code}
-  code      String       @unique @db.VarChar(10)
+  code         String       @unique @db.VarChar(10)
   /// Optional short human-friendly URL slug (e.g. "spt-bkk1", "kru-winai") for multi-site support
-  slug      String?      @unique @db.VarChar(60)
+  slug         String?      @unique @db.VarChar(60)
   siteType     SiteType     @default(SCHOOL) @map("site_type")
   /// Optional parent tenant site (e.g. a SCHOOL linked to its EDUCATION_AREA site)
   parentSiteId String?      @map("parent_site_id") @db.Uuid
   name         String
-  status    SchoolStatus @default(ACTIVE)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  status       SchoolStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
 
   // --- Location / affiliation (PLAN §18.2) — all optional, filled by the super admin ---
-  affiliation     SchoolAffiliation?
+  affiliation      SchoolAffiliation?
   /// house no., village, road (free text); the rest comes from the subdistrict
-  addressLine     String?            @map("address_line")
-  subdistrictCode Int?               @map("subdistrict_code")
+  addressLine      String?            @map("address_line")
+  subdistrictCode  Int?               @map("subdistrict_code")
   /// copied from the subdistrict on save, for fast province filters
-  provinceCode    Int?               @map("province_code")
-  postcode        String?            @db.VarChar(5)
-  educationAreaId String?            @map("education_area_id") @db.Uuid
+  provinceCode     Int?               @map("province_code")
+  postcode         String?            @db.VarChar(5)
+  educationAreaId  String?            @map("education_area_id") @db.Uuid
   /// e.g. ["kindergarten","primary","lowerSecondary","upperSecondary"]
-  levels          String[]           @default([])
-  size            SchoolSize?
-  latitude        Decimal?           @db.Decimal(9, 6)
-  longitude       Decimal?           @db.Decimal(9, 6)
-  coordinatorName  String?           @map("coordinator_name")
-  coordinatorPhone String?           @map("coordinator_phone")
-  coordinatorEmail String?           @map("coordinator_email")
+  levels           String[]           @default([])
+  size             SchoolSize?
+  latitude         Decimal?           @db.Decimal(9, 6)
+  longitude        Decimal?           @db.Decimal(9, 6)
+  coordinatorName  String?            @map("coordinator_name")
+  coordinatorPhone String?            @map("coordinator_phone")
+  coordinatorEmail String?            @map("coordinator_email")
   /// display-only extras that don't need their own column
-  extra           Json?
+  extra            Json?
   /// school code inside DMC files (8 digits) — set on the first confirmed import; later files must match
-  dmcCode         String?            @map("dmc_code") @db.VarChar(10)
+  dmcCode          String?            @map("dmc_code") @db.VarChar(10)
 
   subdistrict   Subdistrict?   @relation(fields: [subdistrictCode], references: [code])
   province      Province?      @relation(fields: [provinceCode], references: [code])
@@ -70,54 +70,54 @@ model School {
   parentSite    School?        @relation("SiteHierarchy", fields: [parentSiteId], references: [id], onDelete: SetNull)
   childSites    School[]       @relation("SiteHierarchy")
 
-  memberships Membership[]
-  domains     Domain[]
-  modules     SchoolModule[]
-  settings    SchoolSettings?
-  posts       Post[]
-  albums      Album[]
-  slideshows  Slideshow[]
-  announcementEvents AnnouncementEvent[]
-  academicYears      AcademicYear[]
-  classrooms         Classroom[]
-  people             Person[]
-  staff              Staff[]
-  orgUnits           OrgUnit[]
-  staffAssignments   StaffAssignment[]
-  terms              Term[]
-  files              StoredFile[]
-  approvals          Approval[]
-  students           Student[]
-  enrollments        StudentEnrollment[]
-  studentEvents      StudentEvent[]
-  studentContacts    StudentContact[]
-  dmcImports         DmcImport[]
-  studentSnapshots   StudentSnapshot[]
-  auditLogs          AuditLog[]
-  pages              Page[]
-  pageRevisions      PageRevision[]
-  subscription       SchoolSubscription?
-  entitlements       SchoolEntitlement[]
-  mediaItems         SchoolMediaItem[]
-  centralMediaPicks  SchoolCentralMediaPick[]
-  topicBoards        TopicBoard[]
-  topicSections      TopicSection[]
-  topicItems         TopicItem[]
-  orders             SchoolOrder[]
-  eServices          SchoolEService[]
-  contentBlocks      ContentBlock[]
-  centralPostPicks   SchoolCentralPostPick[]
-  districtPostPicks  SchoolDistrictPostPick[]
-  dailyVisits        SiteDailyVisit[]
-  popups             SchoolPopup[]
-  faqs               SchoolFaq[]
-  academicPrograms   AcademicProgram[]
-  academicSubjects   Subject[]
-  courseOfferings    CourseOffering[]
-  bellSchedules      BellSchedule[]
-  bellPeriods        BellPeriod[]
-  timetableSlots     TimetableSlot[]
-  academicRooms      AcademicRoom[]
+  memberships             Membership[]
+  domains                 Domain[]
+  modules                 SchoolModule[]
+  settings                SchoolSettings?
+  posts                   Post[]
+  albums                  Album[]
+  slideshows              Slideshow[]
+  announcementEvents      AnnouncementEvent[]
+  academicYears           AcademicYear[]
+  classrooms              Classroom[]
+  people                  Person[]
+  staff                   Staff[]
+  orgUnits                OrgUnit[]
+  staffAssignments        StaffAssignment[]
+  terms                   Term[]
+  files                   StoredFile[]
+  approvals               Approval[]
+  students                Student[]
+  enrollments             StudentEnrollment[]
+  studentEvents           StudentEvent[]
+  studentContacts         StudentContact[]
+  dmcImports              DmcImport[]
+  studentSnapshots        StudentSnapshot[]
+  auditLogs               AuditLog[]
+  pages                   Page[]
+  pageRevisions           PageRevision[]
+  subscription            SchoolSubscription?
+  entitlements            SchoolEntitlement[]
+  mediaItems              SchoolMediaItem[]
+  centralMediaPicks       SchoolCentralMediaPick[]
+  topicBoards             TopicBoard[]
+  topicSections           TopicSection[]
+  topicItems              TopicItem[]
+  orders                  SchoolOrder[]
+  eServices               SchoolEService[]
+  contentBlocks           ContentBlock[]
+  centralPostPicks        SchoolCentralPostPick[]
+  districtPostPicks       SchoolDistrictPostPick[]
+  dailyVisits             SiteDailyVisit[]
+  popups                  SchoolPopup[]
+  faqs                    SchoolFaq[]
+  academicPrograms        AcademicProgram[]
+  academicSubjects        Subject[]
+  courseOfferings         CourseOffering[]
+  bellSchedules           BellSchedule[]
+  bellPeriods             BellPeriod[]
+  timetableSlots          TimetableSlot[]
+  academicRooms           AcademicRoom[]
   teacherUnavailabilities TeacherUnavailability[]
   studentProfileRequests  StudentProfileRequest[]
   courseEnrollments       CourseEnrollment[]
@@ -126,6 +126,11 @@ model School {
   gradingWindows          GradingWindow[]
   gradingOverrides        GradingOverride[]
   studentTermEvaluations  StudentTermEvaluation[]
+  classroomAdvisors       ClassroomAdvisor[]
+  dailyAttendanceMonths   DailyAttendanceMonth[]
+  dailyRoomChecks         DailyRoomCheck[]
+  dailyAttendanceNotes    DailyAttendanceNote[]
+  dailyAttendanceSettings DailyAttendanceSettings?
 
   @@index([provinceCode])
   @@index([educationAreaId])
@@ -161,66 +166,66 @@ model SchoolModule {
 
 /// Website look & public info for one school (1:1). RLS-protected.
 model SchoolSettings {
-  schoolId     String   @id @map("school_id") @db.Uuid
+  schoolId                String   @id @map("school_id") @db.Uuid
   /// classic | modern | friendly (src/core/site/themes.ts)
-  theme        String   @default("classic")
+  theme                   String   @default("classic")
   /// sarabun | prompt | kanit | noto | plex (src/core/site/fonts-meta.ts)
-  font         String   @default("sarabun")
-  primaryColor String   @default("#1d4ed8") @map("primary_color") @db.VarChar(7)
-  motto        String?
-  about        String?
-  address      String?
-  phone        String?
-  email        String?
-  facebookUrl  String?  @map("facebook_url")
-  mapUrl       String?  @map("map_url")
+  font                    String   @default("sarabun")
+  primaryColor            String   @default("#1d4ed8") @map("primary_color") @db.VarChar(7)
+  motto                   String?
+  about                   String?
+  address                 String?
+  phone                   String?
+  email                   String?
+  facebookUrl             String?  @map("facebook_url")
+  mapUrl                  String?  @map("map_url")
   /// Object-storage key of the logo (square PNG)
-  logoKey      String?  @map("logo_key")
+  logoKey                 String?  @map("logo_key")
   /// Object-storage key of the home banner photo (preset "hero")
-  heroImageKey String?  @map("hero_image_key")
+  heroImageKey            String?  @map("hero_image_key")
   /// Optional short banner video (videos/…); heroImageKey is its poster
-  heroVideoKey String?  @map("hero_video_key")
+  heroVideoKey            String?  @map("hero_video_key")
   /// Optional wide picture that replaces logo + name + motto in the site header (layout.headerBrand = "image")
-  headerImageKey     String? @map("header_image_key")
+  headerImageKey          String?  @map("header_image_key")
   /// Same picture for dark mode (e.g. light text); falls back to headerImageKey
-  headerImageDarkKey String? @map("header_image_dark_key")
+  headerImageDarkKey      String?  @map("header_image_dark_key")
   /// Footer links to related offices: [{ "label": "สพฐ.", "url": "https://..." }] (src/core/site/footer-links.ts)
-  footerLinks  Json?    @map("footer_links")
+  footerLinks             Json?    @map("footer_links")
   /// site menu incl. dropdowns / mega menus (src/core/site/menu.ts); null = default menu
-  navMenu      Json?    @map("nav_menu")
+  navMenu                 Json?    @map("nav_menu")
   /// PWA short name (<= 12 chars shows best on home screens)
-  appShortName String?  @map("app_short_name")
+  appShortName            String?  @map("app_short_name")
   /// Ordered home sections: [{ "type": "hero", "enabled": true }, ...]
-  homeSections Json?    @map("home_sections")
+  homeSections            Json?    @map("home_sections")
   /// Ordered sections per page (PLAN §7.4): { home: [...], news: [...], ... } (src/core/site/sections.ts). Replaces homeSections.
-  pageSections Json?    @map("page_sections")
+  pageSections            Json?    @map("page_sections")
   /// Grid sizes: { homeNews: { cols, rows }, newsArchive: { cols, rows } } (src/core/site/layout.ts)
-  layout       Json?
+  layout                  Json?
   /// Renamed visitor-facing text + heading icons (src/core/site/labels.ts)
-  labels       Json?
+  labels                  Json?
   /// Student field groups teachers may export (PLAN §19.6): general | private | sensitive
-  studentExportGroups String[] @default(["general"]) @map("student_export_groups")
+  studentExportGroups     String[] @default(["general"]) @map("student_export_groups")
   /// fields students may edit themselves once student accounts exist (PLAN §19.6); empty = none
-  studentEditFields   String[] @default([]) @map("student_edit_fields")
+  studentEditFields       String[] @default([]) @map("student_edit_fields")
   /// self-edits wait for an admin/teacher approval before they replace the record
-  studentEditApproval Boolean  @default(true) @map("student_edit_approval")
+  studentEditApproval     Boolean  @default(true) @map("student_edit_approval")
   /// code staff type on /{code}/register (shared by the school; null = registration closed)
-  staffJoinCode       String?  @map("staff_join_code") @db.VarChar(40)
+  staffJoinCode           String?  @map("staff_join_code") @db.VarChar(40)
   /// new registrations wait for an admin before they can sign in
-  staffJoinApproval   Boolean  @default(true) @map("staff_join_approval")
+  staffJoinApproval       Boolean  @default(true) @map("staff_join_approval")
   /// org chart rows: [{ tier, columns, enabled }] (src/core/staff/chart.ts)
-  orgChart            Json?    @map("org_chart")
+  orgChart                Json?    @map("org_chart")
   /// default numeral display for public orders page (true = Thai numerals ๑๒๓, false = Arabic 123)
-  ordersThaiNumerals  Boolean  @default(true) @map("orders_thai_numerals")
+  ordersThaiNumerals      Boolean  @default(true) @map("orders_thai_numerals")
   /// E-Service icon visual theme: glass | vivid | soft | outline
-  eServiceStyle       String   @default("glass") @map("e_service_style") @db.VarChar(20)
+  eServiceStyle           String   @default("glass") @map("e_service_style") @db.VarChar(20)
   /// E-Service homepage layout: compact (click to open) | expanded (always show all)
-  eServiceHomeMode    String   @default("compact") @map("e_service_home_mode") @db.VarChar(20)
+  eServiceHomeMode        String   @default("compact") @map("e_service_home_mode") @db.VarChar(20)
   /// Whether public visitors may view class timetables on /{code}/academic
-  academicPublicTimetable Boolean @default(true) @map("academic_public_timetable")
+  academicPublicTimetable Boolean  @default(true) @map("academic_public_timetable")
   /// Official ปพ.1/5/6/7 signatories & school document metadata JSON (registrar, checker, director, etc.)
-  academicDocConfig       Json?   @map("academic_doc_config")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  academicDocConfig       Json?    @map("academic_doc_config")
+  updatedAt               DateTime @updatedAt @map("updated_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
@@ -444,26 +449,26 @@ model Membership {
 // ---------------------------------------------------------------------------
 
 model User {
-  id              String    @id
-  name            String
-  email           String    @unique
-  emailVerified   Boolean   @default(false) @map("email_verified")
-  image           String?
-  username        String?   @unique
-  displayUsername String?   @map("display_username")
+  id                 String   @id
+  name               String
+  email              String   @unique
+  emailVerified      Boolean  @default(false) @map("email_verified")
+  image              String?
+  username           String?  @unique
+  displayUsername    String?  @map("display_username")
   /// "superadmin" for platform owners, null for everyone else
-  platformRole    String?   @map("platform_role")
+  platformRole       String?  @map("platform_role")
   /// set for accounts created with a default password (bulk student accounts): must pick a new one at first sign-in
-  mustChangePassword Boolean @default(false) @map("must_change_password")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  mustChangePassword Boolean  @default(false) @map("must_change_password")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
-  sessions    Session[]
-  accounts    Account[]
-  memberships Membership[]
-  posts       Post[]
+  sessions           Session[]
+  accounts           Account[]
+  memberships        Membership[]
+  posts              Post[]
   announcementEvents AnnouncementEvent[]
-  staff       Staff?
+  staff              Staff?
 
   @@map("users")
 }
@@ -519,16 +524,16 @@ model Verification {
 
 /// Slideshow banners (PLAN §7.4 section "slideshow"). RLS-protected.
 model Slideshow {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId    String   @map("school_id") @db.Uuid
-  name        String
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  name              String
   /// 16/9 | 21/9 | 3/1 (src/core/slideshow/meta.ts)
-  aspect      String   @default("16/9")
-  intervalSec Int      @default(6) @map("interval_sec")
+  aspect            String   @default("16/9")
+  intervalSec       Int      @default(6) @map("interval_sec")
   /// slide | fade | kenburns | curtain | depth | blur
-  effect      String   @default("slide") @db.VarChar(20)
+  effect            String   @default("slide") @db.VarChar(20)
   /// bottom-left | bottom-center | bottom-right | center | top-left
-  textPos     String   @default("bottom-left") @map("text_pos") @db.VarChar(20)
+  textPos           String   @default("bottom-left") @map("text_pos") @db.VarChar(20)
   /// none | light | medium | dark
   shade             String   @default("medium") @db.VarChar(20)
   /// inherit (site main font) | chonburi | pridi | kanit | prompt | charm | sriracha | mali
@@ -555,22 +560,22 @@ model Slideshow {
 
 /// Platform-wide central slideshow templates managed by Super Admin (schools & districts can adopt them in 1 click).
 model CentralSlideshow {
-  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name        String         @db.VarChar(100)
-  category    String         @default("ทั่วไป") @db.VarChar(60)
-  description String?        @db.VarChar(240)
-  aspect      String         @default("16/9")
-  intervalSec Int            @default(6) @map("interval_sec")
-  effect      String         @default("kenburns") @db.VarChar(20)
-  textPos     String         @default("bottom-left") @map("text_pos") @db.VarChar(20)
-  shade       String         @default("medium") @db.VarChar(20)
-  titleFont   String         @default("inherit") @map("title_font") @db.VarChar(24)
-  showArrows  Boolean        @default(true) @map("show_arrows")
-  showDots    Boolean        @default(true) @map("show_dots")
-  published   Boolean        @default(true)
-  sortOrder   Int            @default(0) @map("sort_order")
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String   @db.VarChar(100)
+  category    String   @default("ทั่วไป") @db.VarChar(60)
+  description String?  @db.VarChar(240)
+  aspect      String   @default("16/9")
+  intervalSec Int      @default(6) @map("interval_sec")
+  effect      String   @default("kenburns") @db.VarChar(20)
+  textPos     String   @default("bottom-left") @map("text_pos") @db.VarChar(20)
+  shade       String   @default("medium") @db.VarChar(20)
+  titleFont   String   @default("inherit") @map("title_font") @db.VarChar(24)
+  showArrows  Boolean  @default(true) @map("show_arrows")
+  showDots    Boolean  @default(true) @map("show_dots")
+  published   Boolean  @default(true)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   slides CentralSlide[]
 
@@ -579,22 +584,22 @@ model CentralSlideshow {
 }
 
 model CentralSlide {
-  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slideshowId    String           @map("slideshow_id") @db.Uuid
-  imageKey       String           @map("image_key")
-  mobileImageKey String?          @map("mobile_image_key")
-  focusX         Int              @default(50) @map("focus_x")
-  focusY         Int              @default(50) @map("focus_y")
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slideshowId    String   @map("slideshow_id") @db.Uuid
+  imageKey       String   @map("image_key")
+  mobileImageKey String?  @map("mobile_image_key")
+  focusX         Int      @default(50) @map("focus_x")
+  focusY         Int      @default(50) @map("focus_y")
   title          String?
   caption        String?
-  linkUrl        String?          @map("link_url")
-  linkNewTab     Boolean          @default(true) @map("link_new_tab")
-  buttonText     String?          @map("button_text")
-  textPos        String?          @map("text_pos") @db.VarChar(20)
-  enabled        Boolean          @default(true)
-  sortOrder      Int              @default(0) @map("sort_order")
-  createdAt      DateTime         @default(now()) @map("created_at")
-  updatedAt      DateTime         @updatedAt @map("updated_at")
+  linkUrl        String?  @map("link_url")
+  linkNewTab     Boolean  @default(true) @map("link_new_tab")
+  buttonText     String?  @map("button_text")
+  textPos        String?  @map("text_pos") @db.VarChar(20)
+  enabled        Boolean  @default(true)
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   slideshow CentralSlideshow @relation(fields: [slideshowId], references: [id], onDelete: Cascade)
 
@@ -640,10 +645,10 @@ model Slide {
 }
 
 enum SchoolAffiliation {
-  OBEC      // สพฐ.
+  OBEC // สพฐ.
   LOCAL_GOV // อปท.
-  PRIVATE   // เอกชน (สช.)
-  BPP       // ตชด.
+  PRIVATE // เอกชน (สช.)
+  BPP // ตชด.
   OTHER
 }
 
@@ -655,7 +660,7 @@ enum SchoolSize {
 }
 
 enum EducationAreaKind {
-  PRIMARY   // สพป.
+  PRIMARY // สพป.
   SECONDARY // สพม.
   OTHER
 }
@@ -792,16 +797,16 @@ model AcademicYear {
   setup     Json?
   createdAt DateTime @default(now()) @map("created_at")
 
-  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classrooms  Classroom[]
-  enrollments StudentEnrollment[]
-  imports     DmcImport[]
-  terms       Term[]
-  courseOfferings CourseOffering[]
-  timetableSlots  TimetableSlot[]
-  courseEnrollments CourseEnrollment[]
-  gradingWindows    GradingWindow[]
-  gradingOverrides  GradingOverride[]
+  school                 School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classrooms             Classroom[]
+  enrollments            StudentEnrollment[]
+  imports                DmcImport[]
+  terms                  Term[]
+  courseOfferings        CourseOffering[]
+  timetableSlots         TimetableSlot[]
+  courseEnrollments      CourseEnrollment[]
+  gradingWindows         GradingWindow[]
+  gradingOverrides       GradingOverride[]
   studentTermEvaluations StudentTermEvaluation[]
 
   @@unique([schoolId, year])
@@ -817,11 +822,13 @@ model Classroom {
   room      Int
   createdAt DateTime @default(now()) @map("created_at")
 
-  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  year        AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
-  enrollments StudentEnrollment[]
+  school          School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year            AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  enrollments     StudentEnrollment[]
   courseOfferings CourseOffering[]
   timetableSlots  TimetableSlot[]
+  advisors        ClassroomAdvisor[]
+  dailyChecks     DailyRoomCheck[]
 
   @@unique([yearId, grade, room])
   @@index([schoolId])
@@ -835,37 +842,37 @@ enum Gender {
 
 /// Anyone the school keeps a record of — students now, staff/applicants later (PLAN §18.5).
 model Person {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId    String    @map("school_id") @db.Uuid
-  prefix      String?
-  firstName   String    @map("first_name")
-  lastName    String    @map("last_name")
-  firstNameEn String?   @map("first_name_en")
-  lastNameEn  String?   @map("last_name_en")
-  phone       String?
-  email       String?
-  gender      Gender?
-  birthDate   DateTime? @map("birth_date") @db.Date
-  nationality String?
-  ethnicity   String?
-  religion    String?
-  bloodGroup  String?   @map("blood_group") @db.VarChar(3)
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId        String    @map("school_id") @db.Uuid
+  prefix          String?
+  firstName       String    @map("first_name")
+  lastName        String    @map("last_name")
+  firstNameEn     String?   @map("first_name_en")
+  lastNameEn      String?   @map("last_name_en")
+  phone           String?
+  email           String?
+  gender          Gender?
+  birthDate       DateTime? @map("birth_date") @db.Date
+  nationality     String?
+  ethnicity       String?
+  religion        String?
+  bloodGroup      String?   @map("blood_group") @db.VarChar(3)
   /// AES-GCM ciphertext of the 13-digit ID / G-code (src/core/students/pii.ts) — never stored in clear
-  nationalIdEnc  String? @map("national_id_enc")
+  nationalIdEnc   String?   @map("national_id_enc")
   /// HMAC blind index for matching; unique per school
-  nationalIdHash String? @map("national_id_hash") @db.VarChar(64)
+  nationalIdHash  String?   @map("national_id_hash") @db.VarChar(64)
   /// last 4 characters, for masked display without decrypting
-  nationalIdLast4 String? @map("national_id_last4") @db.VarChar(4)
+  nationalIdLast4 String?   @map("national_id_last4") @db.VarChar(4)
   /// private storage key (never served by the public media route)
-  photoKey        String? @map("photo_key") @db.VarChar(200)
-  houseNo     String?   @map("house_no")
-  moo         String?
-  road        String?
-  subdistrict String?
-  district    String?
-  province    String?
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  photoKey        String?   @map("photo_key") @db.VarChar(200)
+  houseNo         String?   @map("house_no")
+  moo             String?
+  road            String?
+  subdistrict     String?
+  district        String?
+  province        String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   school  School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   student Student?
@@ -886,31 +893,33 @@ enum StudentStatus {
 }
 
 model Student {
-  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId    String        @map("school_id") @db.Uuid
-  personId    String        @unique @map("person_id") @db.Uuid
+  id                String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String        @map("school_id") @db.Uuid
+  personId          String        @unique @map("person_id") @db.Uuid
   /// Optional link to Better Auth user account (STUDENT role) for Student Portal access
-  userId      String?       @unique @map("user_id")
+  userId            String?       @unique @map("user_id")
   /// เลขประจำตัวนักเรียน (school's own number)
-  studentCode String        @map("student_code") @db.VarChar(20)
-  status      StudentStatus @default(ACTIVE)
+  studentCode       String        @map("student_code") @db.VarChar(20)
+  status            StudentStatus @default(ACTIVE)
   /// ด้อยโอกาส flags from the latest import, e.g. ["เด็กยากจน"]
-  disadvantages String[]    @default([])
-  previousSchool    String?   @map("previous_school")
-  profileVerifiedAt DateTime? @map("profile_verified_at")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
+  disadvantages     String[]      @default([])
+  previousSchool    String?       @map("previous_school")
+  profileVerifiedAt DateTime?     @map("profile_verified_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
 
-  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  person      Person              @relation(fields: [personId], references: [id], onDelete: Cascade)
-  enrollments StudentEnrollment[]
-  events      StudentEvent[]
-  contacts    StudentContact[]
-  snapshots   StudentSnapshot[]
+  school            School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  person            Person                  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  enrollments       StudentEnrollment[]
+  events            StudentEvent[]
+  contacts          StudentContact[]
+  snapshots         StudentSnapshot[]
   profileRequests   StudentProfileRequest[]
   courseEnrollments CourseEnrollment[]
   attendanceRecords AttendanceRecord[]
   termEvaluations   StudentTermEvaluation[]
+  dailyAttendance   DailyAttendanceMonth[]
+  dailyNotes        DailyAttendanceNote[]
 
   @@unique([schoolId, studentCode])
   @@index([schoolId, status])
@@ -1063,10 +1072,10 @@ model DmcImport {
   undo        Json?
   undoneAt    DateTime?       @map("undone_at")
 
-  school    School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  academicYear AcademicYear?  @relation(fields: [yearId], references: [id], onDelete: SetNull)
-  events    StudentEvent[]
-  snapshots StudentSnapshot[]
+  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear?     @relation(fields: [yearId], references: [id], onDelete: SetNull)
+  events       StudentEvent[]
+  snapshots    StudentSnapshot[]
 
   @@index([schoolId, status])
   @@map("dmc_imports")
@@ -1131,7 +1140,7 @@ enum Leadership {
 }
 
 enum OrgUnitKind {
-  ADMIN   // กลุ่มบริหาร / ฝ่าย
+  ADMIN // กลุ่มบริหาร / ฝ่าย
   SUBJECT // กลุ่มสาระการเรียนรู้
   SUPPORT // งานสนับสนุน
   OTHER
@@ -1171,14 +1180,15 @@ model Staff {
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  school      School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  person      Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
-  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
-  assignments StaffAssignment[]
-  courseOfferings CourseOffering[]
+  school             School                  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  person             Person                  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  user               User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignments        StaffAssignment[]
+  courseOfferings    CourseOffering[]
   timetableSlots     TimetableSlot[]
   unavailabilities   TeacherUnavailability[]
-  ownedAcademicRooms AcademicRoom[] @relation("AcademicRoomOwner")
+  ownedAcademicRooms AcademicRoom[]          @relation("AcademicRoomOwner")
+  advisedClassrooms  ClassroomAdvisor[]
 
   @@index([schoolId, status])
   @@map("staff")
@@ -1227,8 +1237,8 @@ model Term {
   endDate   DateTime @map("end_date") @db.Date
   createdAt DateTime @default(now()) @map("created_at")
 
-  school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  school          School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year            AcademicYear     @relation(fields: [yearId], references: [id], onDelete: Cascade)
   courseOfferings CourseOffering[]
 
   @@unique([yearId, number])
@@ -1242,19 +1252,19 @@ enum FileVisibility {
 
 /// Every object a school stores (PLAN §18.5 files core): storage usage/quota, owner, which module/record uses it.
 model StoredFile {
-  id          String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId    String         @map("school_id") @db.Uuid
+  id           String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String         @map("school_id") @db.Uuid
   /// storage key relative to the school prefix (e.g. files/<uuid>.pdf, private/files/<uuid>.pdf)
-  key         String         @db.VarChar(200)
-  name        String         @db.VarChar(200)
-  mime        String         @db.VarChar(120)
-  size        Int
-  visibility  FileVisibility @default(PUBLIC)
+  key          String         @db.VarChar(200)
+  name         String         @db.VarChar(200)
+  mime         String         @db.VarChar(120)
+  size         Int
+  visibility   FileVisibility @default(PUBLIC)
   /// module that owns the file (news, gallery, staff, pa, …) + optional record id
-  module      String         @db.VarChar(40)
-  refId       String?        @map("ref_id") @db.VarChar(60)
-  uploadedById String?       @map("uploaded_by_id")
-  createdAt   DateTime       @default(now()) @map("created_at")
+  module       String         @db.VarChar(40)
+  refId        String?        @map("ref_id") @db.VarChar(60)
+  uploadedById String?        @map("uploaded_by_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
@@ -1302,38 +1312,38 @@ model Approval {
 // ---------------------------------------------------------------------------
 
 model Page {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId    String    @map("school_id") @db.Uuid
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
   /// URL part after /{code}/p/ — Thai/English letters, digits, "-"; unique per school
-  slug        String    @db.VarChar(80)
-  title       String    @db.VarChar(200)
-  summary     String?   @db.VarChar(300)
-  coverKey    String?   @map("cover_key")
+  slug          String    @db.VarChar(80)
+  title         String    @db.VarChar(200)
+  summary       String?   @db.VarChar(300)
+  coverKey      String?   @map("cover_key")
   /// sanitized Tiptap JSON (src/core/content/doc.ts)
-  content     Json
+  content       Json
   /// plain text of content (search, description)
-  body        String    @default("")
+  body          String    @default("")
   /// standard | wide | full | sidebar (§21.2)
-  layout      String    @default("standard") @db.VarChar(20)
+  layout        String    @default("standard") @db.VarChar(20)
   /// plain | banner
-  header      String    @default("plain") @db.VarChar(20)
-  showUpdated Boolean   @default(true) @map("show_updated")
+  header        String    @default("plain") @db.VarChar(20)
+  showUpdated   Boolean   @default(true) @map("show_updated")
   /// show a table of contents built from the page's headings
-  toc         Boolean   @default(false)
+  toc           Boolean   @default(false)
   /// snapshot visitors see: { title, summary, coverKey, content, body, layout, header, showUpdated }
-  published   Json?
-  publishedAt DateTime? @map("published_at")
+  published     Json?
+  publishedAt   DateTime? @map("published_at")
   /// working copy differs from the published snapshot
-  dirty       Boolean   @default(true)
-  updatedById String?   @map("updated_by_id")
+  dirty         Boolean   @default(true)
+  updatedById   String?   @map("updated_by_id")
   /// who created the page — a teacher may edit (never publish) only pages they own (P5)
-  ownerId     String?   @map("owner_id")
+  ownerId       String?   @map("owner_id")
   /// snapshot a teacher sent for approval (approvals core, module "pages"); published as-is on approve
   submitted     Json?
   submittedAt   DateTime? @map("submitted_at")
   submittedById String?   @map("submitted_by_id")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   revisions PageRevision[]
@@ -1522,26 +1532,26 @@ model CentralMediaItem {
 
 /// School's own uploaded/linked media library item. RLS-protected.
 model SchoolMediaItem {
-  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId        String          @map("school_id") @db.Uuid
-  title           String          @db.VarChar(200)
-  summary         String?         @db.VarChar(500)
-  kind            MediaItemKind   @default(DOCUMENT)
-  category        String?         @db.VarChar(80)
-  subjectGroup    String?         @map("subject_group") @db.VarChar(80)
-  gradeLevels     String[]        @default([]) @map("grade_levels")
-  tags            String[]        @default([])
-  coverKey        String?         @map("cover_key")
-  fileKey         String?         @map("file_key")
-  externalUrl     String?         @map("external_url") @db.VarChar(500)
-  visibility       MediaVisibility     @default(PUBLIC)
-  published        Boolean             @default(true)
-  pinned           Boolean             @default(false)
-  authorName       String?             @map("author_name") @db.VarChar(120)
-  approvalStatus   MediaApprovalStatus @default(APPROVED) @map("approval_status")
-  reviewNote       String?             @map("review_note") @db.VarChar(300)
-  reviewedByUserId String?             @map("reviewed_by_user_id")
-  reviewedAt       DateTime?           @map("reviewed_at")
+  id                String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String              @map("school_id") @db.Uuid
+  title             String              @db.VarChar(200)
+  summary           String?             @db.VarChar(500)
+  kind              MediaItemKind       @default(DOCUMENT)
+  category          String?             @db.VarChar(80)
+  subjectGroup      String?             @map("subject_group") @db.VarChar(80)
+  gradeLevels       String[]            @default([]) @map("grade_levels")
+  tags              String[]            @default([])
+  coverKey          String?             @map("cover_key")
+  fileKey           String?             @map("file_key")
+  externalUrl       String?             @map("external_url") @db.VarChar(500)
+  visibility        MediaVisibility     @default(PUBLIC)
+  published         Boolean             @default(true)
+  pinned            Boolean             @default(false)
+  authorName        String?             @map("author_name") @db.VarChar(120)
+  approvalStatus    MediaApprovalStatus @default(APPROVED) @map("approval_status")
+  reviewNote        String?             @map("review_note") @db.VarChar(300)
+  reviewedByUserId  String?             @map("reviewed_by_user_id")
+  reviewedAt        DateTime?           @map("reviewed_at")
   viewCount         Int                 @default(0) @map("view_count")
   likeCount         Int                 @default(0) @map("like_count")
   /// When this site is an EDUCATION_AREA, allow affiliated schools to adopt this media item
@@ -1720,22 +1730,22 @@ model TopicItem {
 
 /// Official school/organization orders with Thai numeral option, Drive link or uploaded PDF. RLS-protected.
 model SchoolOrder {
-  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId        String   @map("school_id") @db.Uuid
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
   /// Order number stored in Arabic digits (e.g. "125/2569") for reliable sorting and search
-  orderNumber     String   @map("order_number") @db.VarChar(40)
+  orderNumber       String   @map("order_number") @db.VarChar(40)
   /// Buddhist Era year (e.g. 2569) derived from orderDate for fast year filters
-  orderYear       Int      @map("order_year")
-  orderDate       DateTime @map("order_date") @db.Date
-  title           String   @db.VarChar(250)
-  category        String   @default("บริหารทั่วไป") @db.VarChar(80)
+  orderYear         Int      @map("order_year")
+  orderDate         DateTime @map("order_date") @db.Date
+  title             String   @db.VarChar(250)
+  category          String   @default("บริหารทั่วไป") @db.VarChar(80)
   /// Either Google Drive / external document URL OR uploaded PDF fileKey
-  driveUrl        String?  @map("drive_url") @db.VarChar(600)
-  fileKey         String?  @map("file_key") @db.VarChar(200)
-  fileName        String?  @map("file_name") @db.VarChar(200)
-  note            String?  @db.VarChar(500)
+  driveUrl          String?  @map("drive_url") @db.VarChar(600)
+  fileKey           String?  @map("file_key") @db.VarChar(200)
+  fileName          String?  @map("file_name") @db.VarChar(200)
+  note              String?  @db.VarChar(500)
   /// INHERIT (follow school default) | THAI (force ๑๒๓) | ARABIC (force 123)
-  numeralMode     String   @default("INHERIT") @map("numeral_mode") @db.VarChar(12)
+  numeralMode       String   @default("INHERIT") @map("numeral_mode") @db.VarChar(12)
   published         Boolean  @default(true)
   viewCount         Int      @default(0) @map("view_count")
   /// When this site is an EDUCATION_AREA, share this order with affiliated schools
@@ -1784,34 +1794,34 @@ model CentralEService {
 
 /// Per-school E-Service app icons (custom or picked from CentralEService). RLS-protected.
 model SchoolEService {
-  id               String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId         String           @map("school_id") @db.Uuid
-  centralServiceId String?          @map("central_service_id") @db.Uuid
-  title            String           @db.VarChar(80)
-  description      String?          @db.VarChar(200)
-  category         String           @default("บริการทั่วไป") @db.VarChar(60)
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  centralServiceId  String?  @map("central_service_id") @db.Uuid
+  title             String   @db.VarChar(80)
+  description       String?  @db.VarChar(200)
+  category          String   @default("บริการทั่วไป") @db.VarChar(60)
   /// ICON | IMAGE
-  iconType         String           @default("ICON") @map("icon_type") @db.VarChar(12)
-  iconName         String           @default("globe") @map("icon_name") @db.VarChar(40)
-  iconColor        String           @default("#2563eb") @map("icon_color") @db.VarChar(20)
+  iconType          String   @default("ICON") @map("icon_type") @db.VarChar(12)
+  iconName          String   @default("globe") @map("icon_name") @db.VarChar(40)
+  iconColor         String   @default("#2563eb") @map("icon_color") @db.VarChar(20)
   /// School storage key ("eservices/icons/...") or platform media key ("eservices/central/...")
-  iconKey          String?          @map("icon_key") @db.VarChar(200)
-  iconIsPlatform   Boolean          @default(false) @map("icon_is_platform")
-  url              String           @db.VarChar(600)
+  iconKey           String?  @map("icon_key") @db.VarChar(200)
+  iconIsPlatform    Boolean  @default(false) @map("icon_is_platform")
+  url               String   @db.VarChar(600)
   /// PUBLIC | AUTH_REQUIRED
-  accessMode       String           @default("PUBLIC") @map("access_mode") @db.VarChar(20)
-  openNewTab       Boolean          @default(false) @map("open_new_tab")
-  showOnHome       Boolean          @default(true) @map("show_on_home")
-  showInPopup      Boolean          @default(true) @map("show_in_popup")
-  sortOrder         Int              @default(0) @map("sort_order")
-  enabled           Boolean          @default(true)
+  accessMode        String   @default("PUBLIC") @map("access_mode") @db.VarChar(20)
+  openNewTab        Boolean  @default(false) @map("open_new_tab")
+  showOnHome        Boolean  @default(true) @map("show_on_home")
+  showInPopup       Boolean  @default(true) @map("show_in_popup")
+  sortOrder         Int      @default(0) @map("sort_order")
+  enabled           Boolean  @default(true)
   /// When this site is an EDUCATION_AREA, allow affiliated schools to pick this E-Service
-  shareWithChildren Boolean          @default(false) @map("share_with_children")
+  shareWithChildren Boolean  @default(false) @map("share_with_children")
   /// Optional provenance when picked from parent district
-  sourceServiceId   String?          @map("source_service_id") @db.Uuid
-  sourceLabel       String?          @map("source_label") @db.VarChar(100)
-  createdAt         DateTime         @default(now()) @map("created_at")
-  updatedAt         DateTime         @updatedAt @map("updated_at")
+  sourceServiceId   String?  @map("source_service_id") @db.Uuid
+  sourceLabel       String?  @map("source_label") @db.VarChar(100)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   school         School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   centralService CentralEService? @relation(fields: [centralServiceId], references: [id], onDelete: SetNull)
@@ -1960,37 +1970,37 @@ model AcademicProgram {
 
 /// Subject catalog owned by a school (OBEC 8 subject groups + learner development activities + early childhood).
 model Subject {
-  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId     String   @map("school_id") @db.Uuid
-  programId    String?  @map("program_id") @db.Uuid
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  programId     String?  @map("program_id") @db.Uuid
   /// Subject code, e.g. ท11101, ค21101, ว30201
-  code         String   @db.VarChar(30)
-  nameTh       String   @map("name_th") @db.VarChar(160)
-  nameEn       String?  @map("name_en") @db.VarChar(160)
+  code          String   @db.VarChar(30)
+  nameTh        String   @map("name_th") @db.VarChar(160)
+  nameEn        String?  @map("name_en") @db.VarChar(160)
   /// THAI | MATH | SCIENCE | SOCIAL | HEALTH_PE | ART | CAREER | FOREIGN_LANG | ACTIVITY | EARLY_CHILDHOOD | OTHER
-  subjectGroup String   @default("THAI") @map("subject_group") @db.VarChar(32)
+  subjectGroup  String   @default("THAI") @map("subject_group") @db.VarChar(32)
   /// CORE (พื้นฐาน) | ELECTIVE (เพิ่มเติม) | ACTIVITY (กิจกรรมพัฒนาผู้เรียน)
-  kind         String   @default("CORE") @db.VarChar(20)
+  kind          String   @default("CORE") @db.VarChar(20)
   /// K1..K3, P1..P6, M1..M6, ALL, or custom stage code
-  gradeLevel   String   @default("P1") @map("grade_level") @db.VarChar(16)
+  gradeLevel    String   @default("P1") @map("grade_level") @db.VarChar(16)
   /// Credits (secondary), e.g. 1.50
-  credits      Decimal? @db.Decimal(4, 2)
+  credits       Decimal? @db.Decimal(4, 2)
   /// Total hours per year/term (primary uses hours/year, e.g. 160)
-  hoursPerYear Int?     @map("hours_per_year")
+  hoursPerYear  Int?     @map("hours_per_year")
   /// Recommended periods per week for timetable scheduling
-  hoursPerWeek Int      @default(1) @map("hours_per_week")
+  hoursPerWeek  Int      @default(1) @map("hours_per_week")
   /// 1 = คาบเดี่ยว, 2 = คาบคู่ติดกัน (ห้ามคร่อมพักเที่ยง)
-  blockSize     Int     @default(1) @map("block_size")
+  blockSize     Int      @default(1) @map("block_size")
   /// Optional explicit period split pattern, e.g. "2+2", "3+1", "4", "2+1+1", "1+1+1+1" (1 chunk per day, consecutive within day)
-  blockPattern  String? @map("block_pattern") @db.VarChar(32)
+  blockPattern  String?  @map("block_pattern") @db.VarChar(32)
   /// ANY | MORNING | AFTERNOON
-  preferredTime String  @default("ANY") @map("preferred_time") @db.VarChar(16)
+  preferredTime String   @default("ANY") @map("preferred_time") @db.VarChar(16)
   /// Max periods allowed on the same day (1 = ห้ามลงซ้ำวัน; 2 = เฉพาะคาบคู่)
-  maxPerDay     Int     @default(1) @map("max_per_day")
-  description  String?  @db.Text
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  maxPerDay     Int      @default(1) @map("max_per_day")
+  description   String?  @db.Text
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   school    School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   program   AcademicProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
@@ -2024,14 +2034,14 @@ model CourseOffering {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  school    School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  year      AcademicYear    @relation(fields: [yearId], references: [id], onDelete: Cascade)
-  term      Term?           @relation(fields: [termId], references: [id], onDelete: SetNull)
-  classroom Classroom       @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  subject   Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  teacher   Staff?          @relation(fields: [teacherId], references: [id], onDelete: SetNull)
-  room      AcademicRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  slots     TimetableSlot[]
+  school             School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year               AcademicYear        @relation(fields: [yearId], references: [id], onDelete: Cascade)
+  term               Term?               @relation(fields: [termId], references: [id], onDelete: SetNull)
+  classroom          Classroom           @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher            Staff?              @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  room               AcademicRoom?       @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  slots              TimetableSlot[]
   courseEnrollments  CourseEnrollment[]
   attendanceRecords  AttendanceRecord[]
   scoreRatioRequests ScoreRatioRequest[]
@@ -2124,11 +2134,11 @@ model TimetableSlot {
 
 /// Room / Lab / Building registry per school for typo-proof room conflict detection. RLS-protected.
 model AcademicRoom {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId  String   @map("school_id") @db.Uuid
-  code      String   @db.VarChar(30)
-  name      String   @db.VarChar(100)
-  building  String?  @db.VarChar(60)
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  code         String   @db.VarChar(30)
+  name         String   @db.VarChar(100)
+  building     String?  @db.VarChar(60)
   /// CLASSROOM | LAB_SCI | LAB_COM | ART_MUSIC | GYM | AUDITORIUM | OTHER
   roomType     String   @default("CLASSROOM") @map("room_type") @db.VarChar(24)
   /// Optional subject group department (e.g. MATH, SCIENCE, FOREIGN_LANG) for Room Pool matching
@@ -2137,10 +2147,10 @@ model AcademicRoom {
   ownerStaffId String?  @map("owner_staff_id") @db.Uuid
   capacity     Int?
   /// True for open fields/auditoriums where multiple classrooms can share the same time slot
-  shared    Boolean  @default(false)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  shared       Boolean  @default(false)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   school     School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   ownerStaff Staff?           @relation("AcademicRoomOwner", fields: [ownerStaffId], references: [id], onDelete: SetNull)
@@ -2173,38 +2183,38 @@ model TeacherUnavailability {
 
 /// Phase 6.2: Student registration & gradebook (ปพ.5) per course offering. RLS-protected.
 model CourseEnrollment {
-  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId     String   @map("school_id") @db.Uuid
-  yearId       String   @map("year_id") @db.Uuid
-  termNumber   Int      @default(1) @map("term_number")
-  offeringId   String   @map("offering_id") @db.Uuid
-  studentId    String   @map("student_id") @db.Uuid
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  yearId         String    @map("year_id") @db.Uuid
+  termNumber     Int       @default(1) @map("term_number")
+  offeringId     String    @map("offering_id") @db.Uuid
+  studentId      String    @map("student_id") @db.Uuid
   /// ENROLLED | DROPPED | COMPLETED
-  status       String   @default("ENROLLED") @db.VarChar(16)
+  status         String    @default("ENROLLED") @db.VarChar(16)
   /// Per-unit scores JSON: { [unitId]: number | null } — sum syncs into scoreCollect
-  unitScores   Json?    @map("unit_scores")
+  unitScores     Json?     @map("unit_scores")
   /// OBEC 2551 (RTW + 8 desirable traits) or Primary 2568 Competency assessments JSON
-  assessments  Json?    @map("assessments")
+  assessments    Json?     @map("assessments")
   /// วิชากิจกรรม: { c: { [criterionId]: boolean }, att?: boolean (เวลาเรียนแบบติ๊กเอง), override?: "ผ" | "มผ" }
-  activityChecks Json?  @map("activity_checks")
-  scoreCollect Decimal? @map("score_collect") @db.Decimal(5, 2)
-  scoreMidterm Decimal? @map("score_midterm") @db.Decimal(5, 2)
-  scoreFinal   Decimal? @map("score_final") @db.Decimal(5, 2)
-  scoreTotal   Decimal? @map("score_total") @db.Decimal(5, 2)
+  activityChecks Json?     @map("activity_checks")
+  scoreCollect   Decimal?  @map("score_collect") @db.Decimal(5, 2)
+  scoreMidterm   Decimal?  @map("score_midterm") @db.Decimal(5, 2)
+  scoreFinal     Decimal?  @map("score_final") @db.Decimal(5, 2)
+  scoreTotal     Decimal?  @map("score_total") @db.Decimal(5, 2)
   /// OBEC grade: "4" | "3.5" | "3" | "2.5" | "2" | "1.5" | "1" | "0" | "ร" | "มส" | "ผ" | "มผ"
-  grade         String?   @db.VarChar(8)
-  gradePoint    Decimal?  @map("grade_point") @db.Decimal(3, 2)
+  grade          String?   @db.VarChar(8)
+  gradePoint     Decimal?  @map("grade_point") @db.Decimal(3, 2)
   /// Remedial / Re-exam tracking (preserves original 0 / ร / มส per OBEC regulations)
-  originalGrade String?   @map("original_grade") @db.VarChar(8)
-  remedialScore Decimal?  @map("remedial_score") @db.Decimal(5, 2)
-  remedialGrade String?   @map("remedial_grade") @db.VarChar(8)
-  remedialRound Int       @default(0) @map("remedial_round")
-  remedialNote  String?   @map("remedial_note") @db.VarChar(160)
-  remedialAt    DateTime? @map("remedial_at")
-  locked        Boolean   @default(false)
-  note         String?  @db.VarChar(120)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  originalGrade  String?   @map("original_grade") @db.VarChar(8)
+  remedialScore  Decimal?  @map("remedial_score") @db.Decimal(5, 2)
+  remedialGrade  String?   @map("remedial_grade") @db.VarChar(8)
+  remedialRound  Int       @default(0) @map("remedial_round")
+  remedialNote   String?   @map("remedial_note") @db.VarChar(160)
+  remedialAt     DateTime? @map("remedial_at")
+  locked         Boolean   @default(false)
+  note           String?   @db.VarChar(120)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   year     AcademicYear   @relation(fields: [yearId], references: [id], onDelete: Cascade)
@@ -2268,18 +2278,18 @@ model ScoreRatioRequest {
 
 /// Global school-wide open/close grading windows per academic year + term. RLS-protected.
 model GradingWindow {
-  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId     String   @map("school_id") @db.Uuid
-  yearId       String   @map("year_id") @db.Uuid
-  termNumber   Int      @default(1) @map("term_number")
-  collectOpen  Boolean  @default(true) @map("collect_open")
-  midtermOpen  Boolean  @default(false) @map("midterm_open")
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  yearId           String   @map("year_id") @db.Uuid
+  termNumber       Int      @default(1) @map("term_number")
+  collectOpen      Boolean  @default(true) @map("collect_open")
+  midtermOpen      Boolean  @default(false) @map("midterm_open")
   finalOpen        Boolean  @default(false) @map("final_open")
   remedialOpen     Boolean  @default(false) @map("remedial_open")
   /// When true, students can view grades & print ปพ.6 for this year/term in Student Portal
   resultsPublished Boolean  @default(false) @map("results_published")
   updatedById      String?  @map("updated_by_id")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   school School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   year   AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
@@ -2320,24 +2330,24 @@ model GradingOverride {
 
 /// Consolidated per-student term/annual evaluation summary for ปพ.6 & ปพ.1 (traits, RTW, activities, 2568 competencies, homeroom comment). RLS-protected.
 model StudentTermEvaluation {
-  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  schoolId            String   @map("school_id") @db.Uuid
-  yearId              String   @map("year_id") @db.Uuid
-  termNumber          Int      @default(1) @map("term_number")
-  studentId           String   @map("student_id") @db.Uuid
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId          String   @map("school_id") @db.Uuid
+  yearId            String   @map("year_id") @db.Uuid
+  termNumber        Int      @default(1) @map("term_number")
+  studentId         String   @map("student_id") @db.Uuid
   /// OBEC 2551 Reading/Thinking/Writing summary (0..3)
-  rtwLevel            Int?     @map("rtw_level")
+  rtwLevel          Int?     @map("rtw_level")
   /// OBEC 2551 Desirable Traits summary (0..3) + JSON breakdown of 8 traits
-  traitsLevel         Int?     @map("traits_level")
-  traitsDetail        Json?    @map("traits_detail")
+  traitsLevel       Int?     @map("traits_level")
+  traitsDetail      Json?    @map("traits_detail")
   /// Learner Development Activities: { guidance: "ผ"|"มผ", club: "ผ"|"มผ", social: "ผ"|"มผ" }
-  activities          Json?
+  activities        Json?
   /// Primary 2568 Competency summary: { levels: Record<string, 1..4>, overall: 1..4, narrative: string }
-  competencySummary   Json?    @map("competency_summary")
-  homeroomComment     String?  @map("homeroom_comment") @db.VarChar(500)
-  updatedById         String?  @map("updated_by_id")
-  createdAt           DateTime @default(now()) @map("created_at")
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  competencySummary Json?    @map("competency_summary")
+  homeroomComment   String?  @map("homeroom_comment") @db.VarChar(500)
+  updatedById       String?  @map("updated_by_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   school  School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   year    AcademicYear @relation(fields: [yearId], references: [id], onDelete: Cascade)
@@ -2346,4 +2356,101 @@ model StudentTermEvaluation {
   @@unique([yearId, termNumber, studentId])
   @@index([schoolId, yearId, termNumber])
   @@map("academic_student_term_evaluations")
+}
+
+/// ครูที่ปรึกษาประจำห้อง 1–2 คน (slot 1 = หลัก, 2 = ร่วม) — เช็คชื่อรายวัน (PLAN §19). RLS-protected.
+model ClassroomAdvisor {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  classroomId String   @map("classroom_id") @db.Uuid
+  staffId     String   @map("staff_id") @db.Uuid
+  slot        Int      @default(1) @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([classroomId, slot])
+  @@unique([classroomId, staffId])
+  @@index([schoolId])
+  @@index([staffId])
+  @@map("classroom_advisors")
+}
+
+/// เช็คชื่อรายวันแบบย่อ: 1 แถวต่อนักเรียนต่อเดือน, days[i] = สถานะของวันที่ i+1
+/// ('.' ยังไม่เช็ค/วันหยุด, P มา, L สาย, A ขาด, S ป่วย, K ลากิจ, E กิจกรรม) — ~10 แถว/คน/ปี แทน ~200. RLS-protected.
+model DailyAttendanceMonth {
+  schoolId  String   @map("school_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  /// first day of the month
+  month     DateTime @db.Date
+  days      String   @db.Char(31)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, month])
+  @@index([schoolId, month])
+  @@map("daily_attendance_months")
+}
+
+/// สรุปเช็คชื่อรายห้องรายวัน (จำนวนแต่ละสถานะ + ใครเช็ค วิธีไหน) — แดชบอร์ด/แนวโน้ม/ส่งเขต ไม่ต้องอ่านรายคน. RLS-protected.
+model DailyRoomCheck {
+  schoolId    String   @map("school_id") @db.Uuid
+  classroomId String   @map("classroom_id") @db.Uuid
+  date        DateTime @db.Date
+  total       Int      @db.SmallInt
+  present     Int      @db.SmallInt
+  late        Int      @db.SmallInt
+  absent      Int      @db.SmallInt
+  sick        Int      @db.SmallInt
+  leave       Int      @db.SmallInt
+  activity    Int      @db.SmallInt
+  /// TEACHER (ครูที่ปรึกษา) | later: GEO, QR, CARD, FACE
+  method      String   @default("TEACHER") @db.VarChar(12)
+  checkedById String?  @map("checked_by_id")
+  checkedAt   DateTime @default(now()) @map("checked_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@id([classroomId, date])
+  @@index([schoolId, date])
+  @@map("daily_room_checks")
+}
+
+/// หมายเหตุรายคนรายวัน เก็บเฉพาะที่มี (เช่น เหตุผลการลา). RLS-protected.
+model DailyAttendanceNote {
+  schoolId  String   @map("school_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  date      DateTime @db.Date
+  note      String   @db.VarChar(120)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, date])
+  @@index([schoolId, date])
+  @@map("daily_attendance_notes")
+}
+
+/// ตั้งค่าเช็คชื่อรายวันของโรงเรียน (เวลาเข้าแถว/สาย/เตือน, วันเรียน). RLS-protected.
+model DailyAttendanceSettings {
+  schoolId    String   @id @map("school_id") @db.Uuid
+  lineUpTime  String   @default("07:45") @map("line_up_time") @db.VarChar(5)
+  lateAfter   String   @default("08:00") @map("late_after") @db.VarChar(5)
+  remindAfter String   @default("08:30") @map("remind_after") @db.VarChar(5)
+  /// ISO weekdays 1=Mon … 7=Sun
+  schoolDays  Int[]    @default([1, 2, 3, 4, 5]) @map("school_days")
+  /// how many days back a teacher may still fix (admins: any day)
+  editDays    Int      @default(7) @map("edit_days") @db.SmallInt
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("daily_attendance_settings")
 }

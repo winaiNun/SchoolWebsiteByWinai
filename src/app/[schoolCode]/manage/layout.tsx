@@ -107,7 +107,7 @@ async function ManageFrame({ children, params }: { children: React.ReactNode; pa
     { href: `${base}/approvals`, label: "งานรออนุมัติ", icon: "approved", group: "main", on: isStaff && !isPersonal, badge: inbox?.total },
     ...moduleManageNav(modules, membership.role)
       .filter((n) => {
-        if (!isSchool && (n.group === "academic" || n.group === "registry")) return false;
+        if (!isSchool && (n.group === "academic" || n.group === "registry" || n.group === "affairs")) return false;
         if (isPersonal && n.group === "people") return false;
         if (n.path === "/orders") return isAdmin || membership.delegatedModules.includes("orders");
         if (n.path === "/e-services") return isAdmin || membership.delegatedModules.includes("eServices");

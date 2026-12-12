@@ -23,6 +23,7 @@
     "db:seed:news": "tsx scripts/seed-demo-news.ts",
     "db:seed:geo": "tsx scripts/seed-geo.ts",
     "db:seed:staff": "tsx scripts/seed-fake-staff.ts",
+    "db:seed:daily": "tsx scripts/seed-daily-attendance.ts",
     "storage:cleanup": "tsx scripts/storage-cleanup.ts",
     "labels:check": "tsx scripts/labels-check.ts"
   },
