@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireSchoolMember } from "@/core/auth/session";
 import { tenantDb } from "@/core/tenant/db";
 import { getSite } from "@/core/site/data";
@@ -34,6 +34,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/studen
   const tdb = tenantDb(school.id);
 
   const previewId = membership.role === "SCHOOL_ADMIN" && /^[0-9a-f-]{36}$/i.test(one("studentId")) ? one("studentId") : null;
+  if (!previewId) {
+    // accounts created with the birth-date default must pick their own password first (PLAN §19.4)
+    const me = await tdb.user.findUnique({ where: { id: session.user.id }, select: { mustChangePassword: true } });
+    if (me?.mustChangePassword) redirect(`/${seg}/student/change-password`);
+  }
   const student = await tdb.student.findFirst({
     where: previewId ? { id: previewId } : { userId: session.user.id },
     include: {

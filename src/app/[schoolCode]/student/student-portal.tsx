@@ -166,6 +166,9 @@ export function StudentPortal({
             <Link href={`/${schoolCode}`} className="rounded-lg bg-white/15 px-3 py-1.5 font-medium hover:bg-white/25">
               หน้าเว็บโรงเรียน
             </Link>
+            <Link href={`/${schoolCode}/student/change-password`} className="rounded-lg bg-white/15 px-3 py-1.5 font-medium hover:bg-white/25">
+              เปลี่ยนรหัสผ่าน
+            </Link>
             <button
               type="button"
               onClick={signOut}

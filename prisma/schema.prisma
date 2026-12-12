@@ -453,6 +453,8 @@ model User {
   displayUsername String?   @map("display_username")
   /// "superadmin" for platform owners, null for everyone else
   platformRole    String?   @map("platform_role")
+  /// set for accounts created with a default password (bulk student accounts): must pick a new one at first sign-in
+  mustChangePassword Boolean @default(false) @map("must_change_password")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 

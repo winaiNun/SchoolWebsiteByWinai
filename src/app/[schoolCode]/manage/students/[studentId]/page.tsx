@@ -12,6 +12,8 @@ import { StudentEventForm } from "./event-form";
 import { StudentPhotoField } from "./photo-field";
 import { GpaxProfileForm } from "./gpax-profile-form";
 import { studentPhotoUrl } from "@/core/students/access";
+import { StudentAccountBox } from "./account-box";
+import { BasicInfoCard } from "./basic-info-form";
 
 const ROLE = { GUARDIAN: "ผู้ปกครอง", FATHER: "บิดา", MOTHER: "มารดา" } as const;
 const box = "rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
@@ -45,12 +47,20 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
       contacts: true,
       enrollments: { orderBy: { year: { year: "desc" } }, include: { year: { select: { year: true } }, classroom: { select: { grade: true, room: true } } } },
       events: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] },
-      snapshots: { orderBy: { import: { dataDate: "desc" } }, take: 1, include: { import: { select: { dataDate: true } } } },
+      snapshots: { orderBy: { import: { dataDate: "desc" } }, take: 1, include: { import: { select: { dataDate: true, year: true, round: true } } } },
     },
   });
   if (!s) notFound();
   const p = s.person;
   const snap = s.snapshots[0];
+  const account = s.userId
+    ? await tenantDb(school.id).user.findUnique({ where: { id: s.userId }, select: { mustChangePassword: true } })
+    : null;
+  const accountStatus = !account ? "none" : account.mustChangePassword ? "pending" : "active";
+  const today = new Date();
+  const age = p.birthDate
+    ? today.getUTCFullYear() - p.birthDate.getUTCFullYear() - (today.getUTCMonth() * 100 + today.getUTCDate() < p.birthDate.getUTCMonth() * 100 + p.birthDate.getUTCDate() ? 1 : 0)
+    : null;
   const address = [p.houseNo, p.moo && `หมู่ ${p.moo}`, p.road, p.subdistrict && `ต.${p.subdistrict}`, p.district && `อ.${p.district}`, p.province && `จ.${p.province}`].filter(Boolean).join(" ");
 
   return (
@@ -79,27 +89,67 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
 
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-5">
-          <section className={box}>
-            <h2 className="mb-3 font-semibold">ข้อมูลส่วนตัว</h2>
+          <BasicInfoCard
+            schoolCode={schoolCode}
+            studentId={s.id}
+            source={snap ? `จาก DMC ปีการศึกษา ${snap.import.year} รอบ ${snap.import.round} · ข้อมูล ณ ${formatThaiDate(snap.import.dataDate)}` : "ยังไม่มีข้อมูลจาก DMC"}
+            initial={{
+              prefix: p.prefix,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              gender: p.gender === "MALE" || p.gender === "FEMALE" ? p.gender : null,
+              birthDate: p.birthDate ? p.birthDate.toISOString().slice(0, 10) : null,
+              nationality: p.nationality,
+              ethnicity: p.ethnicity,
+              religion: p.religion,
+              bloodGroup: p.bloodGroup,
+              houseNo: p.houseNo,
+              moo: p.moo,
+              road: p.road,
+              subdistrict: p.subdistrict,
+              district: p.district,
+              province: p.province,
+            }}
+          >
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <Field label="เลขประจำตัวนักเรียน">
+                <span className="font-mono">{s.studentCode}</span>
+              </Field>
               <Field label="เลขประจำตัวประชาชน">{maskId(p.nationalIdLast4)}</Field>
+              <Field label="คำนำหน้า · ชื่อ · นามสกุล">{[p.prefix, p.firstName, p.lastName].filter(Boolean).join(" ")}</Field>
               <Field label="เพศ">{p.gender === "MALE" ? "ชาย" : p.gender === "FEMALE" ? "หญิง" : null}</Field>
-              <Field label="วันเกิด">{p.birthDate && formatThaiDate(p.birthDate)}</Field>
-              <Field label="สัญชาติ / เชื้อชาติ">{[p.nationality, p.ethnicity].filter(Boolean).join(" / ")}</Field>
-              <Field label="ศาสนา">{p.religion}</Field>
+              <Field label="วันเกิด">
+                {p.birthDate ? (
+                  <>
+                    {formatThaiDate(p.birthDate)} <span className="text-xs text-zinc-500">(อายุ {age} ปี)</span>
+                  </>
+                ) : (
+                  <span className="text-amber-700 dark:text-amber-400">ไม่มีข้อมูล</span>
+                )}
+              </Field>
               <Field label="กลุ่มเลือด">{p.bloodGroup}</Field>
+              <Field label="สัญชาติ">{p.nationality}</Field>
+              <Field label="เชื้อชาติ">{p.ethnicity}</Field>
+              <Field label="ศาสนา">{p.religion}</Field>
               <div className="col-span-2 sm:col-span-3">
-                <Field label="ที่อยู่">{address}</Field>
+                <Field label="ที่อยู่ (บ้านเลขที่ · หมู่ · ถนน/ซอย · ตำบล · อำเภอ · จังหวัด)">{address}</Field>
               </div>
-              <Field label="ความด้อยโอกาส">{s.disadvantages.join(", ")}</Field>
+              <div className="col-span-2 sm:col-span-3">
+                <Field label="ความด้อยโอกาส">{s.disadvantages.join(", ")}</Field>
+              </div>
               {snap && (
                 <>
-                  <Field label={`น้ำหนัก (ณ ${formatThaiDate(snap.import.dataDate, { short: true })})`}>{snap.weightKg && `${Number(snap.weightKg)} กก.`}</Field>
+                  <Field label="ชั้น/ห้อง ตาม DMC">{classLabel(snap.grade, snap.room)}</Field>
+                  <Field label="อายุ (ปี) ตาม DMC">{snap.ageYears}</Field>
+                  <Field label="น้ำหนัก">{snap.weightKg && `${Number(snap.weightKg)} กก.`}</Field>
                   <Field label="ส่วนสูง">{snap.heightCm && `${Number(snap.heightCm)} ซม.`}</Field>
+                  {snap.weightKg && snap.heightCm && (
+                    <Field label="ดัชนีมวลกาย (BMI)">{(Number(snap.weightKg) / (Number(snap.heightCm) / 100) ** 2).toFixed(1)}</Field>
+                  )}
                 </>
               )}
             </dl>
-          </section>
+          </BasicInfoCard>
 
           <section className={box}>
             <h2 className="mb-3 font-semibold">ผู้ปกครอง</h2>
@@ -153,6 +203,7 @@ async function Content({ params }: { params: PageProps<"/[schoolCode]/manage/stu
         </div>
 
         <div className="flex flex-col gap-5">
+          <StudentAccountBox schoolCode={schoolCode} studentId={s.id} studentCode={s.studentCode} status={accountStatus} hasBirthDate={Boolean(p.birthDate)} />
           <section className={box}>
             <h2 className="mb-3 font-semibold">บันทึกเหตุการณ์</h2>
             <StudentEventForm schoolCode={schoolCode} studentId={s.id} today={toBangkokLocal(new Date()).slice(0, 10)} />

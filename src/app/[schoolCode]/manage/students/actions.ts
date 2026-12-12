@@ -361,7 +361,13 @@ export async function saveStudentGpaxProfile(
     nationalId: string;
   }[] = [];
 
+  // "บิดา/มารดาเป็นผู้ปกครอง": the guardian is copied from that parent after saving (ID card included,
+  // which the form cannot send back because it only holds the last 4 digits)
+  const guardianFromRaw = String(form.get("guardianFrom") ?? "");
+  const guardianFrom: "FATHER" | "MOTHER" | null = guardianFromRaw === "FATHER" || guardianFromRaw === "MOTHER" ? guardianFromRaw : null;
+
   for (const r of roles) {
+    if (r.key === "GUARDIAN" && guardianFrom) continue;
     const nidRaw = String(form.get(`${r.prefix}NationalId`) ?? "").trim();
     const nidCheck = validateNationalId(nidRaw, { allowGCode: false, required: false });
     if (!nidCheck.ok) return { error: `เลขบัตร${r.label}: ${nidCheck.error}` };
@@ -385,6 +391,11 @@ export async function saveStudentGpaxProfile(
   const motherNid = parsedContacts.find((c) => c.role === "MOTHER")?.nationalId;
   if (fatherNid && motherNid && fatherNid === motherNid) {
     return { error: "เลขประจำตัวประชาชนของบิดาและมารดาต้องไม่ซ้ำกัน" };
+  }
+
+  if (guardianFrom) {
+    const src = parsedContacts.find((c) => c.role === guardianFrom);
+    if (!src?.firstName) return { error: `กรอกชื่อ${guardianFrom === "FATHER" ? "บิดา" : "มารดา"}ก่อน จึงจะใช้เป็นผู้ปกครองได้` };
   }
 
   const verifyChecked = form.get("markVerified") === "on";
@@ -478,12 +489,34 @@ export async function saveStudentGpaxProfile(
       });
     }
 
+    if (guardianFrom) {
+      const src = await tx.studentContact.findUnique({ where: { studentId_role: { studentId: student.id, role: guardianFrom } } });
+      if (src) {
+        const copy = {
+          prefix: src.prefix,
+          firstName: src.firstName,
+          lastName: src.lastName,
+          occupation: src.occupation,
+          phone: src.phone,
+          relation: guardianFrom === "FATHER" ? "บิดา" : "มารดา",
+          nationalIdEnc: src.nationalIdEnc,
+          nationalIdHash: src.nationalIdHash,
+          nationalIdLast4: src.nationalIdLast4,
+        };
+        await tx.studentContact.upsert({
+          where: { studentId_role: { studentId: student.id, role: "GUARDIAN" } },
+          create: { schoolId: school.id, studentId: student.id, role: "GUARDIAN", ...copy },
+          update: copy,
+        });
+      }
+    }
+
     await tx.auditLog.create({
       data: {
         schoolId: school.id,
         userId: session.user.id,
         action: "student.gpax_profile.update",
-        detail: { studentId: student.id, verified: verifyChecked },
+        detail: { studentId: student.id, verified: verifyChecked, guardianFrom },
       },
     });
     return { ok: "บันทึกข้อมูลประวัติ GPAX และเลขบัตรผู้ปกครองเรียบร้อยแล้ว" };

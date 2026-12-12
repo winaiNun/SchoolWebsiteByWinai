@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { ThaiIdInput } from "@/components/thai-id-input";
 import { saveStudentGpaxProfile, type StudentsState } from "../actions";
@@ -41,6 +41,13 @@ export function GpaxProfileForm({
   const [state, action, pending] = useActionState<StudentsState, FormData>(
     saveStudentGpaxProfile.bind(null, schoolCode),
     {},
+  );
+
+  // Pre-tick when the saved guardian is the same person as the father / mother
+  const same = (a: ContactInit | null, b: ContactInit | null) =>
+    Boolean(a?.firstName && b?.firstName && a.firstName === b.firstName && (a.lastName ?? "") === (b.lastName ?? ""));
+  const [guardianFrom, setGuardianFrom] = useState<"" | "FATHER" | "MOTHER">(
+    same(initial.guardian, initial.father) ? "FATHER" : same(initial.guardian, initial.mother) ? "MOTHER" : "",
   );
 
   const missing: string[] = [];
@@ -110,6 +117,8 @@ export function GpaxProfileForm({
         </label>
       </div>
 
+      <input type="hidden" name="guardianFrom" value={guardianFrom} />
+
       {/* Father / Mother / Guardian blocks */}
       {(
         [
@@ -119,7 +128,26 @@ export function GpaxProfileForm({
         ] as const
       ).map(({ key, title, data, showRelation }) => (
         <div key={key} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-          <h3 className="mb-2.5 text-sm font-semibold">{title}</h3>
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{title}</h3>
+            {key !== "guardian" && (
+              <label className="flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800 dark:bg-blue-500/10 dark:text-blue-300">
+                <input
+                  type="checkbox"
+                  checked={guardianFrom === (key === "father" ? "FATHER" : "MOTHER")}
+                  onChange={(e) => setGuardianFrom(e.target.checked ? (key === "father" ? "FATHER" : "MOTHER") : "")}
+                  className="h-3.5 w-3.5"
+                />
+                {key === "father" ? "บิดา" : "มารดา"}เป็นผู้ปกครอง
+              </label>
+            )}
+          </div>
+          {key === "guardian" && guardianFrom ? (
+            <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">
+              ผู้ปกครองคือ<b>{guardianFrom === "FATHER" ? "บิดา" : "มารดา"}</b> — เมื่อกดบันทึก ระบบจะคัดลอกชื่อ เลขบัตร เบอร์โทร และอาชีพจากข้อมูล
+              {guardianFrom === "FATHER" ? "บิดา" : "มารดา"}มาใส่ให้ (ความเกี่ยวข้อง = {guardianFrom === "FATHER" ? "บิดา" : "มารดา"})
+            </p>
+          ) : (
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className="text-xs text-zinc-500">คำนำหน้า</span>
@@ -154,6 +182,7 @@ export function GpaxProfileForm({
               </label>
             )}
           </div>
+          )}
         </div>
       ))}
 

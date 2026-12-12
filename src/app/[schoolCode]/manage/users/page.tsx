@@ -21,6 +21,8 @@ async function Users({ params }: { params: PageProps<"/[schoolCode]/manage/users
   const db = tenantDb(school.id);
   const [members, unlinkedStaffRows] = await Promise.all([
     db.membership.findMany({
+      // student accounts are managed in /manage/students/accounts
+      where: { role: { not: "STUDENT" } },
       include: { user: { select: { name: true, username: true } } },
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
     }),

@@ -17,8 +17,18 @@ export const LOCAL_ID_PATTERN = /^[a-zA-Z0-9._-]{1,40}$/;
  */
 export async function createCredentialUser(
   tx: Pick<PrismaClient, "user" | "account">,
-  input: { name: string; password: string; email?: string; username?: string; platformRole?: string },
+  input: {
+    name: string;
+    /** plain password, or `passwordHash` already made with hashPassword (bulk creation hashes outside the transaction) */
+    password?: string;
+    passwordHash?: string;
+    email?: string;
+    username?: string;
+    platformRole?: string;
+    mustChangePassword?: boolean;
+  },
 ) {
+  if (!input.passwordHash && !input.password) throw new Error("password required");
   const id = randomUUID();
   const email = (input.email ?? `${input.username}@users.school.invalid`).toLowerCase();
   const user = await tx.user.create({
@@ -29,6 +39,7 @@ export async function createCredentialUser(
       username: input.username ?? null,
       displayUsername: input.username ?? null,
       platformRole: input.platformRole ?? null,
+      mustChangePassword: input.mustChangePassword ?? false,
     },
   });
   await tx.account.create({
@@ -37,7 +48,7 @@ export async function createCredentialUser(
       accountId: id,
       providerId: "credential",
       userId: id,
-      password: await hashPassword(input.password),
+      password: input.passwordHash ?? (await hashPassword(input.password ?? "")),
     },
   });
   return user;
