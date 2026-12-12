@@ -231,105 +231,144 @@ export async function saveGradesBatch(
     return { error: "ข้อมูลคะแนนไม่ถูกต้อง" };
   }
 
-  const parseScore = (raw: string, max = 100): number | null => {
+  // A score outside 0..full mark used to be saved as empty (silently wiping the cell).
+  // Now any bad cell rejects the whole save and says which student / column.
+  type ScoreIssue = { enrollmentId: string; column: string; value: string; max: number };
+  const issues: ScoreIssue[] = [];
+  const parseScore = (raw: string, max: number, enrollmentId: string, column: string): number | null => {
     const s = String(raw ?? "").trim();
     if (!s) return null;
     const n = Number(s);
-    if (!Number.isFinite(n) || n < 0 || n > max) return null;
+    if (!Number.isFinite(n) || n < 0 || n > max) {
+      issues.push({ enrollmentId, column, value: s, max });
+      return null;
+    }
     return Math.round(n * 100) / 100;
   };
+  class ScoreRangeError extends Error {}
 
   let saved = 0;
   const ctx = await requireOfferingTeacherOrAcademic(schoolCode, offeringId);
   const isAdmin = canManageAcademic(ctx.membership);
-  await tenantTx(school.id, async (tx) => {
-    const offering = await tx.courseOffering.findUnique({
-      where: { id: offeringId },
-      include: { subject: { select: { kind: true } } },
-    });
-    if (!offering) throw new Error("ไม่พบรายวิชา");
-    const isActivity = offering.subject.kind === "ACTIVITY";
-    const cfg = normalizeScoringConfig(offering.scoringConfig);
+  try {
+    await tenantTx(school.id, async (tx) => {
+      const offering = await tx.courseOffering.findUnique({
+        where: { id: offeringId },
+        include: { subject: { select: { kind: true } } },
+      });
+      if (!offering) throw new Error("ไม่พบรายวิชา");
+      const isActivity = offering.subject.kind === "ACTIVITY";
+      const cfg = normalizeScoringConfig(offering.scoringConfig);
 
-    // Server-side enforcement of Measurement Open/Close Windows (+ Per-Teacher/Offering Override)
-    const [globalWin, teacherOv, offeringOv] = await Promise.all([
-      tx.gradingWindow.findUnique({ where: { yearId_termNumber: { yearId: offering.yearId, termNumber: offering.termNumber } } }),
-      offering.teacherId
-        ? tx.gradingOverride.findFirst({
-            where: { yearId: offering.yearId, termNumber: offering.termNumber, staffId: offering.teacherId, offeringId: null },
-            orderBy: { createdAt: "desc" },
-          })
-        : Promise.resolve(null),
-      tx.gradingOverride.findFirst({
-        where: { yearId: offering.yearId, termNumber: offering.termNumber, offeringId: offering.id },
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
-    const eff = resolveEffectiveGradingAccess({ globalWindow: globalWin, teacherOverride: teacherOv, offeringOverride: offeringOv });
-    const allowCollect = isAdmin || eff.collectOpen;
-    const allowMidterm = isAdmin || eff.midtermOpen;
-    const allowFinal = isAdmin || eff.finalOpen;
+      // Server-side enforcement of Measurement Open/Close Windows (+ Per-Teacher/Offering Override)
+      const [globalWin, teacherOv, offeringOv] = await Promise.all([
+        tx.gradingWindow.findUnique({ where: { yearId_termNumber: { yearId: offering.yearId, termNumber: offering.termNumber } } }),
+        offering.teacherId
+          ? tx.gradingOverride.findFirst({
+              where: { yearId: offering.yearId, termNumber: offering.termNumber, staffId: offering.teacherId, offeringId: null },
+              orderBy: { createdAt: "desc" },
+            })
+          : Promise.resolve(null),
+        tx.gradingOverride.findFirst({
+          where: { yearId: offering.yearId, termNumber: offering.termNumber, offeringId: offering.id },
+          orderBy: { createdAt: "desc" },
+        }),
+      ]);
+      const eff = resolveEffectiveGradingAccess({ globalWindow: globalWin, teacherOverride: teacherOv, offeringOverride: offeringOv });
+      const allowCollect = isAdmin || eff.collectOpen;
+      const allowMidterm = isAdmin || eff.midtermOpen;
+      const allowFinal = isAdmin || eff.finalOpen;
 
-    const existingRows = await tx.courseEnrollment.findMany({
-      where: { offeringId },
-      select: { id: true, unitScores: true, scoreCollect: true, scoreMidterm: true, scoreFinal: true, locked: true },
-    });
-    const existingMap = new Map(existingRows.map((r) => [r.id, r]));
-
-    for (const item of items) {
-      if (!UUID.test(item.enrollmentId)) continue;
-      const prev = existingMap.get(item.enrollmentId);
-      if (!prev || prev.locked) continue;
-
-      let cleanUnitScores: Record<string, number | null> | undefined;
-      let collect: number | null;
-      if (allowCollect) {
-        if (item.unitScores && cfg.units.length > 0) {
-          cleanUnitScores = {};
-          for (const u of cfg.units) {
-            cleanUnitScores[u.id] = parseScore(item.unitScores[u.id] ?? "", u.maxScore);
-          }
-          collect = sumUnitScores(cfg.units, cleanUnitScores);
-        } else {
-          collect = parseScore(item.collect, cfg.collectMax);
-        }
-      } else {
-        collect = prev.scoreCollect !== null ? Number(prev.scoreCollect) : null;
-      }
-
-      const midterm = allowMidterm ? parseScore(item.midterm, cfg.midtermMax) : prev.scoreMidterm !== null ? Number(prev.scoreMidterm) : null;
-      const final = allowFinal ? parseScore(item.final, cfg.finalMax) : prev.scoreFinal !== null ? Number(prev.scoreFinal) : null;
-      const hasAnyScore = collect !== null || midterm !== null || final !== null;
-      const total = hasAnyScore ? Math.min(100, Math.round(((collect ?? 0) + (midterm ?? 0) + (final ?? 0)) * 100) / 100) : null;
-
-      let grade: string | null = null;
-      let gradePoint: number | null = null;
-      const override = String(item.overrideGrade ?? "").trim();
-      if (override && (GRADE_CHOICES as readonly string[]).includes(override)) {
-        grade = override;
-        gradePoint = gradeToPoint(override);
-      } else if (total !== null) {
-        const computed = computeObecGrade(total, isActivity);
-        grade = computed.grade;
-        gradePoint = computed.gradePoint;
-      }
-
-      await tx.courseEnrollment.updateMany({
-        where: { id: item.enrollmentId, offeringId, locked: false },
-        data: {
-          ...(allowCollect && cleanUnitScores ? { unitScores: cleanUnitScores as Prisma.InputJsonValue } : {}),
-          scoreCollect: collect,
-          scoreMidterm: midterm,
-          scoreFinal: final,
-          scoreTotal: total,
-          grade,
-          gradePoint,
-          note: item.note ? String(item.note).trim().slice(0, 120) : null,
+      const existingRows = await tx.courseEnrollment.findMany({
+        where: { offeringId },
+        select: {
+          id: true,
+          unitScores: true,
+          scoreCollect: true,
+          scoreMidterm: true,
+          scoreFinal: true,
+          locked: true,
+          student: { select: { studentCode: true, person: { select: { firstName: true, lastName: true } } } },
         },
       });
-      saved++;
-    }
-  });
+      const existingMap = new Map(existingRows.map((r) => [r.id, r]));
+      const pending: (() => Promise<unknown>)[] = [];
+
+      for (const item of items) {
+        if (!UUID.test(item.enrollmentId)) continue;
+        const prev = existingMap.get(item.enrollmentId);
+        if (!prev || prev.locked) continue;
+
+        let cleanUnitScores: Record<string, number | null> | undefined;
+        let collect: number | null;
+        if (allowCollect) {
+          if (item.unitScores && cfg.units.length > 0) {
+            cleanUnitScores = {};
+            for (const u of cfg.units) {
+              cleanUnitScores[u.id] = parseScore(item.unitScores[u.id] ?? "", u.maxScore, item.enrollmentId, u.name);
+            }
+            collect = sumUnitScores(cfg.units, cleanUnitScores);
+          } else {
+            collect = parseScore(item.collect, cfg.collectMax, item.enrollmentId, "คะแนนเก็บ");
+          }
+        } else {
+          collect = prev.scoreCollect !== null ? Number(prev.scoreCollect) : null;
+        }
+
+        const midterm = allowMidterm ? parseScore(item.midterm, cfg.midtermMax, item.enrollmentId, "กลางภาค") : prev.scoreMidterm !== null ? Number(prev.scoreMidterm) : null;
+        const final = allowFinal ? parseScore(item.final, cfg.finalMax, item.enrollmentId, "ปลายภาค") : prev.scoreFinal !== null ? Number(prev.scoreFinal) : null;
+        const hasAnyScore = collect !== null || midterm !== null || final !== null;
+        const total = hasAnyScore ? Math.min(100, Math.round(((collect ?? 0) + (midterm ?? 0) + (final ?? 0)) * 100) / 100) : null;
+
+        let grade: string | null = null;
+        let gradePoint: number | null = null;
+        const override = String(item.overrideGrade ?? "").trim();
+        if (override && (GRADE_CHOICES as readonly string[]).includes(override)) {
+          grade = override;
+          gradePoint = gradeToPoint(override);
+        } else if (total !== null) {
+          const computed = computeObecGrade(total, isActivity);
+          grade = computed.grade;
+          gradePoint = computed.gradePoint;
+        }
+
+        pending.push(() =>
+          tx.courseEnrollment.updateMany({
+            where: { id: item.enrollmentId, offeringId, locked: false },
+            data: {
+              ...(allowCollect && cleanUnitScores ? { unitScores: cleanUnitScores as Prisma.InputJsonValue } : {}),
+              scoreCollect: collect,
+              scoreMidterm: midterm,
+              scoreFinal: final,
+              scoreTotal: total,
+              grade,
+              gradePoint,
+              note: item.note ? String(item.note).trim().slice(0, 120) : null,
+            },
+          }),
+        );
+      }
+
+      // validate every row first, write only when all scores are within range
+      if (issues.length) {
+        const lines = issues.slice(0, 5).map((i) => {
+          const st = existingMap.get(i.enrollmentId)?.student;
+          const who = st ? `${st.studentCode} ${st.person.firstName} ${st.person.lastName}` : "นักเรียน";
+          return `${who} · ${i.column} = ${i.value} (เต็ม ${i.max})`;
+        });
+        throw new ScoreRangeError(
+          `ยังไม่บันทึก — มีคะแนนไม่ถูกต้อง ${issues.length} ช่อง (ต้องอยู่ระหว่าง 0 ถึงคะแนนเต็ม): ${lines.join(" | ")}${issues.length > 5 ? ` และอีก ${issues.length - 5} ช่อง` : ""}`,
+        );
+      }
+      for (const write of pending) {
+        await write();
+        saved++;
+      }
+    });
+  } catch (e) {
+    if (e instanceof ScoreRangeError) return { error: e.message };
+    throw e;
+  }
 
   revalidatePath(`/${schoolCode}/manage/academic/gradebook`);
   return { ok: `บันทึกคะแนนและเกรด ปพ.5 เรียบร้อยแล้ว (${saved} คน)` };

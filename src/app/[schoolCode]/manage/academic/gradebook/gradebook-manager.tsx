@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { BulkFillPanel, type FillColumn, type FillMode } from "./bulk-fill-panel";
 import { useRouter } from "next/navigation";
 import { submitWithoutReset } from "@/lib/form-submit";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
@@ -298,6 +299,65 @@ export function GradebookManager({
 
   const toggleUnlockCol = (cKey: string) => {
     setUnlockedCols((prev) => (prev.includes(cKey) ? prev.filter((k) => k !== cKey) : [...prev, cKey]));
+  };
+
+  // ⚡ เติมคะแนนทั้งห้อง: every score column with its two locks (งานวัดผล window + teacher tick)
+  const fillColumns = useMemo<FillColumn[]>(() => {
+    const cols: FillColumn[] = scoringConfig.units.map((u) => ({
+      key: `unit:${u.id}`,
+      label: u.name,
+      max: u.maxScore,
+      windowOpen: allowCollect,
+      unlocked: unlockedCols.includes(`unit:${u.id}`),
+    }));
+    if (scoringConfig.midtermMax > 0) cols.push({ key: "midterm", label: "กลางภาค", max: scoringConfig.midtermMax, windowOpen: allowMidterm, unlocked: unlockedCols.includes("midterm") });
+    if (scoringConfig.finalMax > 0) cols.push({ key: "final", label: "ปลายภาค", max: scoringConfig.finalMax, windowOpen: allowFinal, unlocked: unlockedCols.includes("final") });
+    return cols;
+  }, [scoringConfig, allowCollect, allowMidterm, allowFinal, unlockedCols]);
+
+  const EMPTY_DRAFT = { unitScores: {}, collect: "", midterm: "", final: "", overrideGrade: "", note: "" };
+  const cellOf = (d: (typeof gradeDrafts)[string], key: string) =>
+    key.startsWith("unit:") ? (d.unitScores[key.slice(5)] ?? "") : key === "midterm" ? d.midterm : d.final;
+
+  const previewFill = (key: string, mode: FillMode) => {
+    const r = { fill: 0, overwrite: 0, locked: 0 };
+    for (const s of students) {
+      if (s.locked) {
+        r.locked++;
+        continue;
+      }
+      const cur = cellOf(gradeDrafts[s.enrollmentId] ?? EMPTY_DRAFT, key);
+      if (cur === "") r.fill++;
+      else if (mode === "all") {
+        r.fill++;
+        r.overwrite++;
+      }
+    }
+    return r;
+  };
+
+  const [fillHistory, setFillHistory] = useState<{ label: string; drafts: typeof gradeDrafts }[]>([]);
+  const applyFill = (key: string, value: string, mode: FillMode, label: string) => {
+    let n = 0;
+    const next = { ...gradeDrafts };
+    for (const s of students) {
+      if (s.locked) continue;
+      const d = next[s.enrollmentId] ?? EMPTY_DRAFT;
+      if (mode === "empty" && cellOf(d, key) !== "") continue;
+      next[s.enrollmentId] = key.startsWith("unit:")
+        ? { ...d, unitScores: { ...d.unitScores, [key.slice(5)]: value } }
+        : { ...d, [key]: value };
+      n++;
+    }
+    setFillHistory((h) => [...h.slice(-9), { label, drafts: gradeDrafts }]);
+    setGradeDrafts(next);
+    return n;
+  };
+  const undoFill = () => {
+    const last = fillHistory[fillHistory.length - 1];
+    if (!last) return;
+    setGradeDrafts(last.drafts);
+    setFillHistory((h) => h.slice(0, -1));
   };
 
   const handleScoreKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, rowIdx: number, colKey: string) => {
@@ -769,6 +829,17 @@ export function GradebookManager({
                     </button>
                   </div>
                 </div>
+
+                {fillColumns.length > 0 && (
+                  <BulkFillPanel
+                    columns={fillColumns}
+                    preview={previewFill}
+                    onFill={applyFill}
+                    onUnlock={(k) => setUnlockedCols((prev) => (prev.includes(k) ? prev : [...prev, k]))}
+                    onUndo={undoFill}
+                    undoLabel={fillHistory[fillHistory.length - 1]?.label ?? null}
+                  />
+                )}
 
                 <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
                   <table className="w-full border-collapse text-sm">
