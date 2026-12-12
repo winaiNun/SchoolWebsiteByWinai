@@ -784,6 +784,26 @@ export function GradebookManager({
                 ครูผู้สอน: {activeOffering.teacherName ?? "ยังไม่ระบุ"} · นักเรียนลงทะเบียน {students.length} คน
                 {isActivity && " · วิชากิจกรรม (ประเมิน ผ / มผ)"}
               </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                <a
+                  href={`${basePath}/academic/gradebook/print?offering=${activeOffering.id}`}
+                  target="_blank"
+                  rel="noopener"
+                  className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  🖨 พิมพ์ ปพ.5 (A4)
+                </a>
+                {canSyncAll && selectedRoomId && (
+                  <a
+                    href={`${basePath}/academic/gradebook/print?room=${selectedRoomId}&year=${selectedYearId}&term=${selectedTerm}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    🖨 ปพ.5 ทุกวิชาของห้องนี้
+                  </a>
+                )}
+              </div>
             </div>
             <div className="flex rounded-lg bg-zinc-100 p-1 text-xs font-semibold dark:bg-zinc-800">
               <button

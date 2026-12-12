@@ -505,7 +505,15 @@ export function MeasurementDashboard({
                         <span className="text-zinc-400">0</span>
                       )}
                     </td>
-                    <td className="px-2 py-2 text-right">
+                    <td className="space-x-1 whitespace-nowrap px-2 py-2 text-right">
+                      <Link
+                        href={`${basePath}/academic/gradebook/print?teacher=${t.staffId}&year=${selectedYearId}&term=${selectedTerm}`}
+                        target="_blank"
+                        title="พิมพ์ ปพ.5 ทุกวิชาของครูคนนี้ในภาคเรียนนี้"
+                        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      >
+                        🖨 ปพ.5
+                      </Link>
                       <button
                         type="button"
                         onClick={() => {
