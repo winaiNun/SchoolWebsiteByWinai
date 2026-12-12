@@ -86,7 +86,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       where: { yearId: selectedYear.id, termNumber: selectedTerm },
       include: {
         classroom: { select: { grade: true, room: true } },
-        subject: { select: { code: true, nameTh: true, subjectGroup: true } },
+        subject: { select: { code: true, nameTh: true, subjectGroup: true, kind: true } },
         teacher: { select: { id: true, person: { select: { prefix: true, firstName: true, lastName: true } } } },
       },
     }),
@@ -116,15 +116,10 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
     if (!o.teacher) continue;
     const sid = o.teacher.id;
     const name = `${o.teacher.person.prefix ?? ""}${o.teacher.person.firstName} ${o.teacher.person.lastName}`;
-    const cur = teacherMap.get(sid) ?? {
+    const cur: TeacherProgressRow = teacherMap.get(sid) ?? {
+      ...emptyGroupStats(),
       staffId: sid,
       teacherName: name,
-      offeringCount: 0,
-      studentSlots: 0,
-      collectFilled: 0,
-      midtermFilled: 0,
-      finalFilled: 0,
-      remedialPending: 0,
       lastUpdatedAt: null,
       hasOverride: overrideStaffSet.has(sid),
       byGroup: {},
@@ -141,11 +136,18 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
     const row = teacherMap.get(off.teacher.id);
     if (!row) continue;
     // count into the teacher's total AND into the subject group (กลุ่มสาระ) of this offering
+    // วิชากิจกรรมไม่มีคะแนน: นับว่า "กรอกแล้ว" เมื่อตัดสินผล ผ / มผ แล้ว (ทั้ง 3 ช่อง)
+    const isActivity = off.subject.kind === "ACTIVITY";
+    const decided = isActivity && (e.grade === "ผ" || e.grade === "มผ");
     for (const t of [row, (row.byGroup[off.subject.subjectGroup] ??= emptyGroupStats())]) {
       t.studentSlots++;
-      if (e.scoreCollect !== null) t.collectFilled++;
-      if (e.scoreMidterm !== null) t.midtermFilled++;
-      if (e.scoreFinal !== null) t.finalFilled++;
+      if (isActivity) {
+        t.activitySlots++;
+        if (decided) t.activityDecided++;
+      }
+      if (decided || (!isActivity && e.scoreCollect !== null)) t.collectFilled++;
+      if (decided || (!isActivity && e.scoreMidterm !== null)) t.midtermFilled++;
+      if (decided || (!isActivity && e.scoreFinal !== null)) t.finalFilled++;
       if (e.grade && REMEDIAL_ELIGIBLE_GRADES.has(e.grade) && !e.remedialGrade) t.remedialPending++;
     }
     const iso = e.updatedAt.toISOString();
@@ -231,6 +233,6 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
 }
 
 function emptyGroupStats(): TeacherGroupStats {
-  return { offeringCount: 0, studentSlots: 0, collectFilled: 0, midtermFilled: 0, finalFilled: 0, remedialPending: 0 };
+  return { offeringCount: 0, studentSlots: 0, collectFilled: 0, midtermFilled: 0, finalFilled: 0, remedialPending: 0, activitySlots: 0, activityDecided: 0 };
 }
 

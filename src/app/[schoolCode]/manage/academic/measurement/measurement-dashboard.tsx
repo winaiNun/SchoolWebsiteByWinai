@@ -16,6 +16,9 @@ export type TeacherGroupStats = {
   midtermFilled: number;
   finalFilled: number;
   remedialPending: number;
+  /** activity subjects (ผ/มผ, no scores): counted as filled once a result is decided */
+  activitySlots: number;
+  activityDecided: number;
 };
 
 export type TeacherProgressRow = TeacherGroupStats & {
@@ -333,7 +336,7 @@ export function MeasurementDashboard({
           <div>
             <h2 className="text-base font-bold">3. ติดตามความคืบหน้าการกรอกคะแนนของครูทั้งโรงเรียน</h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              ตรวจสอบได้ทันทีว่าครูท่านใดยังไม่ทยอยกรอกคะแนนเก็บระหว่างภาค / กลางภาค (ป้องกันการดองคะแนนไปใส่ปลายภาคทีเดียว)
+              ตรวจสอบได้ทันทีว่าครูท่านใดยังไม่ทยอยกรอกคะแนนเก็บระหว่างภาค / กลางภาค (ป้องกันการดองคะแนนไปใส่ปลายภาคทีเดียว) · วิชากิจกรรมนับจากการตัดสินผล ผ / มผ
             </p>
           </div>
         </div>
@@ -475,6 +478,14 @@ export function MeasurementDashboard({
                     </td>
                     <td className="px-2 py-2 text-center tabular-nums text-xs text-zinc-600 dark:text-zinc-400">
                       {t.offeringCount} ({t.studentSlots})
+                      {t.activitySlots > 0 && (
+                        <span
+                          className="mt-0.5 block whitespace-nowrap text-[10px] text-teal-700 dark:text-teal-400"
+                          title="วิชากิจกรรมไม่มีคะแนน — นับว่ากรอกแล้วเมื่อตัดสินผล ผ / มผ"
+                        >
+                          กิจกรรม ผ/มผ {t.activityDecided}/{t.activitySlots}
+                        </span>
+                      )}
                     </td>
                     <td className="px-2 py-2">
                       <ProgressBar pct={cPct} />

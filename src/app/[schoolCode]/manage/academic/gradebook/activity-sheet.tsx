@@ -223,6 +223,11 @@ export function ActivitySheet({
                 <th className="min-w-[90px] px-2 py-2 text-center">
                   เวลาเข้าร่วม
                   <span className="block text-[10px] font-normal">(≥ {config.minAttendancePct}%)</span>
+                  {students.some((s) => s.attTotal === 0) && (
+                    <span className="block text-[10px] font-normal text-amber-700 dark:text-amber-400" title="วิชานี้ยังไม่มีข้อมูลเช็คชื่อ — ครูติ๊กเองว่าเวลาเข้าร่วมถึงเกณฑ์หรือไม่">
+                      ไม่มีเช็คชื่อ = ติ๊กเอง
+                    </span>
+                  )}
                 </th>
                 {config.criteria.map((c) => (
                   <th key={c.id} className="min-w-[96px] max-w-[140px] px-2 py-2 text-center">
@@ -265,14 +270,18 @@ export function ActivitySheet({
                           </span>
                         </span>
                       ) : (
-                        <span className="inline-flex flex-col items-center gap-0.5">
-                          <TriButton value={d.att} disabled={off} onChange={(v) => update(s.enrollmentId, (c) => {
-                            const { att: _a, ...rest } = c;
-                            void _a;
-                            return v === undefined ? rest : { ...rest, att: v };
-                          })} label="เวลาเข้าร่วม" />
-                          <span className="text-[10px] text-zinc-500">ไม่มีเช็คชื่อ (ติ๊กเอง)</span>
-                        </span>
+                        <TriButton
+                          value={d.att}
+                          disabled={off}
+                          onChange={(v) =>
+                            update(s.enrollmentId, (c) => {
+                              const { att: _a, ...rest } = c;
+                              void _a;
+                              return v === undefined ? rest : { ...rest, att: v };
+                            })
+                          }
+                          label="เวลาเข้าร่วม (ไม่มีเช็คชื่อ — ติ๊กเอง)"
+                        />
                       )}
                     </td>
                     {config.criteria.map((c) => (
