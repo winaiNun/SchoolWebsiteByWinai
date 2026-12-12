@@ -4,6 +4,9 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { BulkFillPanel, type FillColumn, type FillMode } from "./bulk-fill-panel";
 import { useRouter } from "next/navigation";
 import { submitWithoutReset } from "@/lib/form-submit";
+import { guardSave, useDraftBackup } from "@/lib/draft-backup";
+import { DraftStatus, RestoreDraftBanner } from "@/components/draft-status";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
 import {
   ACTIVITY_QUICK_TAGS,
@@ -166,11 +169,11 @@ export function GradebookManager({
     {},
   );
   const [gradeState, gradeAction, savingGrades] = useActionState<GradebookState, FormData>(
-    saveGradesBatch.bind(null, schoolCode),
+    guardSave(saveGradesBatch.bind(null, schoolCode), "คะแนน"),
     {},
   );
   const [attState, attAction, savingAtt] = useActionState<GradebookState, FormData>(
-    saveAttendanceBatch.bind(null, schoolCode),
+    guardSave(saveAttendanceBatch.bind(null, schoolCode), "เช็คชื่อ"),
     {},
   );
   const [remedialState, remedialAction, savingRemedial] = useActionState<GradebookState, FormData>(
@@ -212,6 +215,64 @@ export function GradebookManager({
     Object.fromEntries(students.map((s) => [s.studentId, s.todayNote])),
   );
 
+  // ── Unsaved-draft safety (backup in this browser, warn before leaving, offline-safe save) ──
+  type GradeDraft = (typeof gradeDrafts)[string];
+  const normScore = (v: string | undefined) => {
+    const t = String(v ?? "").trim();
+    return t === "" ? "" : Number.isFinite(Number(t)) ? String(Number(t)) : t;
+  };
+  const gradeDirtyCount = (drafts: Record<string, GradeDraft>) => {
+    let n = 0;
+    for (const s of students) {
+      const d = drafts[s.enrollmentId];
+      if (!d) continue;
+      for (const u of scoringConfig.units) if (normScore(d.unitScores[u.id]) !== normScore(s.unitScores[u.id])) n++;
+      if (scoringConfig.units.length === 0 && normScore(d.collect) !== normScore(s.scoreCollect)) n++;
+      if (normScore(d.midterm) !== normScore(s.scoreMidterm)) n++;
+      if (normScore(d.final) !== normScore(s.scoreFinal)) n++;
+      if (d.overrideGrade !== (["ร", "มส", "ผ", "มผ"].includes(s.grade) ? s.grade : "")) n++;
+      if ((d.note ?? "").trim() !== (s.note ?? "").trim()) n++;
+    }
+    return n;
+  };
+  const gradesDirty = gradeDirtyCount(gradeDrafts);
+  const gradeBackup = useDraftBackup({
+    key: `grades:${selectedOfferingId}`,
+    value: gradeDrafts,
+    dirtyCount: gradesDirty,
+    differsFromServer: (data) => gradeDirtyCount(data) > 0,
+  });
+
+  type AttDraft = { statuses: Record<string, AttendanceStatus>; notes: Record<string, string> };
+  const attDirtyCount = (data: AttDraft) =>
+    students.filter((s) => (data.statuses[s.studentId] ?? s.todayStatus) !== s.todayStatus || (data.notes[s.studentId] ?? "").trim() !== (s.todayNote ?? "").trim()).length;
+  const attDraftValue = useMemo<AttDraft>(() => ({ statuses: attDrafts, notes: attNotes }), [attDrafts, attNotes]);
+  const attDirty = attDirtyCount(attDraftValue);
+  const attBackup = useDraftBackup({
+    key: `attendance:${selectedOfferingId}:${selectedDate}:${selectedPeriod}`,
+    value: attDraftValue,
+    dirtyCount: attDirty,
+    differsFromServer: (data) => attDirtyCount(data) > 0,
+  });
+
+  const restoreGrades = () => {
+    const data = gradeBackup.restore();
+    if (!data) return;
+    // only students still in this course
+    setGradeDrafts((prev) => {
+      const next = { ...prev };
+      for (const s of students) if (data[s.enrollmentId]) next[s.enrollmentId] = data[s.enrollmentId];
+      return next;
+    });
+  };
+  const restoreAttendance = () => {
+    const data = attBackup.restore();
+    if (!data) return;
+    const ids = new Set(students.map((s) => s.studentId));
+    setAttDrafts((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(data.statuses).filter(([id]) => ids.has(id))) }));
+    setAttNotes((prev) => ({ ...prev, ...Object.fromEntries(Object.entries(data.notes).filter(([id]) => ids.has(id))) }));
+  };
+
   // Periods scheduled for the active offering on the selected date's weekday
   const selectedDayOfWeek = isoDateWeekday(selectedDate);
   const scheduledPeriodsForDay = useMemo(() => {
@@ -240,7 +301,24 @@ export function GradebookManager({
     });
   };
 
-  const navigate = (next: { year?: string; term?: number; room?: string; offering?: string; date?: string; period?: number; tab?: string }) => {
+  const navigate = async (next: { year?: string; term?: number; room?: string; offering?: string; date?: string; period?: number; tab?: string }) => {
+    // switching course / date / period reloads the sheet: confirm when something is unsaved
+    const leavesSheet =
+      (next.year !== undefined && next.year !== selectedYearId) ||
+      (next.term !== undefined && next.term !== selectedTerm) ||
+      (next.room !== undefined && next.room !== selectedRoomId) ||
+      (next.offering !== undefined && next.offering !== selectedOfferingId) ||
+      (next.date !== undefined && next.date !== selectedDate) ||
+      (next.period !== undefined && next.period !== selectedPeriod);
+    const unsaved = gradesDirty + attDirty;
+    if (leavesSheet && unsaved > 0) {
+      const ok = await confirmDialog({
+        title: "มีข้อมูลที่ยังไม่บันทึก",
+        message: `ยังไม่บันทึก ${unsaved} รายการ — ถ้าเปลี่ยนหน้าตอนนี้ ข้อมูลยังสำรองอยู่ในเครื่องนี้ และกู้คืนได้เมื่อกลับมาที่วิชา/วันที่เดิม`,
+        confirmText: "เปลี่ยนหน้า",
+      });
+      if (!ok) return;
+    }
     const p = new URLSearchParams();
     p.set("year", next.year ?? selectedYearId);
     p.set("term", String(next.term ?? selectedTerm));
@@ -783,6 +861,16 @@ export function GradebookManager({
                 <input type="hidden" name="offeringId" value={activeOffering.id} />
                 <input type="hidden" name="grades" value={serializedGrades} />
 
+                {gradeBackup.backup && (
+                  <RestoreDraftBanner
+                    what="คะแนน"
+                    savedAt={gradeBackup.backup.savedAt}
+                    count={gradeDirtyCount(gradeBackup.backup.data)}
+                    onRestore={restoreGrades}
+                    onDiscard={gradeBackup.discard}
+                  />
+                )}
+
                 {/* Fast-Entry Direction & Safe Default-Lock Toolbar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1109,6 +1197,7 @@ export function GradebookManager({
                   >
                     {savingGrades ? "กำลังบันทึก…" : "บันทึกคะแนน & เกรด ปพ.5"}
                   </button>
+                  <DraftStatus dirtyCount={gradesDirty} online={gradeBackup.online} />
                   {gradeState.ok && <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">✓ {gradeState.ok}</span>}
                   {gradeState.error && <span className="text-sm font-medium text-red-600 dark:text-red-400">{gradeState.error}</span>}
                 </div>
@@ -1186,6 +1275,16 @@ export function GradebookManager({
               <input type="hidden" name="periodNo" value={checkedPeriods[0] ?? 0} />
               <input type="hidden" name="periodNos" value={JSON.stringify(checkedPeriods)} />
               <input type="hidden" name="entries" value={serializedAttendance} />
+
+              {attBackup.backup && (
+                <RestoreDraftBanner
+                  what="การเช็คชื่อ"
+                  savedAt={attBackup.backup.savedAt}
+                  count={attDirtyCount(attBackup.backup.data)}
+                  onRestore={restoreAttendance}
+                  onDiscard={attBackup.discard}
+                />
+              )}
 
               {/* Thai Date Picker (พ.ศ.) + Timetable Period Checkboxes + Quick Mark All */}
               <div className="space-y-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/50">
@@ -1432,6 +1531,7 @@ export function GradebookManager({
                 >
                   {savingAtt ? "กำลังบันทึกเช็คชื่อ…" : "บันทึกเช็คชื่อวันนี้"}
                 </button>
+                <DraftStatus dirtyCount={attDirty} online={attBackup.online} unit="คน" />
                 {attState.ok && <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">✓ {attState.ok}</span>}
                 {attState.error && <span className="text-sm font-medium text-red-600 dark:text-red-400">{attState.error}</span>}
               </div>
