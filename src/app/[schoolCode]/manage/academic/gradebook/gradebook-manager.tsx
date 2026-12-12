@@ -22,6 +22,7 @@ import type { CourseAssessmentData } from "@/core/academic/assessments";
 import { sumUnitScores, type ScoringConfig } from "@/core/academic/scoring";
 import { ScoringAndExcelPanel, type PendingRatioRequest } from "./scoring-and-excel-panel";
 import { AssessmentTab } from "./assessment-tab";
+import type { AssessmentAssistConfig } from "@/core/academic/assessment-assist";
 
 export type GradebookPeriod = {
   periodNo: number;
@@ -94,6 +95,7 @@ export type GradebookStudentRow = {
   note: string;
   attTotal: number;
   attPresent: number;
+  attLate: number;
   todayStatus: AttendanceStatus;
   todayNote: string;
   assessments: CourseAssessmentData;
@@ -120,6 +122,7 @@ export function GradebookManager({
   initialTab,
   students,
   scoringConfig,
+  assist,
   pendingRatioRequests,
   totalEnrolledInTerm,
   totalOfferingsInTerm,
@@ -144,6 +147,7 @@ export function GradebookManager({
   initialTab: "grades" | "attendance" | "assessments";
   students: GradebookStudentRow[];
   scoringConfig: ScoringConfig;
+  assist: AssessmentAssistConfig;
   pendingRatioRequests: PendingRatioRequest[];
   totalEnrolledInTerm: number;
   totalOfferingsInTerm: number;
@@ -813,12 +817,21 @@ export function GradebookManager({
               schoolCode={schoolCode}
               offeringId={activeOffering.id}
               defaultMode={defaultAssessmentMode}
-              students={students.map((s) => ({
-                enrollmentId: s.enrollmentId,
-                studentCode: s.studentCode,
-                fullName: s.fullName,
-                assessments: s.assessments,
-              }))}
+              assist={assist}
+              isActivity={isActivity}
+              students={students.map((s) => {
+                const sc = (v: string) => (v.trim() === "" ? null : Number(v));
+                const collect = scoringConfig.units.length > 0 ? sumUnitScores(scoringConfig.units, s.unitScores) : sc(s.scoreCollect);
+                const parts = [collect, sc(s.scoreMidterm), sc(s.scoreFinal)];
+                const total = parts.some((x) => x !== null) ? Math.min(100, Math.round(parts.reduce<number>((a, x) => a + (x ?? 0), 0) * 100) / 100) : null;
+                return {
+                  enrollmentId: s.enrollmentId,
+                  studentCode: s.studentCode,
+                  fullName: s.fullName,
+                  assessments: s.assessments,
+                  context: { grade: s.grade, total, attTotal: s.attTotal, attPresent: s.attPresent, attLate: s.attLate },
+                };
+              })}
             />
           ) : tab === "grades" ? (
             <div className="mt-4 space-y-4">

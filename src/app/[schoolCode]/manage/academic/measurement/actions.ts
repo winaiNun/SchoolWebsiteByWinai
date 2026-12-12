@@ -5,6 +5,7 @@ import { requireSchoolMember } from "@/core/auth/session";
 import { tenantTx } from "@/core/tenant/db";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { normalizeAcademicDocConfig } from "@/core/academic/doc-config";
+import { normalizeAssistConfig } from "@/core/academic/assessment-assist";
 import { Prisma } from "@/generated/prisma/client";
 
 export type MeasurementState = { ok?: string; error?: string };
@@ -97,17 +98,51 @@ export async function saveAcademicDocConfig(
     pp6FooterNote: form.get("pp6FooterNote"),
   });
 
-  await tenantTx(school.id, async (tx) => {
-    await tx.schoolSettings.upsert({
-      where: { schoolId: school.id },
-      create: { schoolId: school.id, academicDocConfig: cfg as unknown as Prisma.InputJsonValue },
-      update: { academicDocConfig: cfg as unknown as Prisma.InputJsonValue },
-    });
-  });
+  await mergeAcademicDocConfig(school.id, cfg);
 
   revalidatePath(`/${schoolCode}/manage/academic`, "layout");
   revalidatePath(`/${schoolCode}/student`, "layout");
   return { ok: "บันทึกข้อมูลผู้ลงนาม (นายทะเบียน · ผู้ตรวจทาน · หัวหน้าวัดผล · ผอ.) และหัวเอกสาร ปพ. เรียบร้อยแล้ว" };
+}
+
+/** academicDocConfig holds both the ปพ. document fields and `assist`; each form updates only its own part. */
+async function mergeAcademicDocConfig(schoolId: string, patch: object) {
+  await tenantTx(schoolId, async (tx) => {
+    const row = await tx.schoolSettings.findUnique({ where: { schoolId }, select: { academicDocConfig: true } });
+    const cur = row?.academicDocConfig && typeof row.academicDocConfig === "object" && !Array.isArray(row.academicDocConfig) ? row.academicDocConfig : {};
+    const next = { ...(cur as object), ...patch } as Prisma.InputJsonValue;
+    await tx.schoolSettings.upsert({
+      where: { schoolId },
+      create: { schoolId, academicDocConfig: next },
+      update: { academicDocConfig: next },
+    });
+  });
+}
+
+/** Turn the assessment helpers (context columns / rule fill / อ่าน·คิด·เขียนจากเกรด) on or off for the whole school. */
+export async function saveAssessmentAssist(
+  schoolCode: string,
+  _prev: MeasurementState,
+  form: FormData,
+): Promise<MeasurementState> {
+  const { school } = await requireMeasurementAdmin(schoolCode);
+  const on = (k: string) => form.get(k) === "on";
+  const lvl = (k: string) => {
+    const v = String(form.get(k) ?? "");
+    return v === "" ? null : Number(v);
+  };
+  const assist = normalizeAssistConfig({
+    showContext: on("showContext"),
+    rulesEnabled: on("rulesEnabled"),
+    rtwFromGrade: on("rtwFromGrade"),
+    lowAttendance: { enabled: on("la.enabled"), belowPct: form.get("la.belowPct"), traits: form.getAll("la.traits"), level: form.get("la.level") },
+    manyLate: { enabled: on("ml.enabled"), atLeast: form.get("ml.atLeast"), traits: form.getAll("ml.traits"), level: form.get("ml.level") },
+    defaultTraitLevel: lvl("defaultTraitLevel"),
+    defaultCompetencyLevel: lvl("defaultCompetencyLevel"),
+  });
+  await mergeAcademicDocConfig(school.id, { assist });
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  return { ok: "บันทึกการตั้งค่าตัวช่วยประเมินแล้ว — ครูจะเห็นผลเมื่อเปิดหน้าบันทึกคะแนนใหม่" };
 }
 
 function parseTriState(v: FormDataEntryValue | null): boolean | null {

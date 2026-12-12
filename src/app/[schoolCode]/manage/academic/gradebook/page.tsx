@@ -8,6 +8,7 @@ import { byGrade, classLabel } from "@/core/students/grades";
 import { ATTENDANCE_STATUS_META, type AttendanceStatus } from "@/core/academic/grading";
 import { resolveEffectiveGradingAccess } from "@/core/academic/grading-window";
 import { normalizeCourseAssessment } from "@/core/academic/assessments";
+import { normalizeAssistConfig } from "@/core/academic/assessment-assist";
 import { normalizeScoringConfig, normalizeUnitScores } from "@/core/academic/scoring";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
@@ -200,10 +201,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
     ]);
 
     const numByStudent = new Map(roomNumbers.map((r) => [r.studentId, r.number]));
-    const attStats = new Map<string, { total: number; present: number; today?: AttendanceStatus; todayNote?: string }>();
+    const attStats = new Map<string, { total: number; present: number; late: number; today?: AttendanceStatus; todayNote?: string }>();
     for (const a of attAll) {
-      const cur = attStats.get(a.studentId) ?? { total: 0, present: 0 };
+      const cur = attStats.get(a.studentId) ?? { total: 0, present: 0, late: 0 };
       cur.total++;
+      if (a.status === "LATE") cur.late++;
       const meta = ATTENDANCE_STATUS_META[a.status as AttendanceStatus];
       if (meta?.countsAsPresent) cur.present++;
       const iso = a.date.toISOString().slice(0, 10);
@@ -239,6 +241,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
           note: e.note ?? "",
           attTotal: st?.total ?? 0,
           attPresent: st?.present ?? 0,
+          attLate: st?.late ?? 0,
           todayStatus: st?.today ?? "PRESENT",
           todayNote: st?.todayNote ?? "",
           assessments: normalizeCourseAssessment(e.assessments),
@@ -246,6 +249,10 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       })
       .sort((a, b) => a.studentCode.localeCompare(b.studentCode, "th", { numeric: true }));
   }
+
+  // ตัวช่วยประเมิน (งานวัดผลเปิด/ปิด) — stored with the ปพ. document settings
+  const settingsRow = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id }, select: { academicDocConfig: true } });
+  const assistConfig = normalizeAssistConfig((settingsRow?.academicDocConfig as { assist?: unknown } | null)?.assist);
 
   return (
     <div className="space-y-5">
@@ -302,6 +309,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         initialTab={initialTab}
         students={students}
         scoringConfig={activeScoringConfig}
+        assist={assistConfig}
         pendingRatioRequests={pendingRatioRequestsRaw.map((r) => ({
           id: r.id,
           offeringLabel: `[${classLabel(r.offering.classroom.grade, r.offering.classroom.room)}] ${r.offering.subject.code} ${r.offering.subject.nameTh}`,

@@ -59,11 +59,14 @@ export type CourseAssessmentData = {
 export function normalizeCourseAssessment(raw: unknown): CourseAssessmentData {
   if (!raw || typeof raw !== "object") return {};
   const o = raw as Record<string, unknown>;
+  // null / "" must stay empty — Number(null) is 0, which would turn a cleared cell into "0 (ไม่ผ่าน)"
   const asQ = (v: unknown): ObecQualityLevel | null => {
+    if (v === null || v === undefined || v === "") return null;
     const n = Number(v);
     return Number.isInteger(n) && n >= 0 && n <= 3 ? (n as ObecQualityLevel) : null;
   };
   const asC = (v: unknown): CompetencyLevel | null => {
+    if (v === null || v === undefined || v === "") return null;
     const n = Number(v);
     return Number.isInteger(n) && n >= 1 && n <= 4 ? (n as CompetencyLevel) : null;
   };

@@ -6,10 +6,12 @@ import { tenantPathSegment } from "@/core/district";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { DEFAULT_GRADING_WINDOW, REMEDIAL_ELIGIBLE_GRADES } from "@/core/academic/grading-window";
 import { normalizeAcademicDocConfig } from "@/core/academic/doc-config";
+import { normalizeAssistConfig } from "@/core/academic/assessment-assist";
 import { classLabel } from "@/core/students/grades";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
 import { AppIcon } from "@/components/icons/registry";
+import { AssessmentAssistForm } from "./assessment-assist-form";
 import { MeasurementDashboard, type ActiveOverrideItem, type TeacherProgressRow } from "./measurement-dashboard";
 
 export default function MeasurementPage(props: PageProps<"/[schoolCode]/manage/academic/measurement">) {
@@ -209,6 +211,10 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         overrides={overridesView}
         teacherProgress={teacherProgress}
         allTeachers={allTeachers}
+      />
+      <AssessmentAssistForm
+        schoolCode={seg}
+        config={normalizeAssistConfig((settingsRow?.academicDocConfig as { assist?: unknown } | null)?.assist)}
       />
     </div>
   );
