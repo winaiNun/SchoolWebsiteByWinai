@@ -176,6 +176,9 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
             <Link href={`${base}/years`} className={btn("secondary")}>
               <AppIcon name="calendar" className="h-4 w-4" /> ปีการศึกษา / ภาคเรียน
             </Link>
+            <Link href={`${base}/photos`} className={btn("secondary")}>
+              <AppIcon name="camera" className="h-4 w-4" /> รูปนักเรียน
+            </Link>
             <Link href={`${base}/import`} className={btn("primary")}>
               <AppIcon name="download" className="h-4 w-4 rotate-180" /> นำเข้าจาก DMC
             </Link>

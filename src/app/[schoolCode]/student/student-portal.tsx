@@ -86,6 +86,7 @@ export function StudentPortal({
     studentCode: string;
     fullName: string;
     classroomLabel: string;
+    photoUrl: string | null;
     firstNameEn: string | null;
     lastNameEn: string | null;
     phone: string | null;
@@ -179,6 +180,8 @@ export function StudentPortal({
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 print:max-w-none print:p-0">
         {/* Student Digital Card + Year/Term Selector (hidden on print) */}
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs print:hidden dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center gap-4">
+          <StudentPhoto url={student.photoUrl} name={student.fullName} className="w-16 rounded-xl" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold">{student.fullName}</h2>
@@ -187,6 +190,7 @@ export function StudentPortal({
               </span>
             </div>
             <p className="mt-0.5 font-mono text-xs text-zinc-500">เลขประจำตัวนักเรียน: {student.studentCode}</p>
+          </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -388,8 +392,9 @@ export function StudentPortal({
                   </p>
                 </div>
 
-                {/* Student Meta */}
-                <div className="mt-4 grid grid-cols-2 gap-2 rounded-lg border border-zinc-300 p-3 text-xs sm:grid-cols-4">
+                {/* Student Meta + photo */}
+                <div className="mt-4 flex items-stretch gap-3">
+                <div className="grid flex-1 grid-cols-2 content-center gap-2 rounded-lg border border-zinc-300 p-3 text-xs">
                   <div>
                     <span className="text-zinc-500">ชื่อ–สกุล:</span> <b>{student.fullName}</b>
                   </div>
@@ -405,6 +410,17 @@ export function StudentPortal({
                       {termGpa !== null ? termGpa.toFixed(2) : "—"} / {cumulativeGpax !== null ? cumulativeGpax.toFixed(2) : "—"}
                     </b>
                   </div>
+                </div>
+                {student.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- private, own-photo route
+                  <img src={student.photoUrl} alt="" className="aspect-[3/4] w-[2.6cm] shrink-0 border border-zinc-400 object-cover" />
+                ) : (
+                  <div className="flex aspect-[3/4] w-[2.6cm] shrink-0 items-center justify-center border border-dashed border-zinc-400 text-center text-[10px] leading-tight text-zinc-500">
+                    ติดรูปถ่าย
+                    <br />
+                    ขนาด 1 นิ้ว
+                  </div>
+                )}
                 </div>
 
                 {/* Subject Table */}
@@ -638,5 +654,22 @@ export function StudentPortal({
         )}
       </main>
     </div>
+  );
+}
+
+/** 3:4 student photo (private, own-photo route) or initial placeholder. */
+function StudentPhoto({ url, name, className = "" }: { url: string | null; name: string; className?: string }) {
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element -- private, own-photo route
+    return <img src={url} alt="" className={`aspect-[3/4] shrink-0 object-cover ring-1 ring-zinc-200 dark:ring-zinc-700 ${className}`} />;
+  }
+  const initial = name.replace(/^(เด็กชาย|เด็กหญิง|นางสาว|นาย|นาง|ด\.ช\.|ด\.ญ\.)/, "").trim().slice(0, 1);
+  return (
+    <span
+      aria-hidden
+      className={`flex aspect-[3/4] shrink-0 items-center justify-center bg-gradient-to-br from-sky-100 to-indigo-100 text-2xl font-bold text-indigo-700/70 ring-1 ring-zinc-200 dark:from-sky-950 dark:to-indigo-950 dark:text-indigo-300/70 dark:ring-zinc-700 ${className}`}
+    >
+      {initial}
+    </span>
   );
 }

@@ -190,6 +190,9 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/studen
         studentCode: student.studentCode,
         fullName: `${student.person.prefix ?? ""}${student.person.firstName} ${student.person.lastName}`,
         classroomLabel,
+        photoUrl: student.person.photoKey
+          ? `/${schoolCode}/student/photo?v=${student.person.photoKey.split("/").pop()?.split(".")[0]?.slice(-8) ?? "1"}${previewId ? `&studentId=${previewId}` : ""}`
+          : null,
         firstNameEn: student.person.firstNameEn,
         lastNameEn: student.person.lastNameEn,
         phone: student.person.phone,

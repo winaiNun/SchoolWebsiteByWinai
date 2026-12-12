@@ -1,6 +1,6 @@
 import "server-only";
 import sharp, { type Metadata, type OutputInfo } from "sharp";
-import { IMAGE_PRESETS, MAX_IMAGE_BYTES, type CropFractions, type ImagePreset } from "./presets";
+import { aspectValue, IMAGE_PRESETS, MAX_IMAGE_BYTES, type CropFractions, type ImagePreset } from "./presets";
 
 /**
  * One image pipeline for every module:
@@ -41,7 +41,17 @@ async function heicToSharpInput(buf: Buffer) {
   return sharp(Buffer.from(img.data.buffer), { raw: { width: img.width, height: img.height, channels: 4 } }).png().toBuffer();
 }
 
-export async function processImage(input: Buffer, preset: ImagePreset, crop?: CropFractions | null): Promise<ProcessedImage> {
+/**
+ * `autoCover`: when no crop is given, fill the preset's first aspect (e.g. 3:4) by cropping
+ * around the most interesting area (sharp "attention" — usually the face). Used by bulk uploads
+ * where nobody crops each picture by hand.
+ */
+export async function processImage(
+  input: Buffer,
+  preset: ImagePreset,
+  crop?: CropFractions | null,
+  opts: { autoCover?: boolean } = {},
+): Promise<ProcessedImage> {
   if (input.length === 0) throw new ImageError("ไฟล์ว่างเปล่า");
   if (input.length > MAX_IMAGE_BYTES) throw new ImageError("ไฟล์ใหญ่เกิน 20 MB");
   const p = IMAGE_PRESETS[preset];
@@ -89,7 +99,12 @@ export async function processImage(input: Buffer, preset: ImagePreset, crop?: Cr
     img = sharp(await img.toBuffer(), { limitInputPixels: MAX_PIXELS }).extract({ left, top, width, height });
   }
 
-  if ("square" in p && p.square) {
+  const coverAspect = opts.autoCover && !crop && !animated ? aspectValue(p.aspects[0]) : null;
+  if (coverAspect) {
+    const w = coverAspect >= 1 ? p.maxSide : Math.round(p.maxSide * coverAspect);
+    const h = coverAspect >= 1 ? Math.round(p.maxSide / coverAspect) : p.maxSide;
+    img = img.resize(w, h, { fit: "cover", position: sharp.strategy.attention });
+  } else if ("square" in p && p.square) {
     img = img.resize(p.maxSide, p.maxSide, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 }, withoutEnlargement: false });
   } else {
     img = img.resize({ width: p.maxSide, height: p.maxSide, fit: "inside", withoutEnlargement: true });
