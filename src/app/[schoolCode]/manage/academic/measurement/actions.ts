@@ -6,6 +6,7 @@ import { tenantTx } from "@/core/tenant/db";
 import { canManageAcademic, getAcademicAccess } from "@/core/academic/access";
 import { normalizeAcademicDocConfig } from "@/core/academic/doc-config";
 import { normalizeAssistConfig } from "@/core/academic/assessment-assist";
+import { normalizeActivityTemplates } from "@/core/academic/activity";
 import { Prisma } from "@/generated/prisma/client";
 
 export type MeasurementState = { ok?: string; error?: string };
@@ -143,6 +144,27 @@ export async function saveAssessmentAssist(
   await mergeAcademicDocConfig(school.id, { assist });
   revalidatePath(`/${schoolCode}/manage/academic`, "layout");
   return { ok: "บันทึกการตั้งค่าตัวช่วยประเมินแล้ว — ครูจะเห็นผลเมื่อเปิดหน้าบันทึกคะแนนใหม่" };
+}
+
+/** School-wide ผ/มผ criteria templates for activity subjects (built-ins can be edited; "reset" restores OBEC defaults). */
+export async function saveActivityTemplates(schoolCode: string, _prev: MeasurementState, form: FormData): Promise<MeasurementState> {
+  const { school } = await requireMeasurementAdmin(schoolCode);
+  if (form.get("reset") === "1") {
+    await mergeAcademicDocConfig(school.id, { activityTemplates: null });
+    revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+    return { ok: "คืนค่าแม่แบบตามหลักสูตร สพฐ. แล้ว" };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("templates") ?? "[]"));
+  } catch {
+    return { error: "ข้อมูลแม่แบบไม่ถูกต้อง" };
+  }
+  if (!Array.isArray(raw) || raw.length === 0) return { error: "ต้องมีแม่แบบอย่างน้อย 1 แบบ" };
+  const templates = normalizeActivityTemplates(raw).map(({ builtIn: _b, ...t }) => (void _b, t));
+  await mergeAcademicDocConfig(school.id, { activityTemplates: templates });
+  revalidatePath(`/${schoolCode}/manage/academic`, "layout");
+  return { ok: `บันทึกแม่แบบเกณฑ์กิจกรรม ${templates.length} แบบแล้ว — วิชาที่ตั้งเกณฑ์ไว้แล้วไม่เปลี่ยนตาม` };
 }
 
 function parseTriState(v: FormDataEntryValue | null): boolean | null {

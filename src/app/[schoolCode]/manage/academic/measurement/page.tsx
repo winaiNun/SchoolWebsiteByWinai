@@ -12,7 +12,9 @@ import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
 import { AppIcon } from "@/components/icons/registry";
 import { AssessmentAssistForm } from "./assessment-assist-form";
-import { MeasurementDashboard, type ActiveOverrideItem, type TeacherProgressRow } from "./measurement-dashboard";
+import { ActivityTemplatesForm } from "./activity-templates-form";
+import { normalizeActivityTemplates } from "@/core/academic/activity";
+import { MeasurementDashboard, type ActiveOverrideItem, type TeacherGroupStats, type TeacherProgressRow } from "./measurement-dashboard";
 
 export default function MeasurementPage(props: PageProps<"/[schoolCode]/manage/academic/measurement">) {
   return (
@@ -84,7 +86,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       where: { yearId: selectedYear.id, termNumber: selectedTerm },
       include: {
         classroom: { select: { grade: true, room: true } },
-        subject: { select: { code: true, nameTh: true } },
+        subject: { select: { code: true, nameTh: true, subjectGroup: true } },
         teacher: { select: { id: true, person: { select: { prefix: true, firstName: true, lastName: true } } } },
       },
     }),
@@ -125,8 +127,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
       remedialPending: 0,
       lastUpdatedAt: null,
       hasOverride: overrideStaffSet.has(sid),
+      byGroup: {},
     };
     cur.offeringCount++;
+    const g = (cur.byGroup[o.subject.subjectGroup] ??= emptyGroupStats());
+    g.offeringCount++;
     teacherMap.set(sid, cur);
   }
 
@@ -135,12 +140,13 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
     if (!off?.teacher) continue;
     const row = teacherMap.get(off.teacher.id);
     if (!row) continue;
-    row.studentSlots++;
-    if (e.scoreCollect !== null) row.collectFilled++;
-    if (e.scoreMidterm !== null) row.midtermFilled++;
-    if (e.scoreFinal !== null) row.finalFilled++;
-    if (e.grade && REMEDIAL_ELIGIBLE_GRADES.has(e.grade) && !e.remedialGrade) {
-      row.remedialPending++;
+    // count into the teacher's total AND into the subject group (กลุ่มสาระ) of this offering
+    for (const t of [row, (row.byGroup[off.subject.subjectGroup] ??= emptyGroupStats())]) {
+      t.studentSlots++;
+      if (e.scoreCollect !== null) t.collectFilled++;
+      if (e.scoreMidterm !== null) t.midtermFilled++;
+      if (e.scoreFinal !== null) t.finalFilled++;
+      if (e.grade && REMEDIAL_ELIGIBLE_GRADES.has(e.grade) && !e.remedialGrade) t.remedialPending++;
     }
     const iso = e.updatedAt.toISOString();
     if (!row.lastUpdatedAt || iso > row.lastUpdatedAt) row.lastUpdatedAt = iso;
@@ -216,6 +222,15 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         schoolCode={seg}
         config={normalizeAssistConfig((settingsRow?.academicDocConfig as { assist?: unknown } | null)?.assist)}
       />
+      <ActivityTemplatesForm
+        schoolCode={seg}
+        templates={normalizeActivityTemplates((settingsRow?.academicDocConfig as { activityTemplates?: unknown } | null)?.activityTemplates)}
+      />
     </div>
   );
 }
+
+function emptyGroupStats(): TeacherGroupStats {
+  return { offeringCount: 0, studentSlots: 0, collectFilled: 0, midtermFilled: 0, finalFilled: 0, remedialPending: 0 };
+}
+

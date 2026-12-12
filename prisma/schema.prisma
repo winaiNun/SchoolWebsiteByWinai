@@ -2019,6 +2019,8 @@ model CourseOffering {
   periodsPerWeek Int      @default(1) @map("periods_per_week")
   /// Per-offering scoring structure JSON: { collectMax, midtermMax, finalMax, units: [{ id, name, maxScore, indicator? }] }
   scoringConfig  Json?    @map("scoring_config")
+  /// วิชากิจกรรม ผ/มผ: { minAttendancePct, templateId?, criteria: [{ id, name }] }
+  activityConfig Json?    @map("activity_config")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -2183,6 +2185,8 @@ model CourseEnrollment {
   unitScores   Json?    @map("unit_scores")
   /// OBEC 2551 (RTW + 8 desirable traits) or Primary 2568 Competency assessments JSON
   assessments  Json?    @map("assessments")
+  /// วิชากิจกรรม: { c: { [criterionId]: boolean }, att?: boolean (เวลาเรียนแบบติ๊กเอง), override?: "ผ" | "มผ" }
+  activityChecks Json?  @map("activity_checks")
   scoreCollect Decimal? @map("score_collect") @db.Decimal(5, 2)
   scoreMidterm Decimal? @map("score_midterm") @db.Decimal(5, 2)
   scoreFinal   Decimal? @map("score_final") @db.Decimal(5, 2)

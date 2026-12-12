@@ -8,6 +8,13 @@ import { ATTENDANCE_STATUS_META, computeObecGrade, GRADE_CHOICES, gradeToPoint, 
 import { computeRemedialGrade, REMEDIAL_ELIGIBLE_GRADES, resolveEffectiveGradingAccess } from "@/core/academic/grading-window";
 import { normalizeCourseAssessment } from "@/core/academic/assessments";
 import {
+  evaluateActivity,
+  guessActivityTemplate,
+  normalizeActivityChecks,
+  normalizeActivityConfig,
+  normalizeActivityTemplates,
+} from "@/core/academic/activity";
+import {
   normalizeScoringConfig,
   normalizeUnitScores,
   sumUnitScores,
@@ -246,6 +253,7 @@ export async function saveGradesBatch(
     return Math.round(n * 100) / 100;
   };
   class ScoreRangeError extends Error {}
+  class ActivitySheetError extends Error {}
 
   let saved = 0;
   const ctx = await requireOfferingTeacherOrAcademic(schoolCode, offeringId);
@@ -258,6 +266,7 @@ export async function saveGradesBatch(
       });
       if (!offering) throw new Error("ไม่พบรายวิชา");
       const isActivity = offering.subject.kind === "ACTIVITY";
+      if (isActivity && offering.activityConfig) throw new ActivitySheetError();
       const cfg = normalizeScoringConfig(offering.scoringConfig);
 
       // Server-side enforcement of Measurement Open/Close Windows (+ Per-Teacher/Offering Override)
@@ -367,6 +376,7 @@ export async function saveGradesBatch(
     });
   } catch (e) {
     if (e instanceof ScoreRangeError) return { error: e.message };
+    if (e instanceof ActivitySheetError) return { error: "วิชากิจกรรมนี้ใช้ตารางเกณฑ์ ผ/มผ แล้ว — บันทึกจากตารางเกณฑ์แทน" };
     throw e;
   }
 
@@ -775,3 +785,129 @@ export async function saveAssessmentsBatch(
   revalidatePath(`/${schoolCode}/student`, "layout");
   return { ok: `บันทึกผลประเมินคุณลักษณะ / อ่านคิดวิเคราะห์ / สมรรถนะ เรียบร้อยแล้ว (${saved} คน)` };
 }
+
+// ───────────────────────── วิชากิจกรรม ผ / มผ ─────────────────────────
+
+async function schoolActivityTemplates(tx: Prisma.TransactionClient, schoolId: string) {
+  const row = await tx.schoolSettings.findUnique({ where: { schoolId }, select: { academicDocConfig: true } });
+  return normalizeActivityTemplates((row?.academicDocConfig as { activityTemplates?: unknown } | null)?.activityTemplates);
+}
+
+/** Teacher (of this offering) or academic admin sets the ผ/มผ criteria of an activity subject. */
+export async function saveActivityConfig(schoolCode: string, _prev: GradebookState, form: FormData): Promise<GradebookState> {
+  const offeringId = String(form.get("offeringId") ?? "");
+  if (!UUID.test(offeringId)) return { error: "ไม่พบรายวิชาที่เลือก" };
+  const { school } = await requireOfferingTeacherOrAcademic(schoolCode, offeringId);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("config") ?? "{}"));
+  } catch {
+    return { error: "ข้อมูลเกณฑ์ไม่ถูกต้อง" };
+  }
+  const result = await tenantTx(school.id, async (tx) => {
+    const off = await tx.courseOffering.findUnique({ where: { id: offeringId }, select: { subject: { select: { kind: true, nameTh: true } } } });
+    if (!off) return { error: "ไม่พบรายวิชา" };
+    if (off.subject.kind !== "ACTIVITY") return { error: "ตั้งเกณฑ์ ผ/มผ ได้เฉพาะวิชากิจกรรม" };
+    const templates = await schoolActivityTemplates(tx, school.id);
+    const cfg = normalizeActivityConfig(raw, guessActivityTemplate(off.subject.nameTh, templates));
+    const { isDefault: _d, ...store } = cfg;
+    void _d;
+    await tx.courseOffering.update({ where: { id: offeringId }, data: { activityConfig: store as Prisma.InputJsonValue } });
+    return { ok: `บันทึกเกณฑ์แล้ว (เวลาเข้าร่วม ≥ ${cfg.minAttendancePct}% · ${cfg.criteria.length} ข้อ)` };
+  });
+  revalidatePath(`/${schoolCode}/manage/academic/gradebook`);
+  return result;
+}
+
+/**
+ * Save the ticks of an activity subject and decide ผ / มผ on the server
+ * (attendance % is recomputed from check-in records, never trusted from the browser).
+ */
+export async function saveActivityResults(schoolCode: string, _prev: GradebookState, form: FormData): Promise<GradebookState> {
+  const offeringId = String(form.get("offeringId") ?? "");
+  if (!UUID.test(offeringId)) return { error: "ไม่พบรายวิชาที่เลือก" };
+  const ctx = await requireOfferingTeacherOrAcademic(schoolCode, offeringId);
+  const isAdmin = canManageAcademic(ctx.membership);
+  let items: { enrollmentId: string; checks: unknown; note?: string }[];
+  try {
+    items = JSON.parse(String(form.get("rows") ?? "[]"));
+    if (!Array.isArray(items) || items.length === 0) return { error: "ไม่มีรายการให้บันทึก" };
+  } catch {
+    return { error: "ข้อมูลไม่ถูกต้อง" };
+  }
+
+  const result = await tenantTx(ctx.school.id, async (tx) => {
+    const offering = await tx.courseOffering.findUnique({
+      where: { id: offeringId },
+      include: { subject: { select: { kind: true, nameTh: true } } },
+    });
+    if (!offering) return { error: "ไม่พบรายวิชา" };
+    if (offering.subject.kind !== "ACTIVITY") return { error: "รายวิชานี้ไม่ใช่วิชากิจกรรม" };
+
+    const [globalWin, teacherOv, offeringOv] = await Promise.all([
+      tx.gradingWindow.findUnique({ where: { yearId_termNumber: { yearId: offering.yearId, termNumber: offering.termNumber } } }),
+      offering.teacherId
+        ? tx.gradingOverride.findFirst({
+            where: { yearId: offering.yearId, termNumber: offering.termNumber, staffId: offering.teacherId, offeringId: null },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve(null),
+      tx.gradingOverride.findFirst({
+        where: { yearId: offering.yearId, termNumber: offering.termNumber, offeringId: offering.id },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+    const eff = resolveEffectiveGradingAccess({ globalWindow: globalWin, teacherOverride: teacherOv, offeringOverride: offeringOv });
+    if (!isAdmin && !eff.collectOpen && !eff.finalOpen) return { error: "งานวัดผลปิดการบันทึกผลแล้ว — ติดต่องานวัดผล" };
+
+    const templates = await schoolActivityTemplates(tx, ctx.school.id);
+    const cfg = normalizeActivityConfig(offering.activityConfig, guessActivityTemplate(offering.subject.nameTh, templates));
+
+    const [rows, att] = await Promise.all([
+      tx.courseEnrollment.findMany({ where: { offeringId }, select: { id: true, studentId: true, locked: true } }),
+      tx.attendanceRecord.findMany({ where: { offeringId }, select: { studentId: true, status: true } }),
+    ]);
+    const attBy = new Map<string, { total: number; present: number }>();
+    for (const a of att) {
+      const cur = attBy.get(a.studentId) ?? { total: 0, present: 0 };
+      cur.total++;
+      if (ATTENDANCE_STATUS_META[a.status as AttendanceStatus]?.countsAsPresent) cur.present++;
+      attBy.set(a.studentId, cur);
+    }
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    let saved = 0;
+    let pass = 0;
+    let fail = 0;
+    for (const it of items) {
+      const r = UUID.test(String(it.enrollmentId)) ? byId.get(it.enrollmentId) : undefined;
+      if (!r || r.locked) continue;
+      const checks = normalizeActivityChecks(it.checks);
+      // keep only ticks for the current criteria
+      checks.c = Object.fromEntries(Object.entries(checks.c).filter(([k]) => cfg.criteria.some((c) => c.id === k)));
+      const ev = evaluateActivity(cfg, checks, attBy.get(r.studentId) ?? { total: 0, present: 0 });
+      if (ev.grade === "ผ") pass++;
+      if (ev.grade === "มผ") fail++;
+      await tx.courseEnrollment.updateMany({
+        where: { id: r.id, offeringId, locked: false },
+        data: {
+          activityChecks: checks as Prisma.InputJsonValue,
+          grade: ev.grade,
+          gradePoint: null,
+          ...(typeof it.note === "string" ? { note: it.note.trim().slice(0, 120) || null } : {}),
+        },
+      });
+      saved++;
+    }
+    // the criteria the teacher saw are now fixed on the offering (so later template edits don't change them silently)
+    if (cfg.isDefault) {
+      const { isDefault: _d, ...store } = cfg;
+      void _d;
+      await tx.courseOffering.update({ where: { id: offeringId }, data: { activityConfig: store as Prisma.InputJsonValue } });
+    }
+    return { ok: `บันทึกผลกิจกรรมแล้ว ${saved} คน (ผ ${pass} · มผ ${fail} · ยังไม่ครบ ${saved - pass - fail})` };
+  });
+  revalidatePath(`/${schoolCode}/manage/academic/gradebook`);
+  revalidatePath(`/${schoolCode}/student`, "layout");
+  return result;
+}
+

@@ -23,6 +23,8 @@ import { sumUnitScores, type ScoringConfig } from "@/core/academic/scoring";
 import { ScoringAndExcelPanel, type PendingRatioRequest } from "./scoring-and-excel-panel";
 import { AssessmentTab } from "./assessment-tab";
 import type { AssessmentAssistConfig } from "@/core/academic/assessment-assist";
+import type { ActivityChecks, ActivityConfig, ActivityTemplate } from "@/core/academic/activity";
+import { ActivitySheet } from "./activity-sheet";
 
 export type GradebookPeriod = {
   periodNo: number;
@@ -96,6 +98,7 @@ export type GradebookStudentRow = {
   attTotal: number;
   attPresent: number;
   attLate: number;
+  activityChecks: ActivityChecks;
   todayStatus: AttendanceStatus;
   todayNote: string;
   assessments: CourseAssessmentData;
@@ -123,6 +126,8 @@ export function GradebookManager({
   students,
   scoringConfig,
   assist,
+  activityConfig,
+  activityTemplates,
   pendingRatioRequests,
   totalEnrolledInTerm,
   totalOfferingsInTerm,
@@ -148,6 +153,8 @@ export function GradebookManager({
   students: GradebookStudentRow[];
   scoringConfig: ScoringConfig;
   assist: AssessmentAssistConfig;
+  activityConfig: (ActivityConfig & { isDefault: boolean }) | null;
+  activityTemplates: ActivityTemplate[];
   pendingRatioRequests: PendingRatioRequest[];
   totalEnrolledInTerm: number;
   totalOfferingsInTerm: number;
@@ -185,6 +192,7 @@ export function GradebookManager({
     {},
   );
   const [remedialTarget, setRemedialTarget] = useState<GradebookStudentRow | null>(null);
+  const [activityDirty, setActivityDirty] = useState(0);
 
   const allowCollect = canSyncAll || gradingAccess.collectOpen;
   const allowMidterm = canSyncAll || gradingAccess.midtermOpen;
@@ -314,7 +322,7 @@ export function GradebookManager({
       (next.offering !== undefined && next.offering !== selectedOfferingId) ||
       (next.date !== undefined && next.date !== selectedDate) ||
       (next.period !== undefined && next.period !== selectedPeriod);
-    const unsaved = gradesDirty + attDirty;
+    const unsaved = gradesDirty + attDirty + activityDirty;
     if (leavesSheet && unsaved > 0) {
       const ok = await confirmDialog({
         title: "มีข้อมูลที่ยังไม่บันทึก",
@@ -832,6 +840,28 @@ export function GradebookManager({
                   context: { grade: s.grade, total, attTotal: s.attTotal, attPresent: s.attPresent, attLate: s.attLate },
                 };
               })}
+            />
+          ) : tab === "grades" && isActivity && activityConfig ? (
+            <ActivitySheet
+              schoolCode={schoolCode}
+              offeringId={activeOffering.id}
+              subjectName={`${activeOffering.subjectCode} ${activeOffering.subjectName}`}
+              config={activityConfig}
+              isDefaultConfig={activityConfig.isDefault}
+              templates={activityTemplates}
+              canEdit={canSyncAll || gradingAccess.collectOpen || gradingAccess.finalOpen}
+              onDirtyChange={setActivityDirty}
+              students={students.map((s) => ({
+                enrollmentId: s.enrollmentId,
+                number: s.number,
+                studentCode: s.studentCode,
+                fullName: s.fullName,
+                attTotal: s.attTotal,
+                attPresent: s.attPresent,
+                grade: s.grade,
+                locked: s.locked,
+                checks: s.activityChecks,
+              }))}
             />
           ) : tab === "grades" ? (
             <div className="mt-4 space-y-4">

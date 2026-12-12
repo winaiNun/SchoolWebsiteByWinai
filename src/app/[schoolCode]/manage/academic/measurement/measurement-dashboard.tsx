@@ -6,19 +6,25 @@ import Link from "next/link";
 import { submitWithoutReset } from "@/lib/form-submit";
 import type { GradingWindowState } from "@/core/academic/grading-window";
 import type { AcademicDocConfig } from "@/core/academic/doc-config";
+import { SUBJECT_GROUP_KEYS, SUBJECT_GROUPS, type SubjectGroupKey } from "@/core/academic/meta";
 import { deleteGradingOverride, saveAcademicDocConfig, saveGlobalGradingWindow, saveGradingOverride, type MeasurementState } from "./actions";
 
-export type TeacherProgressRow = {
-  staffId: string;
-  teacherName: string;
+export type TeacherGroupStats = {
   offeringCount: number;
   studentSlots: number;
   collectFilled: number;
   midtermFilled: number;
   finalFilled: number;
   remedialPending: number;
+};
+
+export type TeacherProgressRow = TeacherGroupStats & {
+  staffId: string;
+  teacherName: string;
   lastUpdatedAt: string | null;
   hasOverride: boolean;
+  /** same numbers split by กลุ่มสาระ of the subjects taught (SUBJECT_GROUPS key) */
+  byGroup: Record<string, TeacherGroupStats>;
 };
 
 export type ActiveOverrideItem = {
@@ -85,6 +91,21 @@ export function MeasurementDashboard({
   const [selectedStaffId, setSelectedStaffId] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "zero_collect" | "zero_midterm" | "partial" | "done">("all");
   const [searchQ, setSearchQ] = useState("");
+  const [groupFilter, setGroupFilter] = useState<"all" | SubjectGroupKey>("all");
+
+  // กลุ่มสาระ filter: rows (and every number on the dashboard) count only that group's subjects
+  const groupCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of teacherProgress) for (const g of Object.keys(t.byGroup)) m.set(g, (m.get(g) ?? 0) + 1);
+    return m;
+  }, [teacherProgress]);
+  const viewRows = useMemo(
+    () =>
+      groupFilter === "all"
+        ? teacherProgress
+        : teacherProgress.flatMap((t) => (t.byGroup[groupFilter] ? [{ ...t, ...t.byGroup[groupFilter] }] : [])),
+    [teacherProgress, groupFilter],
+  );
 
   const navigate = (next: { year?: string; term?: number }) => {
     const p = new URLSearchParams();
@@ -98,18 +119,18 @@ export function MeasurementDashboard({
     let partialCollect = 0;
     let doneCollect = 0;
     let remedialTotal = 0;
-    for (const t of teacherProgress) {
+    for (const t of viewRows) {
       remedialTotal += t.remedialPending;
       if (t.studentSlots === 0 || t.collectFilled === 0) zeroCollect++;
       else if (t.collectFilled >= t.studentSlots) doneCollect++;
       else partialCollect++;
     }
-    return { totalTeachers: teacherProgress.length, zeroCollect, partialCollect, doneCollect, remedialTotal };
-  }, [teacherProgress]);
+    return { totalTeachers: viewRows.length, zeroCollect, partialCollect, doneCollect, remedialTotal };
+  }, [viewRows]);
 
   const filteredTeachers = useMemo(() => {
     const q = searchQ.trim().toLowerCase();
-    return teacherProgress.filter((t) => {
+    return viewRows.filter((t) => {
       if (q && !t.teacherName.toLowerCase().includes(q)) return false;
       if (filterMode === "zero_collect") return t.collectFilled === 0;
       if (filterMode === "zero_midterm") return t.midtermFilled === 0;
@@ -117,7 +138,7 @@ export function MeasurementDashboard({
       if (filterMode === "done") return t.studentSlots > 0 && t.collectFilled >= t.studentSlots;
       return true;
     });
-  }, [teacherProgress, filterMode, searchQ]);
+  }, [viewRows, filterMode, searchQ]);
 
   return (
     <div className="space-y-6">
@@ -317,10 +338,46 @@ export function MeasurementDashboard({
           </div>
         </div>
 
+        {/* กลุ่มสาระ filter */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="mr-1 font-semibold text-zinc-600 dark:text-zinc-400">กลุ่มสาระ:</span>
+          <button
+            type="button"
+            onClick={() => setGroupFilter("all")}
+            className={`rounded-full border px-2.5 py-1 font-semibold transition ${
+              groupFilter === "all"
+                ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900"
+                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+            }`}
+          >
+            ทุกกลุ่มสาระ ({teacherProgress.length})
+          </button>
+          {SUBJECT_GROUP_KEYS.filter((g) => groupCounts.has(g)).map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setGroupFilter(g)}
+              title={SUBJECT_GROUPS[g].label}
+              className={`rounded-full border px-2.5 py-1 font-semibold transition ${
+                groupFilter === g
+                  ? "border-zinc-900 ring-2 ring-zinc-900/20 dark:border-white " + SUBJECT_GROUPS[g].badge
+                  : "border-transparent opacity-80 hover:opacity-100 " + SUBJECT_GROUPS[g].badge
+              }`}
+            >
+              {SUBJECT_GROUPS[g].short} ({groupCounts.get(g)})
+            </button>
+          ))}
+        </div>
+        {groupFilter !== "all" && (
+          <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            แสดงเฉพาะ <b>{SUBJECT_GROUPS[groupFilter].label}</b> — ตัวเลขทุกช่องนับเฉพาะวิชาในกลุ่มสาระนี้ (ครูที่สอนหลายกลุ่มสาระจะเห็นเฉพาะส่วนของกลุ่มนี้)
+          </p>
+        )}
+
         {/* Summary KPI Cards */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-            <div className="text-xs text-zinc-500">ครูผู้สอนทั้งหมด</div>
+            <div className="text-xs text-zinc-500">{groupFilter === "all" ? "ครูผู้สอนทั้งหมด" : `ครูผู้สอน ${SUBJECT_GROUPS[groupFilter].short}`}</div>
             <div className="mt-0.5 text-xl font-bold tabular-nums">{summary.totalTeachers} คน</div>
           </div>
           <div className="rounded-xl border border-red-200 bg-red-50/60 p-3 dark:border-red-900/50 dark:bg-red-950/20">
@@ -380,7 +437,9 @@ export function MeasurementDashboard({
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
               <tr>
-                <th className="px-3 py-2">ครูผู้สอน</th>
+                <th className="sticky left-0 z-20 min-w-[150px] border-r border-zinc-200 bg-zinc-50 px-3 py-2 shadow-[2px_0_6px_-3px_rgba(0,0,0,0.12)] sm:min-w-[200px] dark:border-zinc-700 dark:bg-zinc-800">
+                  ครูผู้สอน
+                </th>
                 <th className="w-20 px-2 py-2 text-center">วิชา/ห้อง</th>
                 <th className="w-36 px-2 py-2">คะแนนเก็บ</th>
                 <th className="w-32 px-2 py-2">กลางภาค</th>
@@ -396,9 +455,18 @@ export function MeasurementDashboard({
                 const mPct = pct(t.midtermFilled);
                 const fPct = pct(t.finalFilled);
                 return (
-                  <tr key={t.staffId} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30">
-                    <td className="px-3 py-2 font-medium">
+                  <tr key={t.staffId} className="group hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+                    <td className="sticky left-0 z-10 min-w-[150px] max-w-[170px] border-r border-zinc-200 bg-white px-3 py-2 font-medium shadow-[2px_0_6px_-3px_rgba(0,0,0,0.12)] group-hover:bg-zinc-50 sm:min-w-[200px] sm:max-w-none dark:border-zinc-700 dark:bg-zinc-900 dark:group-hover:bg-zinc-800">
                       {t.teacherName}
+                      {groupFilter === "all" && (
+                        <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
+                          {SUBJECT_GROUP_KEYS.filter((g) => t.byGroup[g]).map((g) => (
+                            <span key={g} className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${SUBJECT_GROUPS[g].badge}`}>
+                              {SUBJECT_GROUPS[g].short}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       {t.hasOverride && (
                         <span className="ml-1.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
                           มีสิทธิ์พิเศษ

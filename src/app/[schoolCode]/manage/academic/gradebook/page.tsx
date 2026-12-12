@@ -9,6 +9,7 @@ import { ATTENDANCE_STATUS_META, type AttendanceStatus } from "@/core/academic/g
 import { resolveEffectiveGradingAccess } from "@/core/academic/grading-window";
 import { normalizeCourseAssessment } from "@/core/academic/assessments";
 import { normalizeAssistConfig } from "@/core/academic/assessment-assist";
+import { guessActivityTemplate, normalizeActivityChecks, normalizeActivityConfig, normalizeActivityTemplates } from "@/core/academic/activity";
 import { normalizeScoringConfig, normalizeUnitScores } from "@/core/academic/scoring";
 import { PageHeader } from "@/components/backoffice/page-header";
 import { btn } from "@/components/backoffice/styles";
@@ -245,6 +246,7 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
           todayStatus: st?.today ?? "PRESENT",
           todayNote: st?.todayNote ?? "",
           assessments: normalizeCourseAssessment(e.assessments),
+          activityChecks: normalizeActivityChecks(e.activityChecks),
         };
       })
       .sort((a, b) => a.studentCode.localeCompare(b.studentCode, "th", { numeric: true }));
@@ -253,6 +255,11 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
   // ตัวช่วยประเมิน (งานวัดผลเปิด/ปิด) — stored with the ปพ. document settings
   const settingsRow = await tdb.schoolSettings.findUnique({ where: { schoolId: school.id }, select: { academicDocConfig: true } });
   const assistConfig = normalizeAssistConfig((settingsRow?.academicDocConfig as { assist?: unknown } | null)?.assist);
+  const activityTemplates = normalizeActivityTemplates((settingsRow?.academicDocConfig as { activityTemplates?: unknown } | null)?.activityTemplates);
+  const activityConfig =
+    selectedOffering?.subject.kind === "ACTIVITY"
+      ? normalizeActivityConfig(selectedOffering.activityConfig, guessActivityTemplate(selectedOffering.subject.nameTh, activityTemplates))
+      : null;
 
   return (
     <div className="space-y-5">
@@ -310,6 +317,8 @@ async function Content({ params, searchParams }: PageProps<"/[schoolCode]/manage
         students={students}
         scoringConfig={activeScoringConfig}
         assist={assistConfig}
+        activityConfig={activityConfig}
+        activityTemplates={activityTemplates}
         pendingRatioRequests={pendingRatioRequestsRaw.map((r) => ({
           id: r.id,
           offeringLabel: `[${classLabel(r.offering.classroom.grade, r.offering.classroom.room)}] ${r.offering.subject.code} ${r.offering.subject.nameTh}`,
